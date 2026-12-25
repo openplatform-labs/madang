@@ -97,3 +97,7 @@ cargo build --release -p madang && node web/test/e2e-flow.mjs   # 문의에서 �
 | [madang/crates/mkernel/GUIDE.md](madang/crates/mkernel/GUIDE.md), [madang/crates/mui/GUIDE.md](madang/crates/mui/GUIDE.md) | 새 모듈 만들기 |
 | [docs/CATALOG.md](docs/CATALOG.md), [madang/web/README.md](madang/web/README.md) | 화면 부품과 브라우저 쪽 |
 | [docs/RATTLE_SUBSET.md](docs/RATTLE_SUBSET.md), [docs/RATTLE_TOOLCHAIN.md](docs/RATTLE_TOOLCHAIN.md), [madang/tools/README.md](madang/tools/README.md) | Rattle 표기, 컴파일, 증명 |
+
+## 라이선스
+
+[MIT](LICENSE). 누구나 쓰고, 고치고, 나누고, 팔 수 있다. 저작권 표시와 허가문만 남기면 된다. A2UI와 Rattle에서 온 일부 파일과 `app.js`에 묶인 패키지는 원래의 조건을 따른다: [목록](licenses/README.md).
