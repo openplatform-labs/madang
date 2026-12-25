@@ -39,43 +39,88 @@ fn leave(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
     let day = day_of(tx, args, "date", "퇴사일")?;
     tx.write(MODEL, &[id], vals! { "state" => "left", "left_on" => day })?;
     let name = tx.text(MODEL, id, "name")?;
-    let text = if close_account(tx, id)? {
-        format!("{name} 님을 퇴사로 바꾸고 계정을 막았습니다.")
-    } else {
-        format!("{name} 님을 퇴사로 바꾸었습니다.")
+    let text = match end_access(tx, id)? {
+        Access::Closed => format!("{name} 님을 퇴사로 바꾸고 계정을 막았습니다."),
+        Access::Elsewhere => format!(
+            "{name} 님을 퇴사로 바꾸고 계정에서 이 회사를 뺐습니다. 다른 회사에 재직 중이어서 계정은 열려 있습니다."
+        ),
+        Access::Unchanged => format!("{name} 님을 퇴사로 바꾸었습니다."),
     };
     Ok(Outcome::Notice(text))
 }
 
-/// Whether there was an account to close. One that still belongs to a job in another company stays open.
-fn close_account(tx: &mut Tx, id: i64) -> Res<bool> {
-    let may_close_all = tx.has_group(SYSTEM)?;
+/// What leaving did to the account.
+enum Access {
+    Closed,
+    /// It lost this company and stays open for a job in another one.
+    Elsewhere,
+    Unchanged,
+}
+
+fn end_access(tx: &mut Tx, id: i64) -> Res<Access> {
+    let may_end_all = tx.has_group(SYSTEM)?;
     let me = tx.uid();
     tx.sudo(|tx| {
         let Some(account) = tx.link(MODEL, id, "user_id")? else {
-            return Ok(false);
+            return Ok(Access::Unchanged);
         };
+        let left = tx.link(MODEL, id, "company_id")?;
+        let theirs = tx.links(user::MODEL, account, "company_ids")?;
         let is_open = tx.flag(user::MODEL, account, "active")?;
-        let elsewhere = field("user_id").eq(account).and(working());
-        if !is_open || tx.find(MODEL, elsewhere)?.is_some() {
-            return Ok(false);
+        let still = companies_of(tx, account)?;
+        // Also of a closed account, since somebody may open it again.
+        let has_left = left.is_some_and(|left| theirs.contains(&left));
+        let rest: Vec<i64> = theirs
+            .into_iter()
+            .filter(|one| Some(*one) != left)
+            .collect();
+        let next = still.into_iter().find(|one| rest.contains(one));
+        let has_access = if next.is_some() { has_left } else { is_open };
+        if !has_access {
+            return Ok(Access::Unchanged);
         }
         if account == me {
             return Err(refuse(
                 "자기 자신은 퇴사로 바꿀 수 없습니다. 다른 사람에게 부탁해 주십시오.",
             ));
         }
-        if !may_close_all && user::members(tx, SYSTEM)?.contains(&account) {
+        if !may_end_all && user::members(tx, SYSTEM)?.contains(&account) {
             return Err(refuse(
                 "시스템 관리자의 퇴사는 다른 시스템 관리자가 처리해야 합니다.",
             ));
+        }
+        if let Some(next) = next {
+            keep_companies(tx, account, rest, next)?;
+            tx.post(user::MODEL, account, "퇴사한 회사를 계정에서 뺐습니다.")?;
+            return Ok(if is_open {
+                Access::Elsewhere
+            } else {
+                Access::Unchanged
+            });
         }
         // Without the old password nobody comes back with it.
         let closed = vals! { "active" => false, "password" => "" };
         tx.write(user::MODEL, &[account], closed)?;
         tx.post(user::MODEL, account, "퇴사로 계정을 막았습니다.")?;
-        Ok(true)
+        Ok(Access::Closed)
     })
+}
+
+/// Where the person of this account works now.
+pub(super) fn companies_of(tx: &mut Tx, account: i64) -> Res<Vec<i64>> {
+    let mut companies = Vec::new();
+    for job in tx.search(MODEL, field("user_id").eq(account).and(working()))? {
+        companies.extend(tx.link(MODEL, job, "company_id")?);
+    }
+    Ok(companies)
+}
+
+/// The account gets exactly these companies, and starts in `next` if its own one is no longer among them.
+pub(super) fn keep_companies(tx: &mut Tx, account: i64, these: Vec<i64>, next: i64) -> Res<()> {
+    let first = tx.link(user::MODEL, account, "company_id")?;
+    let first = first.filter(|one| these.contains(one)).unwrap_or(next);
+    let vals = vals! { "company_id" => first, "company_ids" => vec![Cmd::Set(these)] };
+    tx.write(user::MODEL, &[account], vals)
 }
 
 fn come_back(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
@@ -86,14 +131,20 @@ fn come_back(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
     }
     tx.write(MODEL, &[id], back)?;
     let name = tx.text(MODEL, id, "name")?;
-    let has_closed = tx.sudo(|tx| {
-        Ok(tx.link(MODEL, id, "user_id")?.is_some() && !tx.flag(MODEL, id, "user_id.active")?)
+    let more = tx.sudo(|tx| {
+        let Some(account) = tx.link(MODEL, id, "user_id")? else {
+            return Ok("");
+        };
+        if !tx.flag(user::MODEL, account, "active")? {
+            return Ok(" 막힌 계정은 시스템 관리자가 다시 엽니다.");
+        }
+        let company = tx.link(MODEL, id, "company_id")?;
+        let theirs = tx.links(user::MODEL, account, "company_ids")?;
+        if company.is_some_and(|company| !theirs.contains(&company)) {
+            return Ok(" 계정의 '일하는 회사'에는 시스템 관리자가 이 회사를 다시 더합니다.");
+        }
+        Ok("")
     })?;
-    let more = if has_closed {
-        " 막힌 계정은 시스템 관리자가 다시 엽니다."
-    } else {
-        ""
-    };
     Ok(Outcome::Notice(format!(
         "{name} 님을 재직으로 바꾸었습니다.{more}"
     )))

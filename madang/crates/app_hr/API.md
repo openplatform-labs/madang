@@ -38,11 +38,11 @@ use app_hr::{HR, MANAGER, MODULE, demo, department, employee};
 
 | 행동 | 인자 | 누가 | 하는 일 |
 |---|---|---|---|
-| `leave` | `date` | `MANAGER` | 퇴사. 계정을 막고 비밀번호를 지운다. 다른 회사에 재직 중이면 계정은 둔다 |
-| `come_back` | `hired_on`(비울 수 있다) | `MANAGER` | 다시 재직. 계정은 막힌 채다 |
+| `leave` | `date` | `MANAGER` | 퇴사. 계정을 막고 비밀번호를 지운다. 다른 회사에 재직 중이면 계정은 두고, 계정의 "일하는 회사"에서 이 회사만 뺀다 |
+| `come_back` | `hired_on`(비울 수 있다) | `MANAGER` | 다시 재직. 계정은 막힌 채다. 뺐던 회사도 저절로 돌아오지 않는다 |
 | `give_account` | `login`, `password`(해시) | `base.system` | `base.user`만 가진 계정을 만들어 잇는다 |
 | `link_account` | `user` | `base.system` | 있는 계정을 잇는다 |
-| `open_account` | `password`(해시) | `base.system` | 돌아온 사람의 계정을 연다. 권한은 전의 것 그대로다 |
+| `open_account` | `password`(해시) | `base.system` | 돌아온 사람의 계정을 연다. 그룹은 전의 것 그대로이고, 회사는 지금 재직 중인 곳만 남는다 |
 | `unlink_account` | | `base.system` | 계정을 뗀다. 계정은 그대로 남는다 |
 
 - 날짜는 오늘까지다. 프로그램이 뒷날 스스로 하는 일은 없다.

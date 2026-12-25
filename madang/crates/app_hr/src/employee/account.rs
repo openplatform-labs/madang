@@ -1,7 +1,7 @@
 //! The account of an employee. Only an administrator gives one, since it opens the program: who looks after the people
 //! must not get at the rights of somebody else by it.
 
-use super::{MODEL, only_one, working};
+use super::{MODEL, leave, only_one, working};
 use crate::refuse;
 use app_base::{SYSTEM, user};
 use mbase::{Error, Res};
@@ -93,6 +93,10 @@ fn open(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
     let Some(account) = tx.link(MODEL, id, "user_id")? else {
         return Err(refuse("이 사원에게는 계정이 없습니다."));
     };
+    // It may still hold a company that was left, or lack this one.
+    let company = company_of(tx, id)?;
+    let jobs = leave::companies_of(tx, account)?;
+    leave::keep_companies(tx, account, jobs, company)?;
     let opened = vals! { "active" => true, "password" => password };
     tx.write(user::MODEL, &[account], opened)?;
     tx.post(user::MODEL, account, "계정을 다시 열었습니다.")?;

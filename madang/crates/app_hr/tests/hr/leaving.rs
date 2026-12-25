@@ -100,15 +100,64 @@ fn an_account_with_another_job_stays_open() -> Res<()> {
         let vals = vals! { "name" => "김모의", "company_id" => other, "user_id" => office.ann };
         tx.create(employee::MODEL, vals)
     })?;
+    let first = office.system(|tx| tx.link("res.users", office.ann, "company_id"))?;
+    assert_ne!(first, Some(other));
     let told = office.leave_today(office.boss, here)?;
-    assert_eq!(told, "김모의 님을 퇴사로 바꾸었습니다.");
+    assert!(told.contains("계정에서 이 회사를 뺐습니다"), "{told}");
     assert!(office.is_active(office.ann)?);
+    // The next request already sees nothing of the company that was left.
+    office.as_user(office.ann, |tx| {
+        assert_eq!(tx.companies(), &[other]);
+        assert_eq!(tx.search(employee::MODEL, Domain::All)?, vec![there]);
+        Ok(())
+    })?;
+    office.system(|tx| {
+        assert_eq!(tx.link("res.users", office.ann, "company_id")?, Some(other));
+        Ok(())
+    })?;
+    let told = office.act(office.boss, here, "come_back", vals! {})?;
+    assert!(told.contains("이 회사를 다시 더합니다"), "{told}");
+    office.as_user(office.ann, |tx| {
+        assert_eq!(tx.companies(), &[other]);
+        Ok(())
+    })?;
+    office.leave_today(office.boss, here)?;
     office.system(|tx| {
         let today = vals! { "date" => tx.today() };
         tx.run_action(employee::MODEL, "leave", &[there], &today)
     })?;
     assert!(!office.is_active(office.ann)?);
-    Ok(())
+    // Opened for the first job, the account no longer reaches the second.
+    office.act(office.boss, here, "come_back", vals! {})?;
+    let password = vals! { "password" => "new hash" };
+    office.act(office.admin, here, "open_account", password)?;
+    office.as_user(office.ann, |tx| {
+        assert_eq!(
+            Some(tx.companies()),
+            first.as_ref().map(std::slice::from_ref)
+        );
+        Ok(())
+    })
+}
+
+/// Else the manager of HR could take a company away from those who give out the rights.
+#[test]
+fn an_administrator_with_another_job_is_let_go_by_another_one() -> Res<()> {
+    let office = Office::new()?;
+    let other = office.second_company()?;
+    let root = office.with_account("관리인", office.admin)?;
+    office.system(|tx| {
+        let more = vec![Cmd::Link(other)];
+        tx.set("res.users", office.admin, "company_ids", more)?;
+        let vals = vals! { "name" => "관리인", "company_id" => other, "user_id" => office.admin };
+        tx.create(employee::MODEL, vals)
+    })?;
+    let refused = refusal(office.leave_today(office.boss, root));
+    assert!(refused.starts_with("시스템 관리자의 퇴사"), "{refused}");
+    office.system(|tx| {
+        assert_eq!(tx.links("res.users", office.admin, "company_ids")?.len(), 2);
+        Ok(())
+    })
 }
 
 /// Else the manager of HR could take the program away from those who give out the rights.

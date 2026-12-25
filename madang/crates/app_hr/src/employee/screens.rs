@@ -83,7 +83,7 @@ fn buttons(s: &mut Screens) {
 fn dialogs(s: &mut Screens) {
     s.dialog(
         DialogView::new("hr.leave", "퇴사 처리", MODEL)
-            .note("이 사람의 계정이 있으면 바로 막힙니다. 만든 문서와 이력은 그대로 남습니다.")
+            .note("이 사람의 계정이 있으면 바로 막힙니다. 다른 회사에도 재직 중이면 이 회사만 볼 수 없게 됩니다. 만든 문서와 이력은 그대로 남습니다.")
             .param(
                 Param::date("date", "퇴사일")
                     .default_with(this_day)
