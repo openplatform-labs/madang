@@ -1,0 +1,9 @@
+-- Plain mathematics: this file cites no goal, so AnTT alone checks it.
+
+from Rattle.ledger_core.specs use sum
+from RattleGenerated.Prelude use List, [], ℕ, ◌++◌, ◌+◌, ◌∷◌, ◌≡◌
+
+-- What a push does to a sum.
+pub sum-snoc : (xs : List ℕ) (x : ℕ) → sum (xs ++ [ x ]) ≡ sum xs + x
+sum-snoc [] x = omega
+sum-snoc (y ∷ xs) x = omega (sum-snoc xs x)

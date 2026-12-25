@@ -1,0 +1,127 @@
+-- Reports what the reference front end refuses in one crate, with the item that it is about.
+from Prim.Native.String use ◌++◌
+from Rattle.syntax.specs.Characters use has_forbidden
+from RattleReference.Checks.Names use check_import, check_names
+from RattleReference.Names.Crates use Crate, add_headers, main_of, resolve_all, root_of
+from RattleReference.Names.Declarations use Files, Import, an_import, declare_crate, parse_items
+from RattleReference.Names.Headers use with_header
+from RattleReference.Names.Imports use resolve_imports
+from RattleReference.Names.Items use Id, Item, Items, NameBinding, item, no_item, no_items,
+    since
+from RattleReference.Prelude use
+    List, Option, Result, String, Text, [], accepted, count_from, filter_map, flat_map, for_each,
+    is_empty, map, none, pure, refused, skip, some, starting_from, suc, text, zip, ℕ,
+    if◌then◌else◌, ◌-◌, ◌>>=◌, ◌>>◌, ◌∷◌
+from RattleReference.Prelude.Failures use Failure
+from RattleReference.Program.Definitions use define, translate
+from RattleReference.Tries use empty
+from RattleStage0 use Named, files_of, parse_pieces, paths_of
+
+abbrev pub Problem : Type 0
+Problem = List Text × String  -- where, and why
+
+abbrev reason : Failure → String
+reason (Failure.invalid why) = "invalid: " ++ why
+reason (Failure.undecided why) = "undecided: " ++ why
+reason Failure.no_fuel = "no_fuel"
+reason (Failure.internal_error why) = "internal_error: " ++ why
+
+abbrev problem_in : {A : Type 0} → List Text → Result A → List Problem
+problem_in place result = elim (result tt) [ accepted _ ↦ [] | refused why ↦ [ (place, reason why) ] ]
+
+-- Chunks of files, to find which one doesn't parse.
+abbrev pub syntax_problems : List (List Text × Text) → List Problem
+syntax_problems = flat_map λ (place, source).
+    if has_forbidden source then [ (place, "invalid: a misleading character") ]
+    else problem_in place (parse_items source)
+
+abbrev own_path : Items → Id → List Text
+own_path items id = paths_of items [ id ]
+
+abbrev place_of : List Text → List Text → List Text
+place_of [] path = text "use" ∷ path
+place_of (first ∷ rest) path = first ∷ place_of rest path
+
+abbrev import_problems : Items → Files → Item → List Problem
+import_problems earlier files root =
+    elim (starting_from earlier (declare_crate files root) tt) [
+      | refused why ↦ [ ([], reason why) ]
+      | accepted ((pending, declared), _) ↦
+          let imports : List Import = filter_map (elim [ an_import it ↦ some it | _ ↦ none ]) pending in
+          elim (resolve_imports declared imports [] tt) [
+            | refused why ↦ [ ([], reason why) ]
+            | accepted ((items, brought, _), _) ↦
+                flat_map (λ (it : Import × List NameBinding).
+                    problem_in (place_of (paths_of items [ it.0.into ]) it.0.path)
+                      (check_import items it))
+                  (zip imports brought)
+          ]
+    ]
+
+abbrev resolved_by : Items → Files → Item → Result Items
+resolved_by earlier files root =
+    starting_from earlier (declare_crate files root)
+      >>= resolve_all files (suc earlier.effort.max_macro_depth)
+
+-- Imports, names and headers. A crate without problems here can be named.
+abbrev pub name_problems : Items → Crate → Files → List Problem
+name_problems earlier crate files = elim (root_of earlier crate tt) [
+  | refused why ↦ [ ([], reason why) ]
+  | accepted (root, _) ↦ elim (resolved_by earlier files root tt) [
+    | refused why ↦
+        let found = import_problems earlier files root in
+        if is_empty found then [ ([], reason why) ] else found
+    | accepted (resolved, _) ↦
+        let found = flat_map (λ (it : Item).
+              problem_in (own_path resolved it.id)
+                (check_names resolved it >> with_header resolved it))
+            (since root.id resolved) in
+        if is_empty found
+          then problem_in [] (add_headers with_header earlier root.id resolved)
+          else found
+  ]
+]
+
+-- Each item as a crate of its own, to find which one a macro or a derive refuses. Its imports fail too, so only a
+-- problem that the whole crate has means anything.
+abbrev pub item_problems : Items → Crate → List (List Text × Text) → List Problem
+item_problems earlier crate = flat_map λ (place, source).
+    elim (root_of earlier crate tt) [
+      | refused _ ↦ []
+      | accepted (root, _) ↦
+          problem_in place (resolved_by earlier (files_of [ parse_pieces [ ([], source) ] ]) root)
+    ]
+
+abbrev pub named : Items → Crate → Files → Named
+named earlier crate files =
+    elim ((root_of earlier crate >>= λ root. resolved_by earlier files root
+        >>= add_headers with_header earlier root.id) tt) [
+      | accepted (items, _) ↦ record {
+        failures = [];
+        count = earlier.count;
+        own = λ _. items.table;
+        indexes = λ _. record items { table = empty; earlier = λ _. no_item };
+      }
+      | refused why ↦ record {
+        failures = [ why ];
+        count = 0;
+        own = λ _. empty;
+        indexes = λ _. no_items earlier.limits earlier.effort;
+      }
+    ]
+
+-- The items `start` to `end`: impl rules, types, elaboration and lowering to MIR.
+abbrev pub body_problems : Items → (start end : Id) → List Problem
+body_problems items start end =
+    flat_map (λ id. problem_in (own_path items id) (define items (item items id)))
+      (count_from start (end - start))
+
+-- What the strict rules leave undecided is up to `translate`, which stage 0 uses to build the compiler.
+abbrev pub lenient_body_problems : Items → (start end : Id) → List Problem
+lenient_body_problems items start end =
+    flat_map (λ id. elim (define items (item items id) tt) [
+      | refused (Failure.undecided _) ↦
+          problem_in (own_path items id) (translate items (item items id))
+      | refused why ↦ [ (own_path items id, reason why) ]
+      | accepted _ ↦ []
+    ]) (count_from start (end - start))

@@ -1,0 +1,38 @@
+diff --git a/antt/crates/antt-elab/src/artifact.rs b/antt/crates/antt-elab/src/artifact.rs
+index 49c11bc7..935a1482 100644
+--- a/antt/crates/antt-elab/src/artifact.rs
++++ b/antt/crates/antt-elab/src/artifact.rs
+@@ -452,6 +452,33 @@ fn build_stamp() -> &'static (String, Option<String>) {
+ /// a note inside the file ([`build_id_of`]). Read from the file the process was started from:
+ /// `/proc/self/exe` opens that file even after a rebuild has put another at its path. `Err`: why
+ /// there is none to read, and what to do about it.
++#[cfg(target_os = "macos")]
++fn linker_build_id() -> Result<String, String> {
++    let path = std::env::current_exe().map_err(|e| format!("no path of its own executable: {e}"))?;
++    let bytes = std::fs::read(&path).map_err(|e| format!("cannot read {}: {e}", path.display()))?;
++    macho_uuid_of(&bytes).ok_or_else(|| "its Mach-O executable has no LC_UUID".to_string())
++}
++
++/// The identifier that Apple's linker writes into a thin 64-bit little-endian Mach-O file, in hex.
++#[cfg(target_os = "macos")]
++fn macho_uuid_of(bytes: &[u8]) -> Option<String> {
++    const LC_UUID: u32 = 0x1b;
++    let u32_at = |at: usize| Some(u32::from_le_bytes(bytes.get(at..at + 4)?.try_into().ok()?));
++    if u32_at(0)? != 0xfeed_facf {
++        return None;
++    }
++    let mut at = 32;
++    for _ in 0..u32_at(16)? {
++        if u32_at(at)? == LC_UUID {
++            let id = bytes.get(at + 8..at + 24)?;
++            return Some(id.iter().map(|b| format!("{b:02x}")).collect());
++        }
++        at = at.checked_add(u32_at(at + 4)? as usize)?;
++    }
++    None
++}
++
++#[cfg(not(target_os = "macos"))]
+ fn linker_build_id() -> Result<String, String> {
+     let mut exe = std::fs::File::open("/proc/self/exe").map_err(|e| {
+         format!("it cannot open its own executable to read the build id (/proc/self/exe: {e}). antt finds its executable through /proc, as on Linux: on a system without it there is no cache")

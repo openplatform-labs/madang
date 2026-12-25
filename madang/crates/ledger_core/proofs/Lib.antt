@@ -1,0 +1,16 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Rounding
+pub mod Sharing
+pub mod Sums
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.ledger_core.crate.proofs.Rounding use half_up-fits
+from Rattle.ledger_core.crate.proofs.Sharing use
+    push-none, push-then, shares-fair, up-exact, up-grows, up-zero
+from Rattle.ledger_core.crate.proofs.Sums use sum-snoc
+from native.Nat use mul-le-mul_left
+
+pub ruleset default_tactic = (auto, half_up-fits, sum-snoc, shares-fair, up-exact, up-grows, up-zero, push-none,
+    push-then, mul-le-mul_left)

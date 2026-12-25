@@ -1,0 +1,45 @@
+/* On paper: the document or the report, and whose it is. Everything that can be pressed stays on the screen. */
+.m-letterhead { display: none; }
+
+@media print {
+  @page { margin: 14mm 13mm; }
+  @page wide { size: A4 landscape; margin: 12mm; }
+
+  :root:root { color-scheme: light; --paper: #ffffff; --well: #ffffff; }
+  body { font-size: 11px; }
+  /* many columns need the long side of the paper */
+  body:has(.m-table thead th:nth-child(8)) { page: wide; }
+
+  #app, .m-signed-in #app { display: block; }
+  .m-signed-in [data-slot='main'] { padding: 0; border: 0; }
+  :is(#skip, #connection, #progress, .m-rail, .m-top, .m-crumbs, .m-head-actions, .m-split-side, .m-pager, .m-bulk, [data-as-table], .m-empty m-action-button,
+    .m-error, .m-help, .m-post, .m-check > *, [data-screen-only],
+    m-stage-track, m-flow-strip, m-filter-bar, m-period-bar, m-action-bar, m-notice):not(#_) { display: none; }
+  /* a heading without anything below it, and the sum that stands below the items again */
+  section:has(m-field):not(:has(m-field > :not([data-screen-only]))), main:has(m-totals) .m-amount { display: none; }
+  main:has(m-totals) .m-facts:not(#_) { grid-column: 1 / -1; }
+
+  .m-letterhead { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 14px; padding-bottom: 6px; border-bottom: 1px solid var(--rule-strong); }
+  .m-letterhead strong { font-size: 14px; font-weight: 650; white-space: nowrap; }
+  .m-letterhead p { color: var(--ink-2); font-size: 10px; line-height: 1.5; text-align: end; white-space: pre-line; }
+  m-split { display: block; }
+  .m-head h1 { font-size: 19px; }
+  .m-amount strong { font-size: 22px; }
+  .m-sums [data-kind='total'] dd { font-size: 16px; }
+
+  /* the questions of a report say what it is about */
+  .m-grid:has(> :is(m-input-field, m-record-picker)) { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+  :is(m-input-field, m-record-picker):not(#_) { display: flex; align-items: center; gap: 6px; }
+  :is(m-input-field, m-record-picker) :is(input, select, .m-record):not(#_) { width: auto; min-height: 0; padding: 0; border: 0; background: none; appearance: none; field-sizing: content; }
+  :is(m-input-field, m-record-picker) :is(button, .m-icon):not(#_), input::-webkit-calendar-picker-indicator { display: none; }
+  :is(m-input-field, m-record-picker):has(input:placeholder-shown):not(#_) { display: none; }
+
+  .m-table-wrap { overflow: visible; }
+  .m-table .m-check:not(#_) { width: 0; padding: 0; } /* the sums below span this column, so it has to stay */
+  .m-table th, .m-table td { padding-block: 4px; }
+  .m-table[data-shape='statement'] tr > :first-child:not(#_) { position: static; background: none; } /* it covers its own row lines */
+  .m-table tr, .m-sums, .m-facts, m-chart { break-inside: avoid; }
+  .m-table tfoot { display: table-row-group; } /* the totals stand at the end, not on every page */
+  .m-section-head { break-after: avoid; }
+  a:not(#_) { color: inherit; text-decoration: none; }
+}

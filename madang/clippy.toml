@@ -1,0 +1,13 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+disallowed-types = [
+    { path = "std::collections::HashMap", reason = "fixed seed in Rattle, use BTreeMap" },
+    { path = "std::collections::HashSet", reason = "fixed seed in Rattle, use BTreeSet" },
+    { path = "std::process::Command", reason = "not in Rattle's std" },
+]
+disallowed-methods = [
+    { path = "std::thread::spawn", reason = "aborts when the thread is refused, use thread::Builder" },
+    { path = "std::time::Instant::now", reason = "only inside platform.rs", allow-invalid = true },
+]

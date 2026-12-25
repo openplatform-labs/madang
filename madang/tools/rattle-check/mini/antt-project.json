@@ -1,0 +1,1 @@
+{"name":"RattleMini","mounts":{"RattleDenotation":"../repo/rattle/logic/semantics/denotation","RattleLanguage":"../repo/rattle/logic/semantics/language","RattleLinux":"../repo/rattle/logic/linux/calls","std":"../repo/antt/lib"},"native-extensions":["nat","char","string"]}

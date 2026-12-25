@@ -1,0 +1,320 @@
+use super::action::Action;
+use super::field::Field;
+use super::registry::Registry;
+use super::rules::{GroupSpec, RuleSpec, Sequence};
+use super::spec::{BatchFn, ComputeSpec, ModelSpec, RecordFn, SeedFn, UniqueSpec};
+use crate::domain::Domain;
+use mbase::Res;
+use std::collections::BTreeMap;
+
+/// Collects what the modules declare, in the order of the modules. Mistakes are collected too, and `build` reports
+/// them all at once.
+#[derive(Debug, Default)]
+pub struct Builder {
+    pub(crate) models: Vec<ModelSpec>,
+    pub(crate) names: BTreeMap<String, usize>,
+    pub(crate) groups: Vec<GroupSpec>,
+    pub(crate) rules: Vec<RuleSpec>,
+    pub(crate) sequences: Vec<Sequence>,
+    pub(crate) seeds: Vec<SeedFn>,
+    pub(crate) problems: Vec<String>,
+    /// Takes what is declared on a model that doesn't exist.
+    lost: ModelSpec,
+}
+
+/// Declares one model, or a module's additions to it. End with `done`.
+#[must_use = "a declaration ends with done()"]
+pub struct ModelBuilder<'b> {
+    spec: &'b mut ModelSpec,
+    rules: &'b mut Vec<RuleSpec>,
+    problems: &'b mut Vec<String>,
+}
+
+impl Builder {
+    /// Has the models of the platform itself.
+    pub fn new() -> Builder {
+        let mut builder = Builder::default();
+        crate::system::register(&mut builder);
+        builder
+    }
+
+    pub fn model(&mut self, name: &str, label: &str) -> ModelBuilder<'_> {
+        if self.names.contains_key(name) {
+            self.problems
+                .push(format!("{name}: 모델을 두 번 선언했습니다."));
+            return self.on(None);
+        }
+        let place = self.models.len();
+        self.names.insert(name.to_string(), place);
+        self.models.push(ModelSpec {
+            name: name.to_string(),
+            label: label.to_string(),
+            ..ModelSpec::default()
+        });
+        self.on(Some(place))
+    }
+
+    /// Adds to a model that an earlier module declared.
+    pub fn extend(&mut self, name: &str) -> ModelBuilder<'_> {
+        let place = self.names.get(name).copied();
+        if place.is_none() {
+            self.problems
+                .push(format!("{name}: 확장할 모델이 아직 없습니다."));
+        }
+        self.on(place)
+    }
+
+    fn on(&mut self, place: Option<usize>) -> ModelBuilder<'_> {
+        let spec = match place.and_then(|place| self.models.get_mut(place)) {
+            Some(spec) => spec,
+            None => &mut self.lost,
+        };
+        ModelBuilder {
+            spec,
+            rules: &mut self.rules,
+            problems: &mut self.problems,
+        }
+    }
+
+    /// A group of users. Its members are in the groups of `implies` as well.
+    pub fn group(&mut self, code: &str, label: &str, implies: &[&str]) {
+        self.groups.push(GroupSpec {
+            code: code.to_string(),
+            label: label.to_string(),
+            implies: implies.iter().map(|group| group.to_string()).collect(),
+        });
+    }
+
+    pub fn sequence(&mut self, sequence: Sequence) {
+        self.sequences.push(sequence);
+    }
+
+    /// Runs at every start, in the order of the modules. Use `Tx::seed` in it, which makes a record only once.
+    pub fn seed(&mut self, run: SeedFn) {
+        self.seeds.push(run);
+    }
+
+    /// Links and checks everything. The error lists all problems, one on each line.
+    pub fn build(self) -> Res<Registry> {
+        crate::build::build(self)
+    }
+}
+
+impl ModelBuilder<'_> {
+    /// All mistakes are kept for `Builder::build`, so this doesn't fail.
+    pub fn done(self) -> Res<()> {
+        Ok(())
+    }
+
+    pub(crate) fn end(self) {}
+
+    pub fn field(mut self, name: &str, field: Field) -> Self {
+        if self
+            .spec
+            .fields
+            .iter()
+            .any(|(known, _)| known.as_str() == name)
+        {
+            self.problem(&format!("{name} 필드를 두 번 선언했습니다."));
+        } else {
+            self.spec.fields.push((name.to_string(), field));
+        }
+        self
+    }
+
+    /// Changes a field that is already there: `.change("state", |field| field.add_options(&[("done", "완료")]))`.
+    pub fn change<F: FnOnce(Field) -> Field>(mut self, name: &str, change: F) -> Self {
+        let found = self
+            .spec
+            .fields
+            .iter_mut()
+            .find(|(known, _)| known.as_str() == name);
+        match found {
+            Some((_, field)) => *field = change(field.clone()),
+            None => self.problem(&format!("바꿀 {name} 필드가 없습니다.")),
+        }
+        self
+    }
+
+    /// One function that fills several fields, which are declared without `compute`.
+    pub fn compute(self, fields: &[&str], run: BatchFn, deps: &[&str]) -> Self {
+        self.compute_reading(fields, run, deps, &[])
+    }
+
+    /// The same, where the function also reads fields whose changes shall not run it again.
+    pub fn compute_reading(
+        self,
+        fields: &[&str],
+        run: BatchFn,
+        deps: &[&str],
+        reads: &[&str],
+    ) -> Self {
+        // A later module replaces the function of an earlier one.
+        self.spec.computes.retain(|known| {
+            !known
+                .fields
+                .iter()
+                .any(|name| fields.contains(&name.as_str()))
+        });
+        self.spec.computes.push(ComputeSpec {
+            fields: names(fields),
+            run,
+            deps: names(deps),
+            reads: names(reads),
+        });
+        self
+    }
+
+    /// The default order: `date desc, id`. A many2one sorts by the order of its own model.
+    pub fn order(self, order: &str) -> Self {
+        self.spec.order = Some(order.to_string());
+        self
+    }
+
+    /// The text field that names a record on screens and in messages. Without this it is `name`.
+    pub fn title(self, field: &str) -> Self {
+        self.spec.title = Some(field.to_string());
+        self
+    }
+
+    /// The text fields that `Tx::suggest` looks in. Without this it is the title.
+    pub fn search_by(self, paths: &[&str]) -> Self {
+        self.spec.search_by = names(paths);
+        self
+    }
+
+    /// The many2one that makes this model a tree. A circle is refused.
+    pub fn parent(self, field: &str) -> Self {
+        self.spec.parent = Some(field.to_string());
+        self
+    }
+
+    /// No two records have the same values here. Records where a text among them is empty are left out; an empty
+    /// many2one counts as a value.
+    pub fn unique(self, fields: &[&str], message: &str) -> Self {
+        self.unique_when(fields, Domain::All, message)
+    }
+
+    /// The same among the records that meet `when`.
+    pub fn unique_when(self, fields: &[&str], when: Domain, message: &str) -> Self {
+        self.spec.uniques.push(UniqueSpec {
+            fields: names(fields),
+            when,
+            message: message.to_string(),
+        });
+        self
+    }
+
+    /// Checked before a commit for new records and for those where something in `deps` changed. `deps` are paths as
+    /// in `compute`, so a change to a line can check its document. The function only reads.
+    pub fn constraint(self, deps: &[&str], check: BatchFn) -> Self {
+        self.spec.constraints.push((names(deps), check));
+        self
+    }
+
+    /// Runs only in a draft, after the user changed one of the fields. Use `Tx::write` and `Tx::notice` in it. If the
+    /// value should follow without a screen too, use an editable computed field instead.
+    pub fn onchange(self, fields: &[&str], run: RecordFn) -> Self {
+        self.spec.onchanges.push((names(fields), run));
+        self
+    }
+
+    /// After records were created with all their lines.
+    pub fn on_create(self, run: BatchFn) -> Self {
+        self.spec.on_create.push(run);
+        self
+    }
+
+    /// After one of the fields got another value, by a write or by a computation. Not for new records.
+    pub fn on_change(self, fields: &[&str], run: BatchFn) -> Self {
+        self.spec.on_change.push((names(fields), run));
+        self
+    }
+
+    /// Before records are deleted, also when they go with another one. An error keeps them.
+    pub fn on_delete(self, run: BatchFn) -> Self {
+        self.spec.on_delete.push(run);
+        self
+    }
+
+    pub fn action(mut self, action: Action) -> Self {
+        if self
+            .spec
+            .actions
+            .iter()
+            .any(|known| known.name == action.name)
+        {
+            self.problem(&format!("{} 행동을 두 번 선언했습니다.", action.name));
+        } else {
+            self.spec.actions.push(action);
+        }
+        self
+    }
+
+    /// Runs before an action that may be another module's. An error stops the action.
+    pub fn before(self, action: &str, run: BatchFn) -> Self {
+        self.spec.before.push((action.to_string(), run));
+        self
+    }
+
+    pub fn after(self, action: &str, run: BatchFn) -> Self {
+        self.spec.after.push((action.to_string(), run));
+        self
+    }
+
+    /// Members of `group` may do what the letters say: `c`reate, `r`ead, `u`pdate, `d`elete. What no rule grants is
+    /// refused.
+    pub fn permit(self, group: &str, letters: &str, domain: Domain) -> Self {
+        self.rule(Some(group), letters, domain)
+    }
+
+    /// Nobody gets past this, whatever other rules grant.
+    pub fn restrict(self, letters: &str, domain: Domain) -> Self {
+        self.rule(None, letters, domain)
+    }
+
+    /// Keeps a history even without tracked fields.
+    pub fn logged(self) -> Self {
+        self.spec.logged = true;
+        self
+    }
+
+    /// Who may not read a record of this model doesn't learn its name from the records that lead to it either: screens,
+    /// searches, histories and messages say "비공개" there. Without this, a document shows the name of whatever it leads
+    /// to.
+    pub fn private_names(self) -> Self {
+        self.spec.private_names = true;
+        self
+    }
+
+    fn rule(self, group: Option<&str>, letters: &str, domain: Domain) -> Self {
+        let base = format!("{}/{}/{letters}", self.spec.name, group.unwrap_or("*"));
+        let same = format!("{base}#");
+        let count = self
+            .rules
+            .iter()
+            .filter(|rule| rule.key == base || rule.key.starts_with(&same))
+            .count();
+        let key = if count == 0 {
+            base
+        } else {
+            format!("{same}{}", count.saturating_add(1))
+        };
+        self.rules.push(RuleSpec {
+            key,
+            model: self.spec.name.clone(),
+            group: group.map(|group| group.to_string()),
+            letters: letters.to_string(),
+            domain,
+        });
+        self
+    }
+
+    fn problem(&mut self, text: &str) {
+        self.problems.push(format!("{}: {text}", self.spec.name));
+    }
+}
+
+fn names(names: &[&str]) -> Vec<String> {
+    names.iter().map(|name| name.to_string()).collect()
+}

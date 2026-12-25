@@ -1,0 +1,21 @@
+[package]
+name = "app_valuation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+mbase = { path = "../mbase" }
+mcalc = { path = "../mcalc" }
+mkernel = { path = "../mkernel" }
+mui = { path = "../mui" }
+app_base = { path = "../app_base" }
+app_stock = { path = "../app_stock" }
+app_account = { path = "../app_account" }
+
+[dev-dependencies]
+app_purchase = { path = "../app_purchase" }

@@ -1,0 +1,66 @@
+-- Plain mathematics: this file cites no goal, so AnTT alone checks it.
+
+from Rattle.ledger_core.specs use Fair, shares, up
+from RattleGenerated.Prelude use List, [], refl, ℕ, ◌%◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌
+from native.Nat use add-mul, div-mul-le_self, lt_of_mul-lt-mul_right, mod-eq-sub-div-mul, mod-lt, mul-add, mul-le-mul_left
+from std.Path use ap, sym, ◌∙◌
+
+-- `up amount per` is the first whole number that is not below `amount / per`.
+pub up-near : (amount per : ℕ) → 0 < per → (amount ≤ up amount per * per) × (up amount per * per < amount + per)
+up-near amount per positive =
+    let whole : amount / per * per + amount % per ≡ amount =
+        omega (mod-eq-sub-div-mul amount per, div-mul-le_self amount per) in
+    grind (whole, mod-lt amount positive)
+
+pub up-mono : (a b per : ℕ) → 0 < per → a ≤ b → up a per ≤ up b per
+up-mono a b per positive order =
+    let below : up a per * per < (up b per + 1) * per = grind (up-near a per positive, up-near b per positive) in
+    omega (lt_of_mul-lt-mul_right per below)
+
+pub up-exact : (total per : ℕ) → 0 < per → up (total * per) per ≡ total
+up-exact total per positive =
+    let near = up-near (total * per) per positive in
+    let low : total * per < (up (total * per) per + 1) * per = grind (near) in
+    let high : up (total * per) per * per < (total + 1) * per = grind (near) in
+    omega (lt_of_mul-lt-mul_right per low, lt_of_mul-lt-mul_right per high)
+
+pub up-zero : (total per : ℕ) → 0 < per → up (total * 0) per ≡ 0
+up-zero total per positive =
+    let nothing : total * 0 ≡ 0 * per = omega in
+    ap (λ n. up n per) nothing ∙ up-exact 0 per positive
+
+-- What rounding up leaves between two amounts is less than one unit from what lies between them.
+between : (low high amount more per : ℕ) → low ≤ high
+    → (amount ≤ low * per) × (low * per < amount + per)
+    → (amount + more ≤ high * per) × (high * per < amount + more + per)
+    → ((high - low) * per < more + per) × (more < (high - low) * per + per)
+between low high amount more per order one other =
+    let back : high - low + low ≡ high = omega order in
+    let split : (high - low) * per + low * per ≡ high * per =
+        sym (add-mul (high - low) low per) ∙ ap (λ n. n * per) back in
+    (omega (split, one, other), omega (split, one, other))
+
+pub up-grows : (total whole reached weight : ℕ) → 0 < whole
+    → up (total * reached) whole ≤ up (total * (reached + weight)) whole
+up-grows total whole reached weight positive =
+    up-mono (total * reached) (total * (reached + weight)) whole positive (mul-le-mul_left total omega)
+
+pub shares-fair : (total whole reached : ℕ) (weights : List ℕ) → 0 < whole
+    → Fair total whole weights (shares total whole reached weights)
+shares-fair total whole reached [] positive = grind
+shares-fair total whole reached (weight ∷ rest) positive =
+    let after = up-near (total * (reached + weight)) whole positive in
+    let more : total * (reached + weight) ≡ total * reached + total * weight = mul-add total reached weight in
+    let (small, large) = between (up (total * reached) whole) (up (total * (reached + weight)) whole)
+        (total * reached) (total * weight) whole (up-grows total whole reached weight positive)
+        (up-near (total * reached) whole positive) (omega (after, more), omega (after, more)) in
+    (small, large, shares-fair total whole (reached + weight) rest positive)
+
+-- What a push does to the parts before the rest.
+pub push-then : (parts more : List ℕ) (part : ℕ) → (parts ++ [ part ]) ++ more ≡ parts ++ (part ∷ more)
+push-then [] more part = refl
+push-then (first ∷ parts) more part = ap (λ rest. first ∷ rest) (push-then parts more part)
+
+pub push-none : (parts : List ℕ) → parts ++ [] ≡ parts
+push-none [] = refl
+push-none (first ∷ parts) = ap (λ rest. first ∷ rest) (push-none parts)

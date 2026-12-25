@@ -1,0 +1,80 @@
+/*
+ * Paper and ink are cool; the one accent is indigo dye (쪽빛).
+ * --dip-1..7 is the same dye after each dip in the vat: progress along the flow of work.
+ * State colours come from muted obangsaek and always sit next to a word.
+ */
+:root {
+  color-scheme: light dark;
+
+  --paper: light-dark(#fbfcfd, #0f1a28);
+  --wash: light-dark(#f0f4f8, #162536);
+  --plate: light-dark(#e6ecf2, #233549);
+  --well: light-dark(#ffffff, #0b1521);
+  --ink: light-dark(#17222f, #e2e9f1);
+  --ink-2: light-dark(#4a5a6a, #adbac8);
+  --ink-3: light-dark(#647484, #8c9db0);
+  --rule: light-dark(#dbe3ea, #27394e);
+  --rule-strong: light-dark(#17222f, #7f93a9);
+  --edge: light-dark(#8696a6, #5f758d);
+
+  --indigo: light-dark(#17507f, #86bae2);
+  --indigo-fill: light-dark(#17507f, #2f6fa3);
+  --indigo-fill-hover: light-dark(#0e3d64, #3a7eb5);
+  --indigo-wash: light-dark(#e3edf5, #18324c);
+  --on-fill: #ffffff;
+
+  --dip-1: light-dark(#cfe3ec, #1f3f57);
+  --dip-2: light-dark(#a5cbdc, #26536f);
+  --dip-3: light-dark(#74aeca, #2f6a8e);
+  --dip-4: light-dark(#4489b0, #3d84b0);
+  --dip-5: light-dark(#246a98, #559ccb);
+  --dip-6: light-dark(#17507f, #78b5df);
+  --dip-7: light-dark(#0e365a, #a3d0ee);
+
+  --neutral: light-dark(#6d7c8b, #93a4b5);
+  --info: light-dark(#2f78b3, #6fb0e0);
+  --good: light-dark(#2b8562, #55bd92);
+  --warn: light-dark(#cf9213, #e0ac45);
+  --bad: light-dark(#bd4036, #ee8176);
+  --bad-text: light-dark(#a5312a, #f3968d);
+  --bad-fill: light-dark(#a5312a, #b5433a);
+  --good-text: light-dark(#1e6a4c, #79c8a6);
+  --warn-text: light-dark(#7a5300, #e3b65b);
+
+  /* checked for colour-blind separation and contrast on both papers; keep the order */
+  --series-1: light-dark(#2368a2, #5b9fd6);
+  --series-2: light-dark(#bf8212, #bc8820);
+  --series-3: light-dark(#2a8f6e, #2fa07a);
+  --series-4: light-dark(#7e5aa6, #9a72c4);
+  --series-5: light-dark(#b8483f, #ce6250);
+  --series-6: var(--neutral);
+
+  --radius: 3px;
+  /* fields keep this measure, so nothing jumps between reading and editing a page with its history beside it */
+  --sheet: 860px;
+  /* Figures that stand below each other. The digits of the Korean typeface of Apple differ in width. */
+  --figures: Pretendard, 'Pretendard Variable', -apple-system, BlinkMacSystemFont, var(--font);
+  --font: Pretendard, 'Pretendard Variable', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
+
+  /* the basic A2UI components follow the same tokens */
+  --a2ui-color-background: var(--paper);
+  --a2ui-color-on-background: var(--ink);
+  --a2ui-color-surface: var(--paper);
+  --a2ui-color-on-surface: var(--ink);
+  --a2ui-color-primary: var(--indigo-fill);
+  --a2ui-color-primary-hover: var(--indigo-fill-hover);
+  --a2ui-color-on-primary: var(--on-fill);
+  --a2ui-color-secondary: var(--wash);
+  --a2ui-color-secondary-hover: var(--wash);
+  --a2ui-color-on-secondary: var(--ink);
+  --a2ui-color-border: var(--rule);
+  --a2ui-color-input: var(--well);
+  --a2ui-color-on-input: var(--ink);
+  --a2ui-border-radius: var(--radius);
+  --a2ui-font-size: 0.875rem;
+  --a2ui-button-margin: 0;
+  --a2ui-row-gap: 12px;
+  --a2ui-column-gap: 20px;
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }

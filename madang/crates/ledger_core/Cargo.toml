@@ -1,0 +1,24 @@
+[package]
+name = "ledger_core"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "rustc/lib.rs" # the twin for rustc; src/ has the Rattle root lib.rt
+
+# Those of the workspace without arithmetic_side_effects: that the arithmetic can't overflow is what the proofs show.
+[lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+indexing_slicing = "deny"
+unwrap_in_result = "deny"
+disallowed_types = "deny"
+disallowed_methods = "deny"

@@ -1,0 +1,19 @@
+//! What modules declare, and the checked result that the kernel runs on.
+
+pub(crate) mod action;
+pub(crate) mod builder;
+pub(crate) mod field;
+pub(crate) mod kind;
+pub(crate) mod registry;
+pub(crate) mod rules;
+pub(crate) mod spec;
+
+pub use action::{Action, Outcome};
+pub use builder::{Builder, ModelBuilder};
+pub use field::{
+    Field, boolean, choice, date, datetime, decimal, integer, many2many, many2one, money,
+    multiline, one2many, related, text,
+};
+pub use kind::Kind;
+pub use registry::{FieldDef, ModelDef, Registry};
+pub use rules::{Access, Sequence};

@@ -1,0 +1,164 @@
+use crate::def::registry::Registry;
+use crate::disk::{Fault, Files};
+use crate::store::Store;
+use crate::system;
+use crate::tx::{Ctx, Tx};
+use mbase::{Clock, Error, Res, platform};
+use std::path::Path;
+use std::sync::Arc;
+
+/// All data of an installation. One transaction runs at a time.
+pub struct Db {
+    reg: Arc<Registry>,
+    store: Store,
+    clock: Clock,
+    files: Option<Files>,
+    /// Set while a transaction runs. If it is still set when the next one starts, the last one was cut off or couldn't be
+    /// taken back, and the records in memory can't be trusted.
+    running: bool,
+}
+
+impl Db {
+    /// Opens the files in `dir`, or makes them. Refuses damaged files and a folder that is in use.
+    pub fn open(dir: &Path, registry: Registry, clock: Clock) -> Res<Db> {
+        let (files, loaded) = Files::open(dir, &registry)?;
+        let known = loaded.store.commits;
+        let mut db = Db {
+            reg: Arc::new(registry),
+            store: loaded.store,
+            clock,
+            files: None,
+            running: false,
+        };
+        db.run(&Ctx::system(), |tx| {
+            tx.fill_added(&loaded.added)?;
+            system::sync(tx)
+        })?;
+        // Until here nothing was written, so a program that can't start leaves the files as they were.
+        let is_new = loaded.outdated || db.store.commits != known;
+        db.files = Some(files);
+        if is_new {
+            db.checkpoint()?;
+        }
+        Ok(db)
+    }
+
+    /// Without files, for tests. It is stricter: a computation that reads what it didn't declare is an error here,
+    /// and only a warning in the log otherwise.
+    pub fn in_memory(registry: Registry, clock: Clock) -> Res<Db> {
+        let mut db = Db {
+            store: Store::new(&registry)?,
+            reg: Arc::new(registry),
+            clock,
+            files: None,
+            running: false,
+        };
+        db.run(&Ctx::system(), system::sync)?;
+        Ok(db)
+    }
+
+    pub fn registry(&self) -> &Arc<Registry> {
+        &self.reg
+    }
+
+    pub fn clock(&self) -> &Clock {
+        &self.clock
+    }
+
+    /// Runs a transaction. If `work` succeeds and every check holds, all of it is on the disk when this returns.
+    /// Otherwise nothing has happened.
+    pub fn run<T, F: FnOnce(&mut Tx) -> Res<T>>(&mut self, ctx: &Ctx, work: F) -> Res<T> {
+        self.check_whole()?;
+        let result = self.run_in(ctx, work);
+        if !self.running
+            && let Some(files) = &mut self.files
+            && let Err(error) = files.tend(&self.reg, &self.store)
+        {
+            platform::log("error", &format!("no snapshot: {error}"));
+        }
+        result
+    }
+
+    /// What a transaction left half done must not be read, and even less be written to the disk.
+    fn check_whole(&self) -> Res<()> {
+        if self.running {
+            return Err(Error::Bug(
+                "an earlier transaction was cut off, the program has to be restarted".to_string(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn run_in<T, F: FnOnce(&mut Tx) -> Res<T>>(&mut self, ctx: &Ctx, work: F) -> Res<T> {
+        let strict = self.files.is_none();
+        let mut tx = Tx::begin(&self.reg, &mut self.store, ctx, self.clock.now(), strict)?;
+        self.running = true;
+        let result = work(&mut tx).and_then(|value| {
+            tx.finish()?;
+            Ok(value)
+        });
+        let result = result.and_then(|value| {
+            let commit = tx.commit()?;
+            if let (Some(files), Some(commit)) = (&mut self.files, &commit) {
+                files.append(commit)?;
+            }
+            Ok((value, commit.is_some()))
+        });
+        match result {
+            Ok((value, has_changed)) => {
+                if has_changed {
+                    self.store.commits = self.store.commits.saturating_add(1);
+                }
+                self.running = false;
+                Ok(value)
+            }
+            Err(error) => {
+                tx.rollback()?;
+                self.running = false;
+                Err(error)
+            }
+        }
+    }
+
+    /// Writes a new snapshot, and gives back when it is complete. By itself this happens when the log has grown, and
+    /// then nobody waits for it.
+    pub fn checkpoint(&mut self) -> Res<()> {
+        self.checkpoint_during(|_| {})
+    }
+
+    /// For tests: `work` runs after the snapshot was begun and before anything of it is on the disk. The snapshot has
+    /// nothing of what it does.
+    pub fn checkpoint_during<F: FnOnce(&mut Db)>(&mut self, work: F) -> Res<()> {
+        self.check_whole()?;
+        let Some(files) = &mut self.files else {
+            work(self);
+            return Ok(());
+        };
+        if let Err(error) = files.wait() {
+            platform::log("error", &format!("no snapshot: {error}"));
+        }
+        let checkpoint = files.begin(&self.reg, &self.store)?;
+        work(self);
+        checkpoint.run();
+        self.files.as_mut().map_or(Ok(()), |files| files.wait())
+    }
+
+    /// For tests: makes one of the next changes to the files fail.
+    pub fn simulate(&mut self, fault: Fault) {
+        if let Some(files) = &mut self.files {
+            files.simulate(fault);
+        }
+    }
+
+    /// Looks for anything that shouldn't be: indexes that differ from the records, links that lead nowhere, stored
+    /// computed values that a new computation gives otherwise (apart from editable ones), and broken constraints.
+    pub fn audit(&mut self) -> Res<()> {
+        self.check_whole()?;
+        let strict = self.files.is_none();
+        let now = self.clock.now();
+        let mut tx = Tx::begin(&self.reg, &mut self.store, &Ctx::system(), now, strict)?;
+        let result = tx.audit();
+        tx.rollback()?;
+        result
+    }
+}

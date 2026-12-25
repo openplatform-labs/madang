@@ -1,0 +1,88 @@
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-block: 64px 80px; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font: 14px/1.45 var(--font); word-break: keep-all; overflow-wrap: anywhere;
+}
+h1, h2, h3, p, ol, ul, dl, dd, figure, fieldset { margin: 0; padding: 0; border: 0; }
+h2 { font-size: 15px; font-weight: 650; }
+h3 { font-size: 14px; font-weight: 650; }
+ol, ul { list-style: none; }
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+button { cursor: pointer; }
+
+:focus-visible { outline: 2px solid var(--indigo); outline-offset: 2px; }
+h1[tabindex='-1'], main:focus { outline: none; }
+
+/* custom elements that are only a box, and the wrappers of the renderer */
+a2ui-surface, m-app-shell { display: contents; }
+m-page-header, m-stage-track, m-flow-strip, m-filter-bar, m-period-bar, m-data-table, m-board, m-section, m-split, m-field, m-input-field,
+m-record-picker, m-record-input, m-line-items, m-totals, m-chart, m-work-queue, m-stat-tile, m-timeline, m-notice,
+m-action-bar, m-login-card { display: block; min-width: 0; }
+m-action-button, m-badge-node { display: inline-block; position: relative; }
+m-notice:empty, m-action-bar:empty, m-section[hidden] { display: none; }
+a2ui-basic-row { flex-wrap: wrap; }
+[popover] { margin: 0; inset: auto; padding: 0; }
+
+.m-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.m-icon { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: miter; vertical-align: -4px; }
+.m-num, .m-table .m-type-date, .m-sums dd, .m-queue-amount, .m-read dd[data-kind='number'] { font-family: var(--figures); font-variant-numeric: tabular-nums; font-kerning: none; }
+.m-num { text-align: end; }
+.m-empty { padding: 20px 0; color: var(--ink-2); }
+.m-link { padding: 0; border: 0; background: none; color: var(--indigo); text-decoration: none; }
+.m-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.m-boot { padding: 48px 28px; color: var(--ink-2); }
+.m-broken { padding: 48px 0; }
+
+.m-skip { position: fixed; inset: 8px auto auto 8px; z-index: 20; padding: 8px 14px; border: 0; background: var(--indigo-fill); color: var(--on-fill); transform: translateY(-60px); }
+.m-skip:focus { transform: none; }
+
+.m-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 5px 12px;
+  border: 1px solid var(--edge); border-radius: var(--radius); background: var(--paper); color: var(--ink);
+  font-weight: 550; line-height: 20px; text-decoration: none; white-space: nowrap;
+}
+.m-button:hover { background: var(--wash); }
+.m-button > .m-icon { margin-inline-start: -3px; }
+.m-button-primary { border-color: var(--indigo-fill); background: var(--indigo-fill); color: var(--on-fill); }
+.m-button-primary:hover { border-color: var(--indigo-fill-hover); background: var(--indigo-fill-hover); }
+.m-button-danger { color: var(--bad-text); }
+.m-button-danger-solid { border-color: var(--bad-fill); background: var(--bad-fill); color: var(--on-fill); }
+.m-button-danger-solid:hover { background: color-mix(in oklab, var(--bad-fill) 88%, black); }
+.m-button-quiet { border-color: transparent; background: none; }
+.m-button[aria-disabled='true'], .m-button:disabled { border-color: var(--rule); background: none; color: var(--ink-3); cursor: not-allowed; }
+.m-button[aria-busy='true'] { position: relative; overflow: clip; cursor: progress; }
+.m-button[aria-busy='true']::after {
+  content: ''; position: absolute; inset: auto 0 2px 0; height: 2px; background: currentColor;
+  animation: m-run 1s linear infinite; transform-origin: left;
+}
+.m-icon-button { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius); background: none; color: var(--ink-2); }
+.m-icon-button:hover:not(:disabled) { background: var(--wash); color: var(--ink); }
+.m-icon-button:disabled { color: var(--rule); cursor: default; }
+.m-reason {
+  position: absolute; z-index: 5; inset: calc(100% + 6px) auto auto 0; width: max-content; max-width: 240px; padding: 6px 10px;
+  background: var(--ink); color: var(--paper); font-size: 13px; visibility: hidden;
+}
+m-action-button:hover > .m-reason, m-action-button:focus-within > .m-reason { visibility: visible; }
+
+/* a mark and a word: the mark carries the colour, the word carries the meaning */
+.m-badge { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.m-badge + .m-badge { margin-inline-start: 10px; }
+.m-badge::before { content: ''; width: 8px; height: 8px; background: var(--mark); }
+/* Without a tone it is a speck in the same place, so that the words of a column stand below each other. A plate looks
+   like a button, and an empty square like a box to tick. */
+.m-badge[data-tone='neutral']::before { width: 4px; height: 4px; margin: 0 2px 3px; background: var(--ink-3); }
+.m-badge[data-tone='info'] { --mark: var(--info); }
+.m-badge[data-tone='good'] { --mark: var(--good); }
+.m-badge[data-tone='warn'] { --mark: var(--warn); }
+.m-badge[data-tone='bad'] { --mark: var(--bad); }
+
+.m-progress { position: fixed; inset: 0 0 auto 0; z-index: 30; height: 2px; overflow: hidden; }
+.m-progress::after { content: ''; display: block; height: 100%; background: var(--indigo); opacity: 0; transform-origin: left; animation: m-run 1.2s linear 250ms infinite, m-show 0s 250ms forwards; }
+@keyframes m-run { from { transform: translateX(-60%) scaleX(0.4); } to { transform: translateX(100%) scaleX(0.6); } }
+@keyframes m-show { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+  .m-progress::after { animation: m-show 0s 250ms forwards; }
+  .m-button[aria-busy='true']::after { animation: none; }
+}

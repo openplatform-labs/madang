@@ -1,0 +1,22 @@
+-- Plain mathematics: this file cites no goal, so AnTT alone checks it.
+
+from Rattle.ledger_core.specs use half_up
+from RattleGenerated.Prelude use ℕ, ◌%◌, ◌*◌, ◌+◌, ◌/◌, ◌<◌, ◌≡◌, ◌≤◌
+from native.Nat use div-mul-le_self, le-mul_of_pos_right, mod-eq-sub-div-mul, mod-lt
+
+-- `half_up amount per` is within half of `per`, and a tie goes up.
+pub half_up-nearest : (amount per : ℕ) → 0 < per
+    → (2 * (half_up amount per * per) ≤ 2 * amount + per)
+      × (2 * amount + per < 2 * ((half_up amount per + 1) * per))
+half_up-nearest amount per positive =
+    let whole : amount / per * per + amount % per ≡ amount =
+        omega (mod-eq-sub-div-mul amount per, div-mul-le_self amount per) in
+    grind (whole, mod-lt amount positive)
+
+-- It never exceeds the amount, so `split_half_up` gives `None` only for a `per` of 0.
+pub half_up-fits : (amount per : ℕ) → 0 < per → half_up amount per ≤ amount
+half_up-fits amount per positive =
+    let whole : amount / per * per + amount % per ≡ amount =
+        omega (mod-eq-sub-div-mul amount per, div-mul-le_self amount per) in
+    let grows : amount / per ≤ amount / per * per = le-mul_of_pos_right (amount / per) positive in
+    grind (whole, grows)

@@ -1,0 +1,29 @@
+//! The kernel of Madang: modules declare models, and the kernel keeps their records, computes what follows from them,
+//! and checks who may do what. `GUIDE.md` shows how to write a module.
+
+mod build;
+mod crew;
+mod db;
+mod def;
+mod disk;
+mod domain;
+mod store;
+mod system;
+mod tx;
+mod vals;
+mod value;
+
+pub use db::Db;
+pub use def::{
+    Access, Action, Builder, Field, FieldDef, Kind, ModelBuilder, ModelDef, Outcome, Registry,
+    Sequence, boolean, choice, date, datetime, decimal, integer, many2many, many2one, money,
+    multiline, one2many, related, text,
+};
+pub use disk::Fault;
+pub use domain::{
+    Domain, Op, Operand, Path, field, in_my_companies, in_my_companies_or_shared, me, my_companies,
+    my_company, now, this, today,
+};
+pub use tx::{Ctx, Draft, DraftLine, Group, LogChange, LogEntry, Query, Savepoint, Tx};
+pub use vals::{Cmd, Input, Vals};
+pub use value::Value;

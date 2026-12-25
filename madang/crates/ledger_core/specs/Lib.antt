@@ -1,0 +1,35 @@
+-- What the contracts of `src/lib.rt` speak of.
+
+from RattleGenerated.Prelude use List, [], cond, leb, min, ℕ, ⊤, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌∷◌
+
+abbrev pub sum : List ℕ → ℕ
+sum [] = 0
+sum (x ∷ rest) = x + sum rest
+
+abbrev pub debits : List (ℕ × ℕ) → ℕ
+debits [] = 0
+debits (line ∷ rest) = line.0 + debits rest
+
+abbrev pub credits : List (ℕ × ℕ) → ℕ
+credits [] = 0
+credits (line ∷ rest) = line.1 + credits rest
+
+abbrev pub half_up : ℕ → ℕ → ℕ
+half_up amount per = amount / per + cond (leb per (amount % per + amount % per)) 1 0
+
+-- What `div_ceil` gives.
+abbrev pub up : ℕ → ℕ → ℕ
+up amount per = amount / per + min 1 (amount % per)
+
+-- There is one part for each weight, less than one unit from its exact share, `total * weight / whole`.
+abbrev pub Fair : ℕ → ℕ → List ℕ → List ℕ → Type 0
+Fair total whole [] [] = ⊤
+Fair total whole (weight ∷ weights) (part ∷ parts) =
+    (part * whole < total * weight + whole) × (total * weight < part * whole + whole) × Fair total whole weights parts
+Fair total whole _ _ = ⊥
+
+-- What `allocate` gives: all that is due to the weights up to this one, less what was due before it.
+abbrev pub shares : ℕ → ℕ → ℕ → List ℕ → List ℕ
+shares total whole reached [] = []
+shares total whole reached (weight ∷ rest) =
+    (up (total * (reached + weight)) whole - up (total * reached) whole) ∷ shares total whole (reached + weight) rest

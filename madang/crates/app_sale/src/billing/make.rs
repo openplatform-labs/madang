@@ -1,0 +1,243 @@
+//! Makes the invoices and refunds of orders.
+
+use super::share::{self, Row, Share};
+use crate::{line, must, order, refuse};
+use app_account::entry::Kind;
+use app_account::invoice;
+use mbase::{Dec, Error, Res};
+use mcalc::tax::{Document, Line, compute};
+use mkernel::*;
+use std::collections::{BTreeMap, BTreeSet};
+
+/// What is to be invoiced of one order now.
+#[derive(Debug, Clone)]
+pub struct Bill {
+    pub order: i64,
+    /// Lines with quantities in their own unit. Less than nothing is refunded.
+    pub wants: Vec<(i64, Dec)>,
+    /// Takes the down payments off as far as this invoice goes. Without it they are taken off when they have to be.
+    pub takes_deposits: bool,
+}
+
+/// All that can be invoiced of an order by the rules of its lines, and what has to be refunded.
+pub fn due(tx: &mut Tx, order: i64) -> Res<Bill> {
+    let mut wants = Vec::new();
+    for id in order::items(tx, order)? {
+        let open = tx.dec(line::MODEL, id, "to_invoice")?;
+        if !open.is_zero() {
+            wants.push((id, open));
+        }
+    }
+    Ok(Bill {
+        order,
+        wants,
+        takes_deposits: false,
+    })
+}
+
+/// Drafts for what the bills say. Orders of one customer with the same address, currency, payment term and salesperson
+/// share an invoice. What comes to less than nothing becomes a refund. Runs without the rights of the user, who must be
+/// allowed to change the orders.
+pub fn create(tx: &mut Tx, bills: &[Bill]) -> Res<Vec<i64>> {
+    crate::work(tx, |tx| {
+        let mut groups: BTreeMap<Vec<Option<i64>>, Vec<Share>> = BTreeMap::new();
+        let mut seen = BTreeSet::new();
+        for bill in bills {
+            if !seen.insert(bill.order) {
+                return Err(Error::Bug("an order has two bills at once".to_string()));
+            }
+            check(tx, bill)?;
+            let share = share::of(tx, bill)?;
+            if share.rows.is_empty() {
+                let name = tx.text(order::MODEL, bill.order, "name")?;
+                return Err(Error::Invalid(format!(
+                    "{name}에는 지금 청구할 것이 없습니다."
+                )));
+            }
+            let mut key = Vec::new();
+            for name in [
+                "company_id",
+                "invoice_partner_id",
+                "currency_id",
+                "term_id",
+                "user_id",
+            ] {
+                key.push(tx.link(order::MODEL, bill.order, name)?);
+            }
+            groups.entry(key).or_default().push(share);
+        }
+        let mut made = Vec::new();
+        for shares in groups.into_values() {
+            made.push(write(tx, shares)?);
+        }
+        Ok(made)
+    })
+}
+
+fn check(tx: &mut Tx, bill: &Bill) -> Res<()> {
+    let name = tx.text(order::MODEL, bill.order, "name")?;
+    if tx.text(order::MODEL, bill.order, "state")? != order::CONFIRMED {
+        return Err(Error::Invalid(format!(
+            "{name}은(는) 확정한 주문이 아니라 청구할 수 없습니다."
+        )));
+    }
+    if tx.flag(order::MODEL, bill.order, "is_closed")? {
+        return Err(Error::Invalid(format!(
+            "{name}은(는) 청구를 마감했습니다. 마감을 먼저 푸십시오."
+        )));
+    }
+    for (id, quantity) in &bill.wants {
+        if tx.link(line::MODEL, *id, "order_id")? != Some(bill.order) {
+            return Err(refuse("다른 주문의 품목입니다."));
+        }
+        let open = tx.dec(line::MODEL, *id, "to_invoice")?;
+        let (least, most) = (open.min(Dec::ZERO), open.max(Dec::ZERO));
+        if *quantity < least || *quantity > most {
+            return Err(Error::Invalid(format!(
+                "'{}'은(는) 지금 {}까지 청구할 수 있습니다.",
+                share::title(tx, *id)?,
+                open.shown()
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// One document for all the shares, which belong to orders with the same terms.
+pub(super) fn write(tx: &mut Tx, mut shares: Vec<Share>) -> Res<i64> {
+    let Some(first) = shares.first().map(|share| share.order) else {
+        return Err(Error::Bug("an invoice without orders".to_string()));
+    };
+    let total = correct(tx, first, &mut shares)?;
+    let is_refund = total.is_negative();
+    let is_one = shares.len() == 1;
+
+    let mut items = Vec::new();
+    let mut names = Vec::new();
+    for share in shares {
+        let name = tx.text(order::MODEL, share.order, "name")?;
+        if !is_one {
+            items.push(vals! {
+                "kind" => "section",
+                "name" => format!("주문 {name}"),
+                "sale_order_id" => share.order,
+            });
+        }
+        names.push(name);
+        for row in share.rows {
+            items.push(item(row, is_refund)?);
+        }
+    }
+    let company = tx.link(order::MODEL, first, "company_id")?;
+    let mut vals = vals! {
+        "partner_id" => must(tx.link(order::MODEL, first, "invoice_partner_id")?, "청구지")?,
+        "company_id" => company,
+        "currency_id" => tx.link(order::MODEL, first, "currency_id")?,
+        "term_id" => if is_refund { None } else { tx.link(order::MODEL, first, "term_id")? },
+        "origin" => names.join(", "),
+    };
+    if is_one {
+        vals.put("ref", tx.text(order::MODEL, first, "customer_ref")?);
+    }
+    let kind = if is_refund {
+        Kind::SaleRefund
+    } else {
+        Kind::SaleInvoice
+    };
+    tx.in_company(company, |tx| invoice::create(tx, kind, vals, items))
+}
+
+/// On a refund everything stands the other way round.
+fn item(row: Row, is_refund: bool) -> Res<Vals> {
+    let mut vals = row.vals;
+    let Some(calc) = row.calc else {
+        return Ok(vals);
+    };
+    let mut quantity = calc.quantity;
+    if is_refund {
+        quantity = quantity.neg()?;
+        if vals.has("sale_deposit_amount") {
+            let effect = vals.dec("sale_deposit_amount")?;
+            vals.put("sale_deposit_amount", effect.neg()?);
+        }
+    }
+    vals.put("quantity", quantity);
+    vals.put("unit_price", calc.unit_price);
+    vals.put("discount", calc.discount);
+    Ok(vals)
+}
+
+/// Adds to each share what it lacks, and says what all of them come to. An amount without taxes changes nothing about
+/// the other rows if the taxes are rounded once, but who bears an odd step may change, so it is looked at again.
+fn correct(tx: &mut Tx, first: i64, shares: &mut [Share]) -> Res<Dec> {
+    let Some((rounding, step)) = order::rounding(tx, first)? else {
+        return Err(refuse("주문의 '통화'를 정해 주십시오."));
+    };
+    let mut corrections = vec![Dec::ZERO; shares.len()];
+    for _ in 0..5 {
+        let mut lines = Vec::new();
+        let mut counts = Vec::new();
+        for (share, correction) in shares.iter().zip(&corrections) {
+            let before = lines.len();
+            lines.extend(share.rows.iter().filter_map(|row| row.calc.clone()));
+            if !correction.is_zero() {
+                lines.push(plain(*correction));
+            }
+            counts.push(lines.len().saturating_sub(before));
+        }
+        let document = compute(&lines, rounding, step)?;
+        let sums = by_share(&document, &counts)?;
+        let mut is_right = true;
+        for ((share, sum), correction) in shares.iter().zip(sums).zip(&mut corrections) {
+            let gap = share.target.sub(sum)?;
+            let next = correction.add(gap)?;
+            if !gap.is_zero() && next.abs()? <= share.slack {
+                *correction = next;
+                is_right = false;
+            }
+        }
+        if is_right {
+            for (share, correction) in shares.iter_mut().zip(&corrections) {
+                if !correction.is_zero() {
+                    share.rows.push(Row {
+                        vals: vals! {
+                            "kind" => "item",
+                            "name" => "끝수 조정",
+                            "sale_order_id" => share.order,
+                            "tax_ids" => Vec::<i64>::new(),
+                        },
+                        calc: Some(plain(*correction)),
+                    });
+                }
+            }
+            return Ok(document.total);
+        }
+    }
+    Err(refuse(
+        "송장의 끝수를 맞추지 못했습니다. 주문을 하나씩 청구해 보십시오.",
+    ))
+}
+
+fn plain(amount: Dec) -> Line {
+    Line {
+        unit_price: amount,
+        quantity: Dec::ONE,
+        discount: Dec::ZERO,
+        taxes: Vec::new(),
+    }
+}
+
+fn by_share(document: &Document, counts: &[usize]) -> Res<Vec<Dec>> {
+    let mut sums = Vec::new();
+    let mut rest = document.lines.iter();
+    for count in counts {
+        let mut sum = Dec::ZERO;
+        for _ in 0..*count {
+            if let Some(amounts) = rest.next() {
+                sum = sum.add(amounts.total)?;
+            }
+        }
+        sums.push(sum);
+    }
+    Ok(sums)
+}

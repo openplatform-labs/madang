@@ -1,0 +1,86 @@
+.m-label { display: block; margin-bottom: 3px; color: var(--ink-2); font-size: 13px; }
+.m-required { margin-inline-start: 3px; color: var(--bad-text); }
+.m-input, .m-record {
+  width: 100%; min-height: 34px; padding: 6px 9px; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--well); color: var(--ink);
+}
+select.m-input { padding-inline: 5px 4px; } /* browsers add 4px before the text */
+input.m-input { height: 34px; }
+textarea.m-input { display: block; min-height: 58px; resize: vertical; field-sizing: content; }
+.m-input:focus, .m-record:focus-within { border-color: var(--indigo); outline: 1px solid var(--indigo); outline-offset: 0; }
+.m-input[aria-invalid='true'], .m-record:has([aria-invalid='true']) { border-color: var(--bad); box-shadow: inset 0 -2px 0 var(--bad); }
+.m-input:read-only:not(select), .m-input:disabled, .m-record[data-readonly] { border-color: var(--rule); background: none; }
+.m-control { display: flex; align-items: center; gap: 8px; }
+.m-control > .m-button { flex: 0 0 68px; }
+/* a box is about as long as what goes into it */
+.m-control:is([data-kind='number'], [data-kind='money'], [data-kind='date']) { max-width: 200px; }
+.m-control:is([data-kind='datetime'], [data-kind='tel'], [data-kind='select']) { max-width: 260px; }
+.m-suffix { color: var(--ink-2); white-space: nowrap; }
+.m-error { margin-top: 3px; color: var(--bad-text); font-size: 13px; }
+.m-help { margin-top: 3px; color: var(--ink-2); font-size: 13px; }
+/* The fields of a row share three lines: labels, controls and notes. A row of checkboxes alone has no line of labels. */
+.m-grid:has(> :is(m-input-field, m-record-picker)) { row-gap: 0; margin-bottom: -14px; max-width: var(--sheet); }
+/* what a report asks: one line on a desk, two short boxes beside each other on a phone */
+.m-grid[data-columns='4']:has(> :is(m-input-field, m-record-picker)) { --least: 150px; max-width: 1000px; }
+.m-grid:has(> :is(m-input-field, m-record-picker)) > * { grid-row: span 3; margin-bottom: 14px; }
+.m-grid:has(> :is(m-input-field, m-record-picker)) > :is(m-input-field, m-record-picker, m-field) {
+  display: grid; grid-template: subgrid / minmax(0, 1fr); align-items: start;
+}
+.m-grid > :is(m-input-field, m-record-picker) > .m-label { grid-row: 1; }
+.m-grid > :is(m-input-field, m-record-picker) > :is(.m-control, .m-check-field, m-record-input) { grid-row: 2; }
+.m-grid > :is(m-input-field, m-record-picker) > .m-notes { grid-row: 3; }
+.m-grid:has(> :is(m-input-field, m-record-picker)) > m-field { container-type: normal; }
+.m-grid:has(> :is(m-input-field, m-record-picker)) > m-field > dl { display: contents; }
+.m-grid:has(> :is(m-input-field, m-record-picker)) > m-field dt { margin-bottom: 3px; }
+.m-grid:has(> :is(m-input-field, m-record-picker)) > m-field dd { grid-row: 2 / -1; padding-block: 7px; }
+@media (min-width: 1000px) {
+  /* the same sheet as the page to read: the labels stay where they were, and only the values become boxes */
+  [data-slot='main'] .m-grid:is([data-columns='1'], [data-columns='2']):has(> :is(m-input-field, m-record-picker)) {
+    margin-bottom: -8px;
+    & > * { grid-row: span 2; margin-bottom: 8px; }
+    & > :is(m-input-field, m-record-picker, m-field) { grid-template: subgrid / 112px minmax(0, 1fr); column-gap: 14px; }
+    & > :is(m-input-field, m-record-picker) > .m-label, & > m-field dt { grid-area: 1 / 1; margin: 0; padding-top: 7px; }
+    & > :is(m-input-field, m-record-picker) > :is(.m-control, m-record-input) { grid-area: 1 / 2; }
+    & > :is(m-input-field, m-record-picker) > .m-notes { grid-area: 2 / 2; }
+    & > m-field dd { grid-area: 1 / 2 / -1; }
+    & > m-input-field > .m-check-field { grid-area: 1 / 1 / 2 / -1; }
+    & .m-check-field label { display: grid; grid-template-columns: 112px 16px; gap: 14px; }
+    & .m-check-field span { order: -1; color: var(--ink-2); font-size: 13px; }
+  }
+}
+.m-check-field label { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; }
+input[type='checkbox'], input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--indigo-fill); }
+
+.m-record { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding-block: 3px; cursor: text; }
+.m-record input { flex: 1; min-width: 60px; height: 26px; padding: 0; border: 0; outline: 0; background: none; text-overflow: ellipsis; }
+.m-record > .m-icon { width: 14px; color: var(--ink-3); }
+.m-chip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; padding: 1px 2px 1px 7px; background: var(--indigo-wash); font-size: 13px; }
+.m-chip button { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; background: none; color: var(--ink-2); }
+.m-chip button:hover { color: var(--bad-text); }
+.m-chip .m-icon { width: 12px; }
+.m-record[data-readonly] .m-chip { padding-inline-end: 7px; }
+
+m-action-bar { position: sticky; bottom: 0; z-index: 4; margin-top: auto; }
+/* it is at the lower edge of the window, however short the form is */
+.m-signed-in [data-slot='main']:has(.m-actions) { display: flex; flex-direction: column; padding-bottom: 0; }
+[data-slot='main']:has(.m-actions) > a2ui-surface > * { flex: 1; }
+.m-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-inline: -28px; padding: 10px 28px; border-top: 1px solid var(--rule-strong); background: var(--paper); }
+.m-actions > p { flex: 1; min-width: 0; color: var(--ink-2); }
+.m-actions kbd { margin-inline-end: 4px; color: var(--ink-3); font: 12px var(--font); }
+@media screen and (max-width: 900px), screen and (pointer: coarse) { .m-actions kbd { display: none; } }
+@media screen and (max-width: 900px) { .m-actions { margin-inline: -16px; padding-inline: 16px; } }
+
+m-login-card { display: grid; place-items: center; min-height: 100vh; min-height: 100dvh; padding: 24px; }
+.m-login { display: grid; width: min(320px, 100%); }
+.m-login h1 { line-height: 0; }
+.m-login .m-wordmark { height: 44px; }
+.m-login-company { margin-top: 14px; color: var(--ink-2); }
+.m-login label { margin-top: 18px; margin-bottom: 4px; font-size: 13px; color: var(--ink-2); }
+.m-login .m-input { height: 40px; }
+.m-login .m-error { min-height: 20px; margin-block: 8px 4px; }
+.m-login .m-button { min-height: 42px; flex-direction: row-reverse; justify-content: space-between; }
+dialog m-login-card { min-height: 0; padding: 0; }
+dialog .m-login h1, dialog .m-login-company { display: none; }
+
+/* A caption is as easy to read as a label. Hangul has no italics. */
+.a2ui-text-caption:not(#_) { font-size: 13px; color: var(--ink-2); }
+.a2ui-text-caption em { font-style: normal; font-size: inherit; }

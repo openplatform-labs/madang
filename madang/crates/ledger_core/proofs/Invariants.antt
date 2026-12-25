@@ -1,0 +1,25 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.ledger_core.crate.given use allocate-given, is_balanced-given
+from Rattle.ledger_core.specs use credits, debits, shares, sum, up
+from RattleGenerated.Prelude use ◌*◌, ◌++◌, ◌+◌, ◌≡◌
+
+abbrev pub is_balanced {𝓁} : is_balanced-given {𝓁, _}
+is_balanced = record {
+  loop-line = λ now.
+      (now.debit + debits now.line-iterator ≡ debits now.lines.now)
+      × (now.credit + credits now.line-iterator ≡ credits now.lines.now);
+}
+
+abbrev pub allocate {𝓁} : allocate-given {𝓁, _}
+allocate = record {
+  loop-weight = λ now. now.whole + sum now.weight-iterator ≡ sum now.weights.now;
+  loop-weight-2 = λ now.
+      (now.whole ≡ sum now.weights.now)
+      × (now.reached + sum now.weight-iterator ≡ now.whole)
+      × (now.given ≡ up (now.total * now.reached) now.whole)
+      × (sum now.parts ≡ now.given)
+      × (now.parts ++ shares now.total now.whole now.reached now.weight-iterator
+          ≡ shares now.total now.whole 0 now.weights.now);
+}

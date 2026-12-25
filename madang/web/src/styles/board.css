@@ -1,0 +1,35 @@
+.m-board { position: relative; display: flex; align-items: flex-start; gap: 12px; margin-inline: -4px; padding: 4px 4px 12px; overflow-x: auto; transition: opacity 120ms; }
+.m-lane { flex: 1 0 132px; max-width: 340px; min-height: 180px; } /* all lanes of a sale stand side by side from 1000 px on, so that a card reaches each */
+.m-lane > header { display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 0 8px; padding-bottom: 6px; border-bottom: 2px solid var(--rule-strong); }
+.m-lane > header p { grid-column: 1 / -1; font-weight: 550; font-variant-numeric: tabular-nums; }
+.m-lane[data-target] > header { border-color: var(--indigo); }
+.m-lane-empty { padding: 14px 0; color: var(--ink-3); }
+.m-lane-more { padding-top: 8px; }
+.m-lane-folded { display: flex; flex: none; align-items: center; gap: 8px; min-height: 180px; padding: 4px 6px; border: 0; border-top: 2px solid var(--rule-strong); background: none; writing-mode: vertical-rl; }
+.m-lane-folded:is(:hover, [data-target]) { border-color: var(--indigo); background: var(--indigo-wash); color: var(--indigo); }
+
+.m-card-slot { position: relative; border-bottom: 1px solid var(--rule); }
+.m-card { padding: 10px 6px; user-select: none; cursor: pointer; }
+.m-card:hover { background: var(--wash); }
+.m-card:focus-visible { outline-offset: -2px; }
+.m-card-title { padding-inline-end: 26px; font-weight: 600; }
+.m-card-sub { color: var(--ink-2); }
+.m-card-amount { margin-top: 2px; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.m-card-meta { display: flex; flex-wrap: wrap; gap: 0 10px; color: var(--ink-2); font-size: 13px; }
+.m-card-meta .m-badge { margin: 0; }
+.m-card-move { position: absolute; inset: 6px 2px auto auto; opacity: 0; }
+.m-card-slot:hover .m-card-move, .m-card-slot:focus-within .m-card-move { opacity: 1; }
+.m-card[data-moving] { opacity: 0.35; }
+.m-card[data-held] { background: var(--indigo-wash); outline: 2px solid var(--indigo); outline-offset: -2px; }
+.m-card-slot[data-before]::before, .m-drop-end { content: ''; display: block; height: 3px; background: var(--indigo); }
+.m-card-slot[data-before]::before { position: absolute; inset: -2px 0 auto 0; z-index: 1; }
+.m-move-menu { display: flex; flex-direction: column; padding: 6px; }
+.m-move-menu .m-button { justify-content: flex-start; }
+.m-ghost { position: fixed; z-index: 40; pointer-events: none; border: 1px solid var(--indigo); background: var(--paper); opacity: 0.95; box-shadow: 0 6px 18px rgb(10 25 45 / 22%); }
+tr.m-ghost { display: flex; gap: 12px; max-height: 60px; overflow: hidden; }
+.m-dragging, .m-dragging * { cursor: grabbing !important; user-select: none; }
+@media (hover: none) { .m-card-move { opacity: 1; } }
+@media screen and (max-width: 760px) {
+  .m-board { scroll-snap-type: x proximity; }
+  .m-lane { flex-basis: 82%; scroll-snap-align: start; }
+}

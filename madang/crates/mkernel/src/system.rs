@@ -1,0 +1,320 @@
+//! The models that the platform itself needs. `app_base` adds to them what an office needs.
+
+use crate::def::builder::Builder;
+use crate::def::field::{
+    boolean, choice, datetime, integer, many2many, many2one, multiline, one2many, text,
+};
+use crate::def::rules::{Access, numbered};
+use crate::domain::{Domain, field, my_companies, my_company};
+use crate::tx::Tx;
+use crate::{Value, vals};
+use mbase::{Date, Error, Res, Zone};
+
+/// Who makes what no person makes. It can't log in.
+pub(crate) const SYSTEM_USER: i64 = 1;
+
+pub(crate) fn register(b: &mut Builder) {
+    b.group("base.user", "내부 사용자", &[]);
+    b.group("base.system", "시스템 관리자", &["base.user"]);
+    register_people(b);
+    register_access(b);
+    register_sequences(b);
+    register_records(b);
+    register_history(b);
+}
+
+fn register_people(b: &mut Builder) {
+    b.model("res.company", "회사")
+        .field("name", text("회사 이름").required())
+        .field("active", boolean("사용").default(true))
+        .field("zone", text("시간대").required().default("+09:00"))
+        .unique(&["name"], "같은 이름의 회사가 이미 있습니다.")
+        .constraint(&["zone"], check_zone)
+        .permit("base.user", "r", field("id").is_in(my_companies()))
+        .permit("base.system", "cru", Domain::All)
+        .end();
+    b.model("res.users", "사용자")
+        .field("name", text("이름").required())
+        .field("login", text("로그인").required().indexed().no_copy())
+        // A hash, and still nobody's business.
+        .field("password", text("비밀번호").groups(&[]).no_copy())
+        .field("active", boolean("사용").default(true))
+        .field(
+            "company_id",
+            many2one("기본 회사", "res.company")
+                .required()
+                .default(my_company()),
+        )
+        .field(
+            "company_ids",
+            many2many("일하는 회사", "res.company").default(my_company()),
+        )
+        .field("group_ids", many2many("그룹", "res.groups"))
+        .order("name")
+        .search_by(&["name", "login"])
+        .unique(&["login"], "'로그인'이 같은 사용자가 이미 있습니다.")
+        .constraint(&["company_id", "company_ids"], check_companies)
+        .permit("base.user", "r", Domain::All)
+        .permit("base.system", "crud", Domain::All)
+        .end();
+    b.model("res.groups", "그룹")
+        .field("code", text("코드").required().indexed().no_copy())
+        .field("name", text("이름").required())
+        .field("implied_ids", many2many("포함하는 그룹", "res.groups"))
+        .order("code")
+        .unique(&["code"], "이미 있는 그룹 코드입니다.")
+        .permit("base.user", "r", Domain::All)
+        .permit("base.system", "cru", Domain::All)
+        .end();
+}
+
+fn register_access(b: &mut Builder) {
+    b.model("ir.access", "접근 권한")
+        .field("key", text("키").required().indexed().no_copy())
+        .field("model", text("모델").required().indexed())
+        .field(
+            "group_id",
+            many2one("그룹", "res.groups").on_delete_cascade(),
+        )
+        .field(Access::Create.column(), boolean("만들기"))
+        .field(Access::Read.column(), boolean("보기"))
+        .field(Access::Update.column(), boolean("고치기"))
+        .field(Access::Delete.column(), boolean("삭제"))
+        .field("active", boolean("사용").default(true))
+        .field(
+            "declared",
+            boolean("프로그램에서 정한 권한").readonly().no_copy(),
+        )
+        .title("key")
+        .order("model, key")
+        .unique(&["key"], "이미 있는 키입니다.")
+        .constraint(&["model"], check_model)
+        .permit("base.system", "crud", Domain::All)
+        .end();
+}
+
+fn register_sequences(b: &mut Builder) {
+    b.model("ir.sequence", "번호 규칙")
+        .field("name", text("이름").required())
+        .field("code", text("코드").required().indexed())
+        .field("company_id", many2one("회사", "res.company"))
+        .field(
+            "prefix",
+            text("머리말").help("{year} {yy} {month} {day}를 쓸 수 있습니다."),
+        )
+        .field("padding", integer("자릿수").default(5))
+        .field("yearly", boolean("해마다 1부터"))
+        .field("next", integer("다음 번호").default(1).no_copy())
+        .field(
+            "year_ids",
+            one2many("연도별 번호", "ir.sequence.year", "sequence_id"),
+        )
+        .order("code, company_id")
+        .unique(
+            &["code", "company_id"],
+            "이 회사의 같은 번호 규칙이 이미 있습니다.",
+        )
+        .constraint(&["prefix", "padding", "next"], check_sequence)
+        .permit("base.system", "cru", Domain::All)
+        .end();
+    b.model("ir.sequence.year", "연도별 번호")
+        .field(
+            "sequence_id",
+            many2one("번호 규칙", "ir.sequence")
+                .required()
+                .on_delete_cascade(),
+        )
+        .field("year", integer("연도").required())
+        .field("next", integer("다음 번호").default(1))
+        .order("sequence_id, year desc")
+        .unique(&["sequence_id", "year"], "이 연도의 번호가 이미 있습니다.")
+        .permit("base.system", "cru", Domain::All)
+        .end();
+}
+
+fn register_records(b: &mut Builder) {
+    b.model("ir.setting", "설정")
+        .field("key", text("키").required().indexed())
+        .field("value", multiline("값"))
+        .title("key")
+        .unique(&["key"], "이미 있는 설정입니다.")
+        .end();
+    b.model("ir.xid", "기본 자료의 이름")
+        .field("name", text("이름").required().indexed())
+        .field("model", text("모델"))
+        .field("res_id", integer("번호").indexed())
+        .unique(&["name"], "이미 있는 이름입니다.")
+        .end();
+}
+
+fn register_history(b: &mut Builder) {
+    let kinds = [("created", "생성"), ("changed", "변경"), ("note", "메모")];
+    b.model("mail.log", "이력")
+        .field("model", text("모델").required())
+        .field("res_id", integer("번호").indexed())
+        .field("kind", choice("종류", &kinds).required())
+        .field("body", multiline("내용"))
+        .field("user_id", many2one("사용자", "res.users"))
+        .field("date", datetime("때").required())
+        .field(
+            "change_ids",
+            one2many("바뀐 값", "mail.log.change", "log_id"),
+        )
+        .order("id desc")
+        .end();
+    b.model("mail.log.change", "바뀐 값")
+        .field(
+            "log_id",
+            many2one("이력", "mail.log").required().on_delete_cascade(),
+        )
+        .field("field", text("필드").required())
+        .field("old", multiline("이전"))
+        .field("new", multiline("이후"))
+        // Instead of these two for a one2many or many2many, since not everybody may read the names in there.
+        .field("old_links", multiline("이전 연결"))
+        .field("new_links", multiline("이후 연결"))
+        .end();
+}
+
+fn check_zone(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    for id in ids {
+        Zone::parse(&tx.text("res.company", *id, "zone")?)?;
+    }
+    Ok(())
+}
+
+fn check_companies(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    for id in ids {
+        let company = tx.link("res.users", *id, "company_id")?;
+        let companies = tx.links("res.users", *id, "company_ids")?;
+        if company.is_some_and(|company| !companies.contains(&company)) {
+            return Err(Error::Invalid(
+                "기본 회사는 일하는 회사에 들어 있어야 합니다.".to_string(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn check_model(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    for id in ids {
+        let model = tx.text("ir.access", *id, "model")?;
+        if !tx.registry().has_model(&model) {
+            return Err(Error::Invalid(format!("{model} 모델이 없습니다.")));
+        }
+    }
+    Ok(())
+}
+
+fn check_sequence(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    for id in ids {
+        let prefix = tx.text("ir.sequence", *id, "prefix")?;
+        let padding = tx.int("ir.sequence", *id, "padding")?;
+        numbered(&prefix, padding, 1, Date::EPOCH)?;
+        if tx.int("ir.sequence", *id, "next")? < 1 || padding < 0 {
+            return Err(Error::Invalid(
+                "번호는 1부터이고 자릿수는 0 이상입니다.".to_string(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Brings the records of the platform in line with what the modules declare. Changes nothing if they are already.
+pub(crate) fn sync(tx: &mut Tx) -> Res<()> {
+    let company = tx.seed("base.company", "res.company", vals! { "name" => "내 회사" })?;
+    let system = tx.seed(
+        "base.system_user",
+        "res.users",
+        vals! {
+            "name" => "시스템",
+            "login" => "__system__",
+            "company_id" => company,
+            "company_ids" => vec![company],
+        },
+    )?;
+    if system != SYSTEM_USER {
+        return Err(Error::Bug("the first user is not the system".to_string()));
+    }
+    sync_groups(tx)?;
+    sync_rules(tx)?;
+    for sequence in &tx.registry().sequences {
+        tx.seed(
+            &format!("sequence/{}", sequence.code),
+            "ir.sequence",
+            vals! {
+                "code" => sequence.code.as_str(),
+                "name" => sequence.label.as_str(),
+                "prefix" => sequence.prefix.as_str(),
+                "padding" => sequence.padding,
+                "yearly" => sequence.yearly,
+            },
+        )?;
+    }
+    for seed in &tx.registry().seeds {
+        seed(tx)?;
+    }
+    Ok(())
+}
+
+fn group_key(code: &str) -> String {
+    format!("group/{code}")
+}
+
+/// Groups that an administrator has added to a declared one stay.
+fn sync_groups(tx: &mut Tx) -> Res<()> {
+    for group in &tx.registry().groups {
+        let (code, name) = (group.code.as_str(), group.label.as_str());
+        let id = tx.seed(
+            &group_key(code),
+            "res.groups",
+            vals! { "code" => code, "name" => name },
+        )?;
+        let mut implied = tx.links("res.groups", id, "implied_ids")?;
+        for code in &group.implies {
+            implied.push(tx.xid(&group_key(code))?);
+        }
+        tx.write(
+            "res.groups",
+            &[id],
+            vals! { "name" => name, "implied_ids" => implied },
+        )?;
+    }
+    Ok(())
+}
+
+/// An administrator may switch a declared rule off, and that stays too.
+fn sync_rules(tx: &mut Tx) -> Res<()> {
+    let every = Domain::Or(vec![field("active").eq(true), field("active").eq(false)]);
+    let mut known = std::collections::BTreeMap::new();
+    for rule in tx.search("ir.access", every)? {
+        known.insert(tx.text("ir.access", rule, "key")?, rule);
+    }
+    for (key, rule) in &tx.registry().rules {
+        let mut vals = vals! {
+            "key" => key.as_str(),
+            "model" => rule.model.as_str(),
+            "declared" => true,
+        };
+        let group = match &rule.group {
+            Some(group) => Value::Int(tx.xid(&group_key(group))?),
+            None => Value::Null,
+        };
+        vals.put("group_id", group);
+        for access in Access::ALL {
+            vals.put(access.column(), rule.letters.contains(access.letter()));
+        }
+        match known.remove(key) {
+            Some(id) => tx.write("ir.access", &[id], vals)?,
+            None => {
+                tx.create("ir.access", vals)?;
+            }
+        }
+    }
+    for (_, id) in known {
+        if tx.flag("ir.access", id, "declared")? {
+            tx.delete("ir.access", &[id])?;
+        }
+    }
+    Ok(())
+}

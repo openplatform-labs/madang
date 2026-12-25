@@ -1,0 +1,2 @@
+# Refusals that are faults of the reference front end and not of our code. rattle-check.sh prints and ignores them.
+# Write a line as it is printed, from the item's path on, below a comment that says how we know that the code is right.

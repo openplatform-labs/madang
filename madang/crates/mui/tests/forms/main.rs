@@ -1,0 +1,28 @@
+//! Forms and dialogs as a browser sees them.
+
+#[cfg(test)]
+mod actions;
+#[cfg(test)]
+mod deal;
+#[cfg(test)]
+mod dialogs;
+#[cfg(test)]
+mod hands;
+#[cfg(test)]
+mod limits;
+#[cfg(test)]
+mod paper;
+#[cfg(test)]
+mod quiet;
+#[cfg(test)]
+mod reading;
+#[cfg(test)]
+mod saving;
+#[cfg(test)]
+mod searching;
+#[cfg(test)]
+mod tables;
+#[cfg(test)]
+mod tampering;
+#[cfg(test)]
+mod typing;
