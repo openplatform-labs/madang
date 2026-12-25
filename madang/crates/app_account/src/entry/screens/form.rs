@@ -88,7 +88,7 @@ pub(super) fn entry(s: &mut Screens) {
             )
             .warning(
                 Tone::Info,
-                "환불이 있어 초안으로 되돌릴 수 없습니다. 고치려면 환불의 맞춤을 풀고 그 환불을 취소하십시오.",
+                "환불이 있어 초안으로 되돌릴 수 없습니다. 고치려면 환불의 맞춤을 풀고, 환불을 초안으로 되돌려 취소하십시오.",
                 is_document
                     .clone()
                     .and(is_posted.clone())

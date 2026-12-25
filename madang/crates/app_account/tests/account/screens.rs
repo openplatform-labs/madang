@@ -755,7 +755,7 @@ fn a_refunded_invoice_says_why_it_stays_posted() -> Res<()> {
     let mut browser = Browser::of(&app, clerk)?;
     let mut look = || -> Res<bool> {
         browser.visit(&format!("form/{MODEL}/{id}"))?;
-        Ok(notices(&browser).contains("그 환불을 취소"))
+        Ok(notices(&browser).contains("환불을 초안으로 되돌려 취소"))
     };
     assert!(!look()?);
     app.run(&Ctx::system(), |tx| {
@@ -763,7 +763,7 @@ fn a_refunded_invoice_says_why_it_stays_posted() -> Res<()> {
     })?;
     assert!(look()?);
     let back = app.run(&Ctx::system(), |tx| tx.links(MODEL, id, "reversal_ids"))?;
-    // As the notice says: first the match, then the refund.
+    // As the notice says: the match is undone, then the refund goes back to a draft and is cancelled.
     let mut refund = Browser::of(&app, clerk)?;
     refund.visit(&format!("form/{MODEL}/{}", back[0]))?;
     press(&mut refund, "run_unmatch")?;

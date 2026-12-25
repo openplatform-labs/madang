@@ -6,6 +6,8 @@ const action = (name, context = {}, sourceComponentId = 'c') =>
   ({version: '1.0', action: {name, surfaceId: 'main', sourceComponentId, timestamp: '2026-12-24T00:00:00Z', context}});
 const reply = (status, body) => ({ok: status < 300, status, json: async () => body});
 const tick = (ms = 0) => new Promise(r => setTimeout(r, ms));
+/** A busy machine runs the timers of a retry late. */
+const until = async check => { for (let i = 0; i < 400 && !check(); i++) await tick(5); };
 
 /** A server whose answers the test releases one by one. */
 function setup(options = {}) {
@@ -62,7 +64,7 @@ test('a lost connection is retried with the same request id', async () => {
   const {transport, calls, log} = setup();
   transport.send(action('form.save'));
   calls[0].reject(new TypeError('failed to fetch'));
-  await tick(20);
+  await until(() => calls.length > 1);
   assert.equal(calls.length, 2);
   assert.equal(calls[1].body.metadata.rid, calls[0].body.metadata.rid);
   assert.equal(transport.send(action('record.action')), false, 'no new decisions while the last one is unknown');

@@ -11,7 +11,7 @@ const isNumeric = c => c.type === 'number' || c.type === 'money';
 const isWord = value => typeof value === 'string' && value.length <= 20 && !/\s/.test(value);
 const isMinus = (value, c) => isNumeric(c) && typeof value === 'string' && value.startsWith('-');
 /** Sums in several currencies stand below each other. */
-const lines = sum => (sum?.includes(' · ') ? sum.split(' · ').map(one => html`<span class="m-sum">${one}</span>`) : sum ?? '');
+const parts = sum => (typeof sum === 'string' ? sum.split(' · ') : []);
 
 export class DataTable extends MElement {
   static tagName = 'm-data-table';
@@ -117,7 +117,7 @@ export class DataTable extends MElement {
     const active = ids.includes(this._active) ? this._active : ids[0];
     const empty = grouped ? !p.groups.length : !rows.length;
     const numeric = columns.filter(isNumeric);
-    this.pads = Object.fromEntries(numeric.map(c => [c.field, padding([...rows.map(r => r.cells[c.field]), p.totals?.[c.field]])]));
+    this.pads = Object.fromEntries(numeric.map(c => [c.field, padding([...rows.map(r => r.cells[c.field]), ...parts(p.totals?.[c.field])])]));
     const isStatement = !p.selectable && numeric.length > 1 && numeric.length === columns.length - 1;
     const row = r => this.renderRow(r, columns, chosen.has(r.id), r.id === active);
     return html`
@@ -174,8 +174,13 @@ export class DataTable extends MElement {
     return unit ? html`<span class="m-unit">${r.cells[unit.field]}</span>` : nothing;
   }
 
-  /** Several sums in one cell stand below each other and cannot follow one point. */
-  pad(value, c) { return (typeof value === 'string' && !value.includes(' · ') && this.pads[c.field]?.(value)) || nothing; }
+  pad(value, c) { return (parts(value).length === 1 && this.pads[c.field]?.(value)) || nothing; }
+
+  /** Sums of several currencies stand below each other, each with its point below the others. */
+  renderSum(sum, c) {
+    const each = parts(sum);
+    return each.length > 1 ? each.map(one => html`<span class="m-sum" data-pad=${this.pad(one, c)}>${one}</span>`) : sum ?? '';
+  }
 
   renderCell(value, c) {
     if (c.type === 'badge' && typeof value !== 'string') return Array.isArray(value) ? value.map(badge) : badge(value);
@@ -201,7 +206,7 @@ export class DataTable extends MElement {
       <th role="rowheader" scope="row" colspan=${lead - hiding.length + (this.p.selectable ? 1 : 0)}>${label}</th>
       ${hiding.map(() => html`<td role="gridcell" class="m-hide-narrow"></td>`)}
       ${columns.slice(lead).map(c => html`<td role="gridcell" class=${this.cellClass(c)} data-label=${c.label} ?data-minus=${isMinus(sums[c.field], c)}
-        data-pad=${this.pad(sums[c.field], c)}>${lines(sums[c.field])}</td>`)}</tr>`;
+        data-pad=${this.pad(sums[c.field], c)}>${this.renderSum(sums[c.field], c)}</td>`)}</tr>`;
   }
 
   renderPager() {

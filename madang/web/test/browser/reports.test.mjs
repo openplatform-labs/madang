@@ -88,7 +88,8 @@ test('figures: points stand below each other, minus is told by its colour too, a
   const {page} = s;
   const points = await page.js(`(() => {
     const range = document.createRange();
-    return [...document.querySelectorAll('td[data-field="usd"]')].slice(0, 3).map(td => {
+    const sums = document.querySelectorAll('.m-totals-row .m-sum');
+    return [...[...document.querySelectorAll('td[data-field="usd"]')].slice(0, 3), ...sums].map(td => {
       const text = document.createTreeWalker(td, NodeFilter.SHOW_TEXT);
       let node; while ((node = text.nextNode()) && !node.data.trim());
       const at = node.data.indexOf('.');
@@ -97,7 +98,9 @@ test('figures: points stand below each other, minus is told by its colour too, a
       return Math.round(range.getBoundingClientRect().left);
     });
   })()`);
-  assert.equal(new Set(points).size, 1, `points at ${points}`);
+  assert.equal(points.length, 5);
+  // The bold figures of the sums are a hair wider.
+  assert.ok(Math.max(...points) - Math.min(...points) <= 1, `points at ${points}`);
   const colour = id => page.js(`getComputedStyle(document.querySelector('tr[data-id="${id}"] [data-field="won"]')).color`);
   assert.notEqual(await colour(1), await colour(2));
   await page.click('tr[data-id="2"] [data-field="won"]');

@@ -70,6 +70,7 @@ fn check_untouched(tx: &mut Tx, id: i64) -> Res<()> {
 /// The payment is gone with its matches, so what it paid is open again. In a closed period nothing can be written any
 /// more, so it is taken back on the first day after it.
 fn take_payment_back(tx: &mut Tx, id: i64, payment: i64, date: Date) -> Res<i64> {
+    check_day(tx, id, date)?;
     let company = company_of(tx, id)?;
     let date = settings::open_day(tx, company, date)?;
     let own = field("debit_move_id")
@@ -80,6 +81,25 @@ fn take_payment_back(tx: &mut Tx, id: i64, payment: i64, date: Date) -> Res<i64>
     let back = mirror(tx, id, date)?;
     payment::post::take_back(tx, payment)?;
     Ok(back)
+}
+
+/// Money can't go back before it came, nor ahead of today. An old payment may be ahead itself.
+fn check_day(tx: &mut Tx, id: i64, date: Date) -> Res<()> {
+    let today = tx.today();
+    let own = tx.date(MODEL, id, "date")?.unwrap_or(today);
+    if date < own {
+        return Err(Error::Invalid(format!(
+            "수금·지급을 적은 날보다 먼저 되돌릴 수 없습니다. 날짜를 {}이나 그 뒤로 적어 주십시오.",
+            own.korean()
+        )));
+    }
+    if date > today.max(own) {
+        return Err(Error::Invalid(format!(
+            "'날짜'가 {}입니다. 수금·지급은 그날이 되어야 되돌릴 수 있습니다.",
+            date.korean()
+        )));
+    }
+    Ok(())
 }
 
 /// Refuses to touch the entry that has taken a payment back: the payment would be there again and still say otherwise.

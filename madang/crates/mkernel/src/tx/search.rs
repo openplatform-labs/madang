@@ -108,7 +108,8 @@ impl Tx<'_> {
         self.meets(&plan, id)
     }
 
-    /// Records whose `search_by` fields contain the text, as `(id, label)`. For pickers and the command line.
+    /// Records whose `search_by` fields contain the text, as `(id, label)`, or else each of its words. For pickers and the
+    /// command line.
     pub fn suggest(
         &mut self,
         model: &str,
@@ -117,8 +118,14 @@ impl Tx<'_> {
         limit: usize,
     ) -> Res<Vec<(i64, String)>> {
         let known = self.reg.model(model)?;
-        let wanted = self.by_text(known, text).and(domain);
-        let found = self.page(model, &Query::new(wanted).page(0, limit))?;
+        let mut found = Vec::new();
+        for words in readings(text) {
+            let wanted = self.by_text(known, &words).and(domain.clone());
+            found = self.page(model, &Query::new(wanted).page(0, limit))?;
+            if !found.is_empty() {
+                break;
+            }
+        }
         self.with_titles(known.no, found)
     }
 
@@ -134,16 +141,27 @@ impl Tx<'_> {
         let def = self.reg.field(model, relation)?;
         self.check_field(def)?;
         let target = self.reg.model_def(self.reg.target_of(def)?)?;
-        let wanted = self.by_text(target, text);
-        let mut plan = self.compile(target.no, &wanted, This::None)?;
-        if let Some(domain) = &def.limit {
-            let this = This::Form(self.reg.model(model)?.no, form);
-            let allowed = self.sudo(|tx| tx.compile(target.no, domain, this))?;
-            plan = Plan::every(vec![plan, allowed]);
-        }
+        let allowed = match &def.limit {
+            Some(domain) => {
+                let this = This::Form(self.reg.model(model)?.no, form);
+                Some(self.sudo(|tx| tx.compile(target.no, domain, this))?)
+            }
+            None => None,
+        };
         let archived = def.limit.as_ref().is_some_and(|it| it.mentions("active"));
-        let found = self.select(target, plan, archived)?;
-        let found = self.sort(target.no, &target.order, &found, 0..limit)?;
+        let mut found = Vec::new();
+        for words in readings(text) {
+            let wanted = self.by_text(target, &words);
+            let mut plan = self.compile(target.no, &wanted, This::None)?;
+            if let Some(allowed) = &allowed {
+                plan = Plan::every(vec![plan, allowed.clone()]);
+            }
+            let matches = self.select(target, plan, archived)?;
+            found = self.sort(target.no, &target.order, &matches, 0..limit)?;
+            if !found.is_empty() {
+                break;
+            }
+        }
         self.with_titles(target.no, found)
     }
 
@@ -252,18 +270,20 @@ impl Tx<'_> {
 }
 
 impl Tx<'_> {
-    /// Leaves out the fields that the user can't see, so that the others can still be searched.
-    fn by_text(&mut self, model: &ModelDef, text: &str) -> Domain {
-        if mbase::text::trim(text).is_empty() {
-            return Domain::All;
-        }
-        let mut parts = Vec::new();
-        for path in &model.search_by {
-            if self.visible_steps(model.no, path).is_ok() {
-                parts.push(field(path).contains(text));
+    /// Each of these is in one of the fields. Leaves out the fields that the user can't see, so that the others can still be
+    /// searched.
+    fn by_text(&mut self, model: &ModelDef, words: &[&str]) -> Domain {
+        let mut whole = Domain::All;
+        for word in words {
+            let mut parts = Vec::new();
+            for path in &model.search_by {
+                if self.visible_steps(model.no, path).is_ok() {
+                    parts.push(field(path).contains(word));
+                }
             }
+            whole = whole.and(Domain::Or(parts));
         }
-        Domain::Or(parts)
+        whole
     }
 
     pub(super) fn no_access(&self, model: &ModelDef, access: Access) -> Error {
@@ -273,4 +293,13 @@ impl Tx<'_> {
             access.verb()
         ))
     }
+}
+
+/// A text as it stands, and then word by word: a name on the screen may be made of several fields, such as code and name.
+fn readings(text: &str) -> Vec<Vec<&str>> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    if words.len() < 2 {
+        return vec![words];
+    }
+    vec![vec![text], words]
 }

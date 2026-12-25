@@ -353,6 +353,26 @@ fn archived_records_are_out_of_sight() {
 }
 
 #[test]
+fn a_name_made_of_two_fields_is_found_by_what_the_screen_shows() {
+    let mut shop = filled().unwrap();
+    shop.run(|tx| {
+        let both = vals! { "name" => "누리 상회", "email" => "nuri@shop.example" };
+        let nuri = tx.create("shop.partner", both)?;
+        tx.create("shop.partner", vals! { "name" => "상회 누리마을" })?;
+        let mut ids = |text: &str| -> Res<Vec<i64>> {
+            let found = tx.suggest("shop.partner", text, Domain::All, 5)?;
+            Ok(found.into_iter().map(|(id, _)| id).collect())
+        };
+        assert_eq!(ids("nuri@shop 누리")?, vec![nuri]);
+        assert_eq!(ids("nuri@shop 없는말")?, Vec::<i64>::new());
+        // What stands there as it was typed goes before what only has the words.
+        assert_eq!(ids("누리 상회")?, vec![nuri]);
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[test]
 fn order_and_pages() {
     let mut shop = filled().unwrap();
     shop.run(|tx| {

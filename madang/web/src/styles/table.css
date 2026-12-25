@@ -44,7 +44,7 @@
 .m-table [aria-sort='ascending'], .m-table [aria-sort='descending'] { color: var(--ink); }
 .m-table thead .m-num button { flex-direction: row-reverse; } /* the label ends where its figures end */
 .m-table [data-minus] { color: var(--bad-text); }
-.m-table td[data-pad]::after { content: attr(data-pad); visibility: hidden; } /* so that the points stand below each other */
+.m-table [data-pad]::after { content: attr(data-pad); visibility: hidden; } /* so that the points stand below each other */
 .m-table .m-type-date, .m-table .m-type-badge, .m-table tbody .m-num, .m-table [data-word] { white-space: nowrap; }
 .m-table .m-sum { display: block; white-space: nowrap; }
 .m-table .m-unit { display: none; }
@@ -158,7 +158,7 @@
   .m-table[data-shape='records'] :is(tbody, tfoot) { display: block; }
   .m-table[data-shape='records'] thead { display: none; }
   .m-table[data-shape='records'] tbody tr[data-id] { display: flex; flex-wrap: wrap; gap: 0 14px; padding: 10px 8px; border-bottom: 1px solid var(--rule); }
-  .m-table[data-shape='records'] td[data-pad]::after { content: none; }
+  .m-table[data-shape='records'] [data-pad]::after { content: none; }
   .m-table[data-shape='records'] tr[data-tone] > :first-child { box-shadow: none; }
   .m-table[data-shape='records'] tr[data-tone='warn'] { box-shadow: inset 3px 0 0 var(--warn); }
   .m-table[data-shape='records'] tr[data-tone='bad'] { box-shadow: inset 3px 0 0 var(--bad); }

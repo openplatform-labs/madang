@@ -334,6 +334,7 @@ fn a_drill_goes_out_and_comes_back() -> Res<()> {
 | 남의 행동에 끼어들기 | `.before("행동", f)`, `.after("행동", f)`. 행동의 인자(대화상자의 답)는 `tx.args()`로 읽는다. 행동 밖과 `on_*`에서는 비어 있다 |
 | 사람이 누르는 "복사" | 화면이 붙인다. `Registry::can_copy`가 아니라고 하면 버튼이 없다: 꼭 있어야 하는데 따라가지 않는 값이 있거나(`required().no_copy()`), 겹치면 안 되는 값이 모두 따라가는 모델이다. 원래 문서에 묶인 값(정리할 문서, 차액)에는 `.no_copy()`를 붙인다 |
 | 하던 일을 이어 가는 복사(나머지, 반품, 환불) | `tx.carry_on(모델, id, vals)`. `tx.copy`와 같고, 원래 문서와의 연결처럼 `.carried()`인 필드도 따라간다. 사람이 누르는 "복사"에는 따라가지 않는다 |
+| 레코드를 고를 때 찾을 필드 | 모델에 `.search_by(&["code", "name"])`. 적지 않으면 제목 필드다. 낱말마다 다른 필드에 있어도 찾는다 |
 | 남의 필드 고치기 | `.change("state", |f| f.add_options(&[("lost", "잃음")]))` |
 | 다른 모델에 필드를 얹은 모델 | `many2one("거래처", "res.partner").delegate().on_delete_cascade()` |
 | 첫 시작에 있어야 할 레코드 | `b.seed(f)`와 그 안의 `tx.seed("모듈.이름", 모델, vals)` |

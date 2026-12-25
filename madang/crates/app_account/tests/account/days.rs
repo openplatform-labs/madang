@@ -4,7 +4,7 @@ use crate::hands::*;
 use crate::setup::*;
 use app_account::entry::{self, Kind, LINE, MODEL};
 use app_account::{USER, invoice, settings};
-use mbase::{DateTime, Json, Res};
+use mbase::{Date, DateTime, Json, Res};
 use mkernel::*;
 use mui::testing::{Browser, open, user};
 
@@ -237,4 +237,30 @@ fn an_old_invoice_of_a_day_to_come_can_be_refunded() -> Res<()> {
         Ok(())
     })?;
     db.audit()
+}
+
+/// Before that day the books would have money going back that had not come yet.
+#[test]
+fn a_payment_is_taken_back_between_its_day_and_today() -> Res<()> {
+    run(|tx| {
+        let partner = partner(tx, "가온상사")?;
+        let id = draft(tx, Kind::SaleInvoice, partner, "2026-11-10", desk())?;
+        entry::post(tx, &[id])?;
+        let paid = vals! { "date" => day("2026-11-12") };
+        tx.run_action(MODEL, "pay", &[id], &paid)?;
+        let money = tx
+            .find(MODEL, field("payment_id").is_set())?
+            .expect("the entry of the payment");
+        let mut on = |date: Date| {
+            let args = vals! { "date" => date };
+            tx.attempt(|tx| tx.run_action(MODEL, "reverse", &[money], &args))
+        };
+        let words = refusal(on(day("2026-11-11")));
+        assert!(words.contains("2026년 11월 12일"), "{words}");
+        let words = refusal(on(day("2027-11-12")));
+        assert!(words.contains("2027년 11월 12일"), "{words}");
+        on(day("2026-11-12"))?;
+        assert_eq!(standing(tx, id)?.3, "not_paid");
+        Ok(())
+    })
 }

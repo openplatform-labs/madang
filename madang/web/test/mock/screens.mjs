@@ -246,7 +246,7 @@ export function months(month) {
     {id: 'root', component: 'Column', children: ['head', 'period', 'table']}, {id: 'head', component: 'PageHeader', title: '달별 합계', note: '단위: 원'},
     {id: 'period', component: 'PeriodBar', choices: at('/choices'), value: at('/chosen'), before: at('/before'), after: at('/after'), onSelect: event('list.query', {here: 'report/months'})},
     {id: 'table', component: 'DataTable', '@accessibility': {label: '달별 합계'}, rows: at('/rows'), columns: [{field: 'name', label: '달'}, column('won', '금액'), column('usd', '외화')],
-      totals: {usd: '1,010.5'}, onOpen: event('list.open', {list: 'months'})},
+      totals: {usd: '1,010.5 · 20'}, onOpen: event('list.open', {list: 'months'})},
   ], {
     choices: [1, 20, 40].map(step), chosen: `month=${month}`, before: step(month - 1), after: step(month + 1),
     rows: list.map(id => ({id, cells: {name: `${id}째 달`, won: id % 2 ? `${id},000` : `-${id},000`, usd: id === '1' ? '1,000' : id === '2' ? '10.25' : '0.5'}})),
