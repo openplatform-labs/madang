@@ -23,7 +23,7 @@ madang/
     mhttp/        HTTP/1.1 서버, 세션, 정적 파일
     mui/          화면 기술자 → A2UI 메시지, 행동(action) 분배
     app_base/     사용자·그룹·회사·통화·국가·거래처·단위·상품·가격표
-    app_crm/  app_stock/  app_account/      서로를 모르는 업무 모듈
+    app_hr/  app_crm/  app_stock/  app_account/      서로를 모르는 업무 모듈
     app_sale/  app_purchase/  app_valuation/  그 위의 업무 모듈 (`docs/MODULES.md`)
     madang/       실행 파일: 모듈 조립, 옵션, 첫 비밀번호, 지어낸 회사, HTTP 연결
   web/            A2UI 렌더러(공식 @a2ui/lit) + 우리 catalog, 빌드 결과는 assets/
@@ -31,7 +31,7 @@ madang/
   tools/          subset 검사, Rattle 프런트엔드 검사, 쌍둥이 검사, 실행 스크립트
 ```
 
-의존 방향: `ledger_core ← mcalc`, `mbase ← 모두`, `mkernel ← mui ← app_*`, `app_base ← app_stock, app_account, app_crm ← app_sale, app_purchase, app_valuation ← madang`. 거꾸로 부르지 않는다. 아래 모듈이 위 모듈의 일을 알아야 하면 kernel의 확장(`extend`)과 hook으로 푼다.
+의존 방향: `ledger_core ← mcalc`, `mbase ← 모두`, `mkernel ← mui ← app_*`, `app_base ← app_hr, app_stock, app_account, app_crm ← app_sale, app_purchase, app_valuation ← madang`. 거꾸로 부르지 않는다. 아래 모듈이 위 모듈의 일을 알아야 하면 kernel의 확장(`extend`)과 hook으로 푼다.
 
 ## 3. 코딩 규칙
 
@@ -169,6 +169,6 @@ JSON Schema는 `web/src/catalog.json`이고 `web/tools/`의 정의에서 만든�
 | Rattle 실제 컴파일 | x86-64 Linux 서버에서 모든 crate의 시험과 실행 파일을 증명 없이 컴파일하고, 그 실행 파일로 같은 종단 시험 (`tools/rattle-remote.sh`) |
 | 증명 | `ledger_core`의 함수 다섯 개만. 표준 라이브러리의 계약을 믿고, 라이브러리와 나머지 crate는 증명하지 않는다 |
 | A2UI 메시지 | 공식 JSON Schema + 우리 catalog로 Ajv 검증 |
-| 화면 | headless Chrome으로 업무 흐름 다섯 가지를 처음부터 끝까지 실행(`web/test/e2e-flow.mjs`) |
+| 화면 | headless Chrome으로 업무 흐름 여섯 가지를 처음부터 끝까지 실행(`web/test/e2e-flow.mjs`) |
 
 문서와 보고에서 구분해 쓴다: "rustc 시험 통과", "Rattle 프런트엔드 통과", "Rattle 컴파일됨", "증명됨"은 서로 다른 말이다.

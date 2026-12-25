@@ -38,6 +38,7 @@ impl Tx<'_> {
             )));
         }
         self.check_present(known, id)?;
+        self.check_history(known)?;
         self.op(|tx| tx.sudo(|tx| tx.add_entry(model, id, "note", vals! { "body" => body })))
     }
 
@@ -50,6 +51,7 @@ impl Tx<'_> {
     pub fn latest_history(&mut self, model: &str, id: i64, limit: usize) -> Res<Vec<LogEntry>> {
         let known = self.reg.model(model)?;
         self.check_present(known, id)?;
+        self.check_history(known)?;
         let entries = self.sudo(|tx| tx.search("mail.log", of_record(known, id)))?;
         let mut history = Vec::new();
         history.extend(self.unwritten(known, id)?);
@@ -74,6 +76,34 @@ impl Tx<'_> {
         }
         history.truncate(limit);
         Ok(history)
+    }
+
+    /// Whether there is a history that the user may read. A screen leaves it out otherwise.
+    pub fn may_see_history(&mut self, model: &str) -> Res<bool> {
+        let known = self.reg.model(model)?;
+        Ok(known.logged && self.is_told_history(known)?)
+    }
+
+    fn is_told_history(&mut self, model: &ModelDef) -> Res<bool> {
+        if self.sudo || model.history_groups.is_empty() {
+            return Ok(true);
+        }
+        for group in &model.history_groups {
+            if self.has_group(group)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    fn check_history(&mut self, model: &ModelDef) -> Res<()> {
+        if self.is_told_history(model)? {
+            return Ok(());
+        }
+        Err(Error::Access(format!(
+            "'{}'의 이력을 볼 권한이 없습니다.",
+            model.label
+        )))
     }
 
     /// What `track` will write about the record, so that a screen after an action shows it already.

@@ -1,0 +1,58 @@
+# app_hr API
+
+사원과 부서다. 사원은 계정(`res.users`)이 아니다. 로그인하지 않는 사원이 있고, 퇴사하면 계정은 막히지만 사원은 남는다.
+
+```rust
+use app_hr::{HR, MANAGER, MODULE, demo, department, employee};
+```
+
+`MODULE`은 `app_base` 다음에 둔다. 다른 업무 모듈은 이 crate를 모르고, 이 crate도 그들을 모른다. AD/LDAP 동기화는 아직 없다([설계](../../../docs/EMPLOYEES.md)).
+
+## 권한
+
+| 그룹 | 하는 일 |
+|---|---|
+| `base.user` | 재직 중인 사원의 이름, 부서, 직책, 상사, 회사 이메일과 전화를 본다. 이력과 메모는 보지 못한다 |
+| `HR` `hr.user` 인사 | 떠난 사람까지, 사번, 직급, 입사일, 퇴사일, 계정, 이력을 보고 고친다 |
+| `MANAGER` `hr.manager` 인사 관리 | 위에 더해 사원 더하기, 퇴사와 복귀, 부서 |
+| `base.system` | 사원의 계정을 만들고, 잇고, 떼고, 다시 연다. 인사 정보는 보지 못한다 |
+
+첫 관리자는 `MANAGER`를 받는다. 전부터 쓰던 자료에서도 새 버전을 처음 시작할 때 받는다.
+
+## 부서 `department::MODEL` = `hr.department`
+
+`name`, `parent_id`, `full_name`(계산), `manager_id` 부서장, `company_id`, `child_ids`, `employee_ids`, `active`.
+
+- 이름은 회사 안에서 하나뿐이다. AD가 부서를 이름으로만 알려 주기 때문이다.
+- 재직 중인 사원이나 사용 중인 하위 부서가 있으면 보관할 수 없다.
+
+## 사원 `employee::MODEL` = `hr.employee`
+
+`name`, `code` 사번, `company_id`, `department_id`, `title` 직책, `grade` 직급, `manager_id` 상사, `report_ids`, `email`, `phone`, `hired_on`, `left_on`, `state`(`working`, `left`), `user_id` 계정.
+
+- `state`, `left_on`, `user_id`는 행동으로만 바뀐다. `active`는 없다. 보관 단추로 퇴사 처리를 건너뛰지 못하게 하려는 것이다.
+- 재직 중인 사원만 고르게 하려면 `many2one("..", employee::MODEL).limit_to(employee::working())`.
+- 사번은 비울 수 있고, 떠난 사람의 사번도 다시 쓰지 못한다. 계정 하나는 한 회사에서 사원 한 명의 것이다.
+- 계정이 있거나 퇴사한 사원은 지울 수 없다.
+- 상사는 표시에만 쓴다. 두 사람이 서로의 상사여도 된다. 상사를 따라 올라가는 코드는 스스로 멈춰야 한다.
+
+| 행동 | 인자 | 누가 | 하는 일 |
+|---|---|---|---|
+| `leave` | `date` | `MANAGER` | 퇴사. 계정을 막고 비밀번호를 지운다. 다른 회사에 재직 중이면 계정은 둔다 |
+| `come_back` | `hired_on`(비울 수 있다) | `MANAGER` | 다시 재직. 계정은 막힌 채다 |
+| `give_account` | `login`, `password`(해시) | `base.system` | `base.user`만 가진 계정을 만들어 잇는다 |
+| `link_account` | `user` | `base.system` | 있는 계정을 잇는다 |
+| `open_account` | `password`(해시) | `base.system` | 돌아온 사람의 계정을 연다. 권한은 전의 것 그대로다 |
+| `unlink_account` | | `base.system` | 계정을 뗀다. 계정은 그대로 남는다 |
+
+- 날짜는 오늘까지다. 프로그램이 뒷날 스스로 하는 일은 없다.
+- 자기 자신은 퇴사 처리할 수 없고, 시스템 관리자의 계정은 시스템 관리자만 막을 수 있다.
+- 한 번에 한 사람만 된다.
+
+## 화면
+
+레일의 자리는 `base.people`(기준 정보 아래의 "사원과 부서")이다. 폼에서 쓰는 이름은 사원이 `main`, `job`, `report_ids`, 부서가 `main`, `child_ids`, `employee_ids`다. 떠난 사람이 상사나 부서장으로 남아 있으면 인사의 홈에 숫자가 나온다(`hr.lost_boss`, `hr.lost_head`).
+
+## 체험 자료
+
+`demo::load(tx)`는 부서 여섯과 사원 아홉(한 명은 퇴사)을 만들고, 그때 있는 계정과 잇는다. 그래서 계정을 만드는 다른 모듈의 체험 자료보다 뒤에 부른다. `demo::employee(tx, 이름)`으로 찾는다.

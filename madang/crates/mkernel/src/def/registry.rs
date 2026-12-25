@@ -39,6 +39,8 @@ pub struct ModelDef {
     pub label: String,
     /// Keeps a history that `Tx::history` reads.
     pub logged: bool,
+    /// See `ModelBuilder::history_for`.
+    pub(crate) history_groups: Vec<String>,
     /// See `ModelBuilder::private_names`.
     pub(crate) private_names: bool,
     pub actions: Vec<Action>,

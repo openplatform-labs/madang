@@ -39,6 +39,7 @@ impl Linker {
             let declared = spec.fields.clone();
             let (logged, actions) = (spec.logged, spec.actions.clone());
             let private_names = spec.private_names;
+            let history_groups = spec.history_groups.clone();
             if !is_name(&name.replace('.', "_")) {
                 self.problem(&name, "모델 이름은 영문 소문자, 숫자, 점, 밑줄로 짓습니다.");
             }
@@ -48,6 +49,7 @@ impl Linker {
                 name: name.clone(),
                 label,
                 logged: logged || declared.iter().any(|(_, field)| field.tracked),
+                history_groups,
                 private_names,
                 actions,
                 no: place,

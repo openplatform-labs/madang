@@ -1,7 +1,7 @@
 //! Names of records that only those hear who may read the records.
 
 use crate::shop::{Shop, builder, line, open, refused};
-use mbase::Res;
+use mbase::{Error, Res};
 use mkernel::*;
 
 const HIDDEN: &str = "비공개";
@@ -225,4 +225,57 @@ fn a_computation_does_not_depend_on_who_looks() {
     let summary = shop.run(|tx| tx.text("shop.order", id, "summary")).unwrap();
     assert_eq!(summary, "김가네 급함");
     shop.db.audit().unwrap();
+}
+
+/// What was noted about a record can be more than what is in its fields.
+#[test]
+fn a_history_can_be_for_some_who_read_the_record() {
+    let mut b = builder().unwrap();
+    b.group("shop.boss", "점장", &["shop.clerk"]);
+    b.extend("shop.order")
+        .history_for(&["shop.boss"])
+        .done()
+        .unwrap();
+    let mut shop = open(b).unwrap();
+    let tea = shop.tea;
+    let id = shop.order(&[(tea, 1)]).unwrap();
+    let clerk = clerk(&mut shop);
+    let boss = Ctx::user(shop.user("boss", &["shop.boss"]).unwrap());
+    shop.db
+        .run(&boss, |tx| {
+            assert!(tx.may_see_history("shop.order")?);
+            tx.post("shop.order", id, "값을 잘못 불렀다")
+        })
+        .unwrap();
+    shop.db
+        .run(&clerk, |tx| {
+            assert_eq!(tx.text("shop.order", id, "state")?, "draft");
+            assert!(!tx.may_see_history("shop.order")?);
+            assert!(matches!(
+                tx.history("shop.order", id),
+                Err(Error::Access(_))
+            ));
+            assert!(matches!(
+                tx.post("shop.order", id, "x"),
+                Err(Error::Access(_))
+            ));
+            Ok(())
+        })
+        .unwrap();
+    let notes = shop
+        .db
+        .run(&boss, |tx| tx.history("shop.order", id))
+        .unwrap();
+    assert_eq!(notes.first().unwrap().body, "값을 잘못 불렀다");
+}
+
+#[test]
+fn a_history_for_an_unknown_group_is_refused_at_the_start() {
+    let mut b = builder().unwrap();
+    b.extend("shop.order")
+        .history_for(&["shop.bos"])
+        .done()
+        .unwrap();
+    let text = refused(b.build().map(|_| ()));
+    assert!(text.contains("shop.bos 그룹이 없습니다"), "{text}");
 }

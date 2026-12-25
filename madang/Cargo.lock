@@ -35,6 +35,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "app_hr"
+version = "0.1.0"
+dependencies = [
+ "app_base",
+ "mbase",
+ "mkernel",
+ "mui",
+]
+
+[[package]]
 name = "app_purchase"
 version = "0.1.0"
 dependencies = [
@@ -97,6 +107,7 @@ dependencies = [
  "app_account",
  "app_base",
  "app_crm",
+ "app_hr",
  "app_purchase",
  "app_sale",
  "app_stock",

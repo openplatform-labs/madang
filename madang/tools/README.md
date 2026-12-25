@@ -102,11 +102,13 @@ node web/test/e2e-base.mjs tools/rattle-program.sh assets
 tools/rattle-program.sh --clean          # 서버에 남은 프로그램과 시험 자료를 지운다
 ```
 
+서버에서는 프로그램이 하나만 돈다. `e2e-flow.mjs`는 둘을 함께 돌리므로 `node web/test/e2e-flow.mjs tools/rattle-program.sh assets sell`처럼 흐름을 하나씩 준다.
+
 **시험**은 `#[test]`를 일반 함수로 바꾸고 시험마다 process를 따로 띄운다. Rattle의 panic은 process를 끝내기 때문이다. 그래서 `catch_unwind`를 쓰는 시험, 자기 소스를 읽는 시험, `#[ignore]` 시험은 빠진다. 떠 있는 실행 파일을 밖에서 보는 `crates/madang/tests/process.mjs`도 여기에 없다.
 
 **빌드**는 증명을 검사하지 않는다. upstream은 이런 빌드에 아무것도 보장하지 않는다.
 
-마지막으로 돌린 결과(2026-12-25 23:50의 소스): crate 14개의 시험 1,288개가 프로그램 40개로 컴파일되어 모두 통과했고, `-O3`로 만든 `madang`에서 `e2e-base.mjs`와 `e2e-flow.mjs`의 다섯 흐름이 모두 끝까지 됐다. 소스를 고치면 다시 돌리고 이 줄의 날짜와 수를 고친다.
+마지막으로 돌린 결과(2026-12-26 02:35의 소스): crate 15개의 시험 1,323개가 프로그램 41개로 컴파일되어 모두 통과했고, `-O3`로 만든 `madang`에서 `e2e-base.mjs`와 `e2e-flow.mjs`의 여섯 흐름이 모두 끝까지 됐다. 소스를 고치면 다시 돌리고 이 줄의 날짜와 수를 고친다.
 
 **증명**이 통과하면 다음이 성립한다: 표준 라이브러리의 계약이 맞다면, `ledger_core`의 다섯 함수는 모든 입력에서 끝나고, panic하지 않으며, `src/lib.rt`의 `ensures`를 지킨다. 다음은 포함하지 않는다.
 

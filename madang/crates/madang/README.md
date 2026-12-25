@@ -121,7 +121,7 @@ Rattle의 표준 라이브러리에는 신호를 받는 방법이 없어서, 신
 | `src/first_start.rs` | 관리자의 첫 비밀번호와 잊었을 때의 새 비밀번호, 써 보기용 자료 |
 | `src/serve.rs` | `/a2ui`, `/health` |
 
-모듈의 순서는 `app_base`, `app_crm`, `app_stock`, `app_account`, `app_sale`, `app_purchase`, `app_valuation`이다. 첫 관리자는 모든
+모듈의 순서는 `app_base`, `app_hr`, `app_crm`, `app_stock`, `app_account`, `app_sale`, `app_purchase`, `app_valuation`이다. 첫 관리자는 모든
 모듈의 관리자 그룹을 받는다.
 
 ```

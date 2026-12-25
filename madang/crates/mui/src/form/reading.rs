@@ -42,7 +42,7 @@ pub fn page(ask: &Ask, tx: &mut Tx, view: &FormView, place: &FormPlace, id: i64)
         all.push(ui.add("flow", FlowStrip::new(steps)));
     }
     let body = body(ask, tx, &mut ui, view, id)?;
-    if tx.registry().model(&view.model)?.logged {
+    if tx.may_see_history(&view.model)? {
         let entries = log::entries(tx, &view.model, id)?;
         let entries = ui.put(log::place(), entries);
         let timeline = Timeline::new(entries)

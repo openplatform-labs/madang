@@ -279,6 +279,14 @@ impl ModelBuilder<'_> {
         self
     }
 
+    /// Keeps a history that only users in one of these groups read and add notes to. Without this everybody does who
+    /// may read the record.
+    pub fn history_for(self, groups: &[&str]) -> Self {
+        self.spec.logged = true;
+        self.spec.history_groups = names(groups);
+        self
+    }
+
     /// Who may not read a record of this model doesn't learn its name from the records that lead to it either: screens,
     /// searches, histories and messages say "비공개" there. Without this, a document shows the name of whatever it leads
     /// to.

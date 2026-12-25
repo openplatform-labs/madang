@@ -212,8 +212,13 @@ impl Linker {
         let Ok(def) = self.reg.model_def(model) else {
             return;
         };
-        let name = def.name.clone();
-        for action in def.actions.clone() {
+        let (name, actions) = (def.name.clone(), def.actions.clone());
+        for group in def.history_groups.clone() {
+            if !groups.contains_key(&group) {
+                self.problem(&name, &format!("{group} 그룹이 없습니다."));
+            }
+        }
+        for action in actions {
             let place = format!("{name}/{}", action.name);
             for group in action
                 .groups

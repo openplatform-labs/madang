@@ -59,7 +59,7 @@ pub fn post(_ask: &Ask, tx: &mut Tx, reply: &mut Reply, place: &FormPlace, text:
         .id
         .ok_or_else(|| Error::Invalid("저장한 뒤에 메모를 남기십시오.".to_string()))?;
     must_see(tx, &place.model, id)?;
-    if !tx.registry().model(&place.model)?.logged {
+    if !tx.may_see_history(&place.model)? {
         return Err(Error::Invalid(
             "이 문서에는 메모를 남길 수 없습니다.".to_string(),
         ));

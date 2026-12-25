@@ -6,6 +6,7 @@ use mui::Module;
 /// their first records, and stand on the rail.
 pub const ALL: &[Module] = &[
     app_base::MODULE,
+    app_hr::MODULE,
     app_crm::MODULE,
     app_stock::MODULE,
     app_account::MODULE,
@@ -14,7 +15,7 @@ pub const ALL: &[Module] = &[
     app_valuation::MODULE,
 ];
 
-/// The invented company, in the same order.
+/// The invented company, in the same order. Only its people come last, since each demo makes accounts of its own.
 pub fn load_demo(tx: &mut Tx) -> Res<()> {
     app_base::demo::load(tx)?;
     app_crm::demo::load(tx)?;
@@ -22,5 +23,6 @@ pub fn load_demo(tx: &mut Tx) -> Res<()> {
     app_account::demo::load(tx)?;
     app_sale::demo::load(tx)?;
     app_purchase::demo::load(tx)?;
-    app_valuation::demo::load(tx)
+    app_valuation::demo::load(tx)?;
+    app_hr::demo::load(tx)
 }

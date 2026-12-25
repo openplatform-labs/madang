@@ -5,6 +5,8 @@ pub(crate) const PARTNERS: &str = "base.partners";
 pub(crate) const PRODUCTS: &str = "base.products";
 pub(crate) const PRICES: &str = "base.prices";
 pub(crate) const COMPANY: &str = "base.company";
+/// Used by `app_hr`, which comes later.
+const PEOPLE: &str = "base.people";
 pub(crate) const USERS: &str = "base.users";
 
 /// The whole rail stands here, since the first module would otherwise put its own stage on top. A stage without lists
@@ -20,5 +22,6 @@ pub(crate) fn screens(s: &mut Screens) {
     s.stage_group(BASE, PRODUCTS, "상품과 단위");
     s.stage_group(BASE, PRICES, "가격");
     s.stage_group(BASE, COMPANY, "회사 설정");
+    s.stage_group(BASE, PEOPLE, "사원과 부서");
     s.stage_group(BASE, USERS, "사용자와 권한");
 }

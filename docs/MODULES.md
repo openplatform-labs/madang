@@ -5,10 +5,10 @@
 ## 1. 모듈과 순서
 
 ```
-app_base ← app_crm, app_stock, app_account ← app_sale, app_purchase, app_valuation ← madang
+app_base ← app_hr, app_crm, app_stock, app_account ← app_sale, app_purchase, app_valuation ← madang
 ```
 
-- 앞의 셋은 서로를 모른다. 뒤의 셋도 서로를 모른다.
+- 앞의 넷은 서로를 모른다. 뒤의 셋도 서로를 모른다.
 - 뒤 모듈이 앞 모듈에 필드, 검사, 반응, 화면 줄을 더한다. 앞 모듈은 그럴 자리(이름 있는 섹션, 행동, 함수)를 마련하고 `API.md`에 적는다.
 - 각 모듈은 `MODULE`, `demo::load(tx)`, `API.md`를 내놓는다. 체험 자료의 날짜는 `tx.today()`에서 센다.
 - **사람이 복사한 문서는 원래 주문의 것이 아니다.** 주문과 잇는 필드에는 `.carried()`를 붙인다. 그런 필드는 나머지, 반품, 환불처럼 하던 일을 이어 가는 복사(`tx.carry_on`)에만 따라가고, 사람이 누르는 "복사"(`tx.copy`)에는 따라가지 않는다. 그러지 않으면 복사한 송장과 출고가 주문의 청구와 출고로 두 번 세어진다.
@@ -19,6 +19,7 @@ app_base ← app_crm, app_stock, app_account ← app_sale, app_purchase, app_val
 | 모듈 | 그룹 |
 |---|---|
 | app_base | `base.user` 내부 사용자 ⊂ `base.partner_manager` 거래처 관리 / `base.cost` 원가와 매입 단가 조회 ⊂ `base.product_manager` 상품 관리. `base.system` 시스템 관리자는 따로 준다 |
+| app_hr | `hr.user` 인사 ⊂ `hr.manager` 인사 관리 |
 | app_crm (판매와 함께 쓴다) | `sales.own` 본인 영업 ⊂ `sales.all` 전체 영업 ⊂ `sales.manager` 영업 관리 |
 | app_stock | `stock.user` 창고 ⊂ `stock.manager` 창고 관리 |
 | app_account | `account.reader` 장부 조회 ⊂ `account.user` 회계 ⊂ `account.manager` 회계 관리 |
@@ -34,6 +35,7 @@ app_base ← app_crm, app_stock, app_account ← app_sale, app_purchase, app_val
 
 | 모듈 | 모델 | 상태(`mcalc::ledger`) |
 |---|---|---|
+| app_hr | `hr.department`, `hr.employee` | 없음(`working`, `left`) |
 | app_crm | `crm.team`, `crm.stage`, `crm.tag`, `crm.lost_reason`, `crm.lead` | `Lead` |
 | app_stock | `stock.warehouse`, `stock.location`, `stock.lot`, `stock.quant`, `stock.transfer`, `stock.move`, `stock.move.line`, `stock.count`, `stock.reorder`, `stock.value` | `Transfer` |
 | app_account | `account.account`, `account.journal`, `account.tax`, `account.payment.term`, `account.move`, `account.move.line`, `account.payment`, `account.match`, `account.settings` | `Entry` |
@@ -46,6 +48,13 @@ app_base ← app_crm, app_stock, app_account ← app_sale, app_purchase, app_val
 - **보관한 것으로 새로 시작하지 않고, 시작한 일은 끝낸다.** 보관한 고객, 공급처, 상품이 든 견적과 견적 요청은 확정할 수 없고, 보관한 계정과목이나 세금이 든 새 전표는 전기할 수 없다. 오류가 그 이름을 말한다. 이미 확정한 주문은 그 뒤에 거래처나 상품을 보관해도 보내고, 받고, 청구하고, 갚는다. 다만 그 주문의 송장도 새 전표라서 세금, 계정과목, 분개장을 보관했으면 되살리거나 바꾼 뒤에 전기한다. 그런 주문에 보관한 상품을 새로 더할 수는 없다.
 - **되돌리는 것은 언제나 된다.** 환불, 되돌림, 반품과 거기서 저절로 생기는 전표(`takes_back`)는 원래 문서의 계정, 세금, 분개장, 통화를 보관했어도 그대로 쓴다. 환불에 새로 더한 줄에는 새 전표의 규칙이 적용된다.
 - **한 레코드의 숫자는 1,000,000,000,000(1조)보다 작다.** 문서(주문, 송장, 청구서, 환불, 전표, 수금과 지급)의 합계와 줄마다의 금액을 문서의 통화와 회사 통화로 모두 보고, 저장할 때 거절하므로 초안에도 없다. 사람이 적는 수량, 단가, 원가, 환율, 실사 수량, 보충 수량, 예상 매출도 같다. 합계는 10¹⁵ 이상이 될 수 없어서, 이 한도가 없으면 한 사람의 주문 세 건이 모두의 거래처 화면과 보고서를 막는다. 함수는 `app_base::limit`에 있다. 예외는 셋이다: 사람이 적지 않은 전표(재고에서 저절로 생긴 것, 기초 재고), 이 규칙보다 먼저 있던 큰 전표를 되돌리거나 그 품목을 환불하는 것, 입출고의 반품. 먼저 있던 큰 초안은 취소할 수 있지만 다시 초안으로 되돌릴 수 없고, 먼저 전기한 큰 송장은 초안으로 되돌리는 대신 환불한다.
+
+### 사원 `hr.employee`
+
+- 사원은 계정이 아니다. 계정이 없는 사원이 있고, 계정을 주는 일은 시스템 관리자만 한다. 그러지 않으면 인사 담당자가 남의 권한에 손댈 수 있다.
+- 퇴사 처리는 사원을 남기고 계정을 막는다. 열려 있던 화면은 다음 요청에서 끝난다. 돌아와도 계정은 저절로 열리지 않는다.
+- 모든 사람은 동료의 회사 연락처까지만 본다. 사번, 직급, 입·퇴사일, 이력과 메모는 인사만 본다. 이력을 일부에게만 보이는 모델은 `history_for(..)`를 쓴다.
+- 생년월일, 주민등록번호, 집 주소, 개인 전화는 필드를 두지 않는다.
 
 ### 기회 `crm.lead`
 
@@ -134,4 +143,5 @@ app_base ← app_crm, app_stock, app_account ← app_sale, app_purchase, app_val
 1. 문의 → 기회 → 견적 → 확정 → 부분 출고와 잔량 → 송장 → 전기 → 나누어 수금 → 다 갚음.
 2. 모자란 상품 → 보충 제안 → 발주 → 승인 → 입고 → 청구서(단가가 다름) → 전기 → 지급.
 3. 반품과 환불, 선급금 30%와 마지막 송장, 달러 송장과 환차.
-4. 끝나고 나서: 시산표의 차변 = 대변, 재고 계정 = 재고 금액, 미수금 계정 = 연령표 합계, 부가세 집계 = 부가세 계정.
+4. 입사 → 계정 → 로그인 → 퇴사 → 열려 있던 화면이 끝남.
+5. 끝나고 나서: 시산표의 차변 = 대변, 재고 계정 = 재고 금액, 미수금 계정 = 연령표 합계, 부가세 집계 = 부가세 계정.

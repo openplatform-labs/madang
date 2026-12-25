@@ -37,6 +37,7 @@ pub(crate) struct ModelSpec {
     pub before: Vec<(String, BatchFn)>,
     pub after: Vec<(String, BatchFn)>,
     pub logged: bool,
+    pub history_groups: Vec<String>,
     pub private_names: bool,
 }
 
