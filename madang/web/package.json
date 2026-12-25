@@ -2,6 +2,7 @@
   "name": "madang-web",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Browser client of Madang: the official A2UI v1.0 renderer with our own catalog",
   "type": "module",
   "engines": {"node": ">=22"},
