@@ -19,7 +19,7 @@ fn chosen(facets: &[&str]) -> Res<Vec<String>> {
     let (_, views) = mui::declare(&[crate::shop::MODULE])?;
     let facets: Vec<String> = facets.iter().map(|id| id.to_string()).collect();
     app.run(&Ctx::user(clerk), |tx| {
-        let found = condition(tx, views.list("shop.order")?, &facets)?;
+        let found = condition(tx, views.office.list("shop.order")?, &facets)?;
         names(tx, found)
     })
 }

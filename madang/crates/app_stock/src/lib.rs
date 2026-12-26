@@ -38,6 +38,7 @@ use mui::Module;
 pub const MODULE: Module = Module {
     models: register,
     screens: screens::screens,
+    admin: screens::admin,
 };
 
 /// Receives, ships, moves, counts and scraps goods.

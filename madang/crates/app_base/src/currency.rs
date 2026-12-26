@@ -5,7 +5,7 @@ mod screens;
 mod seed;
 
 pub use rate::{Rate, convert, convert_all, rate, relative};
-pub(crate) use screens::screens;
+pub(crate) use screens::{admin, screens};
 
 use crate::{SYSTEM, USER, refuse};
 use mbase::{Dec, Res};

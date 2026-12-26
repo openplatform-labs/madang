@@ -4,7 +4,12 @@ use crate::rail::COMPANY;
 use mkernel::field;
 use mui::*;
 
+/// The office only prints whose paper it is.
 pub(crate) fn screens(s: &mut Screens) {
+    s.letterhead(super::letterhead);
+}
+
+pub(crate) fn admin(s: &mut Screens) {
     s.list(
         ListView::new(MODEL, "회사")
             .stage(COMPANY)

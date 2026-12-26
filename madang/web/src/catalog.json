@@ -823,6 +823,14 @@
      "$ref": "common_types.json#/$defs/DynamicString",
      "description": "사용자가 자기 계정을 고치는 화면의 location. 있으면 사용자 메뉴에 나온다."
     },
+    "elsewhere": {
+     "$ref": "common_types.json#/$defs/DynamicString",
+     "description": "다른 창구의 주소. `http://`나 `https://`로 시작한다. 있으면 사용자 메뉴에 나온다."
+    },
+    "elsewhereLabel": {
+     "$ref": "common_types.json#/$defs/DynamicString",
+     "description": "다른 창구로 가는 링크의 글자. 예: \"관리 창구로\"."
+    },
     "letterhead": {
      "$ref": "common_types.json#/$defs/DynamicString",
      "description": "인쇄한 종이의 머리에 회사 이름과 함께 찍히는 줄들. 예: 사업자등록번호, 주소."
@@ -2849,7 +2857,10 @@
       "purchase",
       "stock",
       "ledger",
-      "base"
+      "base",
+      "users",
+      "sync",
+      "company"
      ]
     },
     "location": {

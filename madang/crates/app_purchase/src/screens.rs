@@ -12,6 +12,11 @@ use mui::*;
 /// The place in the rail.
 pub(crate) const STAGE: &str = "purchase";
 
+/// What is decided at the administration.
+pub(crate) fn admin(s: &mut Screens) {
+    changes::admin(s);
+}
+
 pub(crate) fn screens(s: &mut Screens) {
     s.tones(
         order::MODEL,

@@ -1,6 +1,6 @@
 //! The login screen, and the dialog for a session that has ended while a screen was open.
 
-use super::{own_account, user_name};
+use super::{elsewhere, own_account, user_name};
 use crate::a2ui::{At, Dialog, DialogSize, LoginCard, Message, Surface, SurfaceId, Tone, Ui};
 use crate::ask::Ask;
 use crate::reply::Reply;
@@ -73,6 +73,8 @@ pub fn enter(ask: &Ask, tx: &mut Tx, reply: &mut Reply, is_again: bool) -> Res<(
     reply.set_shell(&paths::user(), &name);
     let account = own_account(ask, tx)?;
     reply.set_shell(&paths::account(), &account);
+    let url = elsewhere(ask, tx)?;
+    reply.set_shell(&paths::elsewhere(), &url);
     super::renew(ask, tx, reply)?;
     reply.notice(Tone::Good, "다시 로그인했습니다.");
     Ok(())

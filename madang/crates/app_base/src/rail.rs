@@ -4,8 +4,9 @@ const BASE: &str = "base";
 pub(crate) const PARTNERS: &str = "base.partners";
 pub(crate) const PRODUCTS: &str = "base.products";
 pub(crate) const PRICES: &str = "base.prices";
+/// The stages of the administration.
 pub(crate) const COMPANY: &str = "base.company";
-/// Used by `app_hr`, which comes later.
+/// At both. Used by `app_hr`, which comes later.
 const PEOPLE: &str = "base.people";
 pub(crate) const USERS: &str = "base.users";
 
@@ -20,8 +21,12 @@ pub(crate) fn screens(s: &mut Screens) {
     s.stage(BASE, "기준 정보", StageIcon::Base);
     s.stage_group(BASE, PARTNERS, "거래처와 태그");
     s.stage_group(BASE, PRODUCTS, "상품과 단위");
-    s.stage_group(BASE, PRICES, "가격");
-    s.stage_group(BASE, COMPANY, "회사 설정");
+    s.stage_group(BASE, PRICES, "가격과 환율");
     s.stage_group(BASE, PEOPLE, "사원과 부서");
-    s.stage_group(BASE, USERS, "사용자와 권한");
+}
+
+pub(crate) fn admin(s: &mut Screens) {
+    s.stage(USERS, "사용자와 권한", StageIcon::Users);
+    s.stage(PEOPLE, "사원 계정과 동기화", StageIcon::Sync);
+    s.stage(COMPANY, "회사", StageIcon::Company);
 }

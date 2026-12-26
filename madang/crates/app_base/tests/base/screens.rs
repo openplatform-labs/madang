@@ -17,13 +17,14 @@ const LISTS: &[&str] = &[
     "product.pricelist",
     "product.pricelist.item",
     "uom.uom",
-    "res.currency",
-    "res.users",
+    "res.currency.rate",
 ];
 /// What only some may look at.
 const GUARDED: &[&str] = &[
     "product.supplierinfo",
     "res.country",
+    "res.currency",
+    "res.users",
     "res.company",
     "res.groups",
     "ir.sequence",
@@ -150,11 +151,19 @@ fn people_find_their_own_account() -> Res<()> {
     let app = shop()?;
     let clerk = user(&app, "clerk", &[USER])?;
     let mut browser = Browser::of(&app, clerk)?;
-    // Where the command "내 계정과 비밀번호" leads.
-    browser.visit("list/res.users?facets=me")?;
-    assert_eq!(column(&browser, "login"), ["clerk"]);
-    // And the menu under their name.
     let own = format!("form/res.users/{clerk}");
+    // By the command line, and by the menu under their name.
+    let words = vec![
+        ("query", Json::from("비밀번호")),
+        ("limit", Json::from(5i64)),
+    ];
+    let hits = browser.call("commandSearch", Json::obj(words))?;
+    assert_eq!(
+        hits.str("/0/id")
+            .ok()
+            .or(hits.path("/0/id").and_then(|id| id.as_str())),
+        Some(own.as_str())
+    );
     let account = |browser: &Browser| {
         browser
             .data("shell", "/account")

@@ -175,6 +175,7 @@ const PAPERS: Module = Module {
             .done()
     },
     screens: |_: &mut Screens| {},
+    admin: mui::no_screens,
 };
 
 fn move_papers(tx: &mut Tx, ids: &[i64]) -> Res<()> {

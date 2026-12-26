@@ -64,6 +64,7 @@ const SEALS: Module = Module {
         });
         s.change_form("deal.order", |form| form.hide("finish_sealed"));
     },
+    admin: mui::no_screens,
 };
 
 #[test]
@@ -100,6 +101,7 @@ const RUSH: Module = Module {
                 .note_for_many("모두 같은 상자에 담습니다.")
         });
     },
+    admin: mui::no_screens,
 };
 
 fn keep_courier(tx: &mut Tx, ids: &[i64]) -> Res<()> {
@@ -171,6 +173,7 @@ const WAYS: Module = Module {
                 )
         });
     },
+    admin: mui::no_screens,
 };
 
 #[test]
@@ -213,6 +216,7 @@ const WEIGHTS: Module = Module {
             dialog.param(Param::number("weight", "무게", 0))
         });
     },
+    admin: mui::no_screens,
 };
 
 #[test]
@@ -300,6 +304,7 @@ const PICKY: Module = Module {
         );
         s.button("deal.order", "refuse", Button::new().asks("deal.refuse"));
     },
+    admin: mui::no_screens,
 };
 
 #[test]
@@ -468,6 +473,7 @@ const COUNTING: Module = Module {
         );
         s.button("deal.order", "recount", Button::new().asks("deal.recount"));
     },
+    admin: mui::no_screens,
 };
 
 #[test]
@@ -579,6 +585,7 @@ const HALVING: Module = Module {
         );
         s.button("deal.order", "halve", Button::new().asks("deal.halve"));
     },
+    admin: mui::no_screens,
 };
 
 #[test]

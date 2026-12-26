@@ -76,6 +76,8 @@ fn shell() -> Surface {
         act::logout(),
     )
     .account("form/res.users/3")
+    .elsewhere("http://localhost:8901/")
+    .elsewhere_label("관리 창구로")
     .letterhead("사업자등록번호 000-00-00000\n전화 02-000-0000")
     .active(ui.put(paths::active(), text("sale.quote")))
     .title(ui.put(paths::tab_title(), text("오늘")))

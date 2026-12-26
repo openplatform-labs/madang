@@ -21,7 +21,7 @@ fn company(days: i64) -> Res<(Db, Views)> {
     let now = NOW.saturating_add(days.saturating_mul(DAY));
     let mut db = Db::in_memory(registry, Clock::fixed(DateTime::from_secs(now)?))?;
     db.run(&Ctx::system(), modules::load_demo)?;
-    Ok((db, views))
+    Ok((db, views.office))
 }
 
 fn balance(tx: &mut Tx, code: &str) -> Res<Dec> {
@@ -160,7 +160,7 @@ fn every_button_that_copies_does_so() -> Res<()> {
     let mut browser = Browser::of(&app, admin)?;
     let (_, views) = declare(modules::ALL)?;
     let mut copied = Vec::new();
-    for list in &views.lists {
+    for list in &views.office.lists {
         browser.visit(&format!("list/{}?facets=&view=table", list.key))?;
         let rows = browser
             .data("main", "/rows")

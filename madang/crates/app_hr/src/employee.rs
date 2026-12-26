@@ -7,7 +7,7 @@ mod screens;
 
 pub(crate) use account::must_work_in;
 pub(crate) use leave::{companies_of, keep_companies};
-pub(crate) use screens::screens;
+pub(crate) use screens::{admin, screens};
 
 use crate::{HR, KNOW_ACCOUNTS, MANAGER, department, refuse};
 use app_base::{SYSTEM, USER};

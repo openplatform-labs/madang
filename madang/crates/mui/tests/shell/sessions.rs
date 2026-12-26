@@ -1,11 +1,11 @@
 //! Logins, sessions that end, and requests that come twice.
 
-use crate::office::{find, office, stored};
+use crate::office::{OFFICE, find, office, stored};
 use mbase::{Clock, DateTime, Json, Res};
 use mhttp::{Method, Request, SessionRules};
 use mkernel::*;
 use mui::testing::{Browser, HASH_ROUNDS, user};
-use mui::{App, Module, Rules, password};
+use mui::{App, Elsewhere, Module, Rules, declare, password};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
@@ -369,5 +369,38 @@ fn without_the_group_only_the_session_of_the_administration_ends() -> Res<()> {
     assert_eq!(other.status, 401);
     one.visit("home")?;
     assert_eq!(one.status, 200);
+    Ok(())
+}
+
+/// Whoever can't enter the administration needn't know where it is.
+#[test]
+fn only_an_administrator_is_shown_the_way_to_the_other_channel() -> Res<()> {
+    let (registry, mut channels) = declare(&[OFFICE])?;
+    let way = |label: &str, url: &str| {
+        Some(Elsewhere {
+            label: label.to_string(),
+            url: url.to_string(),
+        })
+    };
+    channels.office.elsewhere = way("관리 창구로", "http://admin.example/");
+    channels.admin.elsewhere = way("업무 창구로", "http://office.example/");
+    let now = DateTime::from_secs(1_798_070_400)?;
+    let clock = || Clock::fixed(now);
+    let rules = Rules {
+        hash_rounds: HASH_ROUNDS,
+        ..Rules::default()
+    };
+    let app = App::new(Db::in_memory(registry, clock())?, channels, clock(), rules);
+    let admin = app.admin();
+    let root = user(&app, "root", &["base.system", "office.clerk"])?;
+    let clerk = user(&app, "clerk", &["office.clerk"])?;
+    let shown = |app: &App, user: i64| -> Res<String> {
+        let mut browser = Browser::of(app, user)?;
+        browser.visit("home")?;
+        Ok(browser.data("shell", "/elsewhere").to_string())
+    };
+    assert_eq!(shown(&app, root)?, "\"http://admin.example/\"");
+    assert_eq!(shown(&admin, root)?, "\"http://office.example/\"");
+    assert_eq!(shown(&app, clerk)?, "\"\"");
     Ok(())
 }

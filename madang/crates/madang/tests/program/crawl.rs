@@ -4,9 +4,8 @@
 use crate::modules;
 use mbase::{Error, Json, Res};
 use mkernel::*;
-use mui::declare;
 use mui::testing::Browser;
-use mui::{Param, ParamKind};
+use mui::{Param, ParamKind, Views, declare};
 
 /// What was asked for, and all that came back.
 pub type Seen = Vec<(String, String)>;
@@ -21,6 +20,26 @@ pub struct Crawler<'a> {
     words: Vec<String>,
     /// So many of what an input suggests are tried.
     offers: i64,
+}
+
+/// The screens of both channels as if they were one: at either of them somebody may ask for those of the other.
+fn declared() -> Res<(Registry, Views)> {
+    let (registry, channels) = declare(modules::ALL)?;
+    let (mut all, admin) = (channels.office, channels.admin);
+    for list in admin.lists {
+        if all.list(&list.key).is_err() {
+            all.lists.push(list);
+        }
+    }
+    for (model, form) in admin.forms {
+        all.forms.entry(model).or_insert(form);
+    }
+    for (name, dialog) in admin.dialogs {
+        all.dialogs.entry(name).or_insert(dialog);
+    }
+    all.reports.extend(admin.reports);
+    all.queues.extend(admin.queues);
+    Ok((registry, all))
 }
 
 impl<'a> Crawler<'a> {
@@ -83,7 +102,7 @@ impl<'a> Crawler<'a> {
     }
 
     fn lists(&mut self) -> Res<()> {
-        let (registry, views) = declare(modules::ALL)?;
+        let (registry, views) = declared()?;
         for list in &views.lists {
             let base = format!("list/{}?facets=", list.key);
             self.visit(format!("list/{}", list.key))?;
@@ -109,7 +128,7 @@ impl<'a> Crawler<'a> {
     }
 
     fn reports(&mut self) -> Res<()> {
-        let (_, views) = declare(modules::ALL)?;
+        let (_, views) = declared()?;
         for report in &views.reports {
             self.visit(format!("report/{}", report.key))?;
             for param in &report.params {
@@ -131,7 +150,7 @@ impl<'a> Crawler<'a> {
     }
 
     fn forms(&mut self, last: &dyn Fn(&str) -> Res<i64>) -> Res<()> {
-        let (registry, _) = declare(modules::ALL)?;
+        let (registry, _) = declared()?;
         for model in registry.models() {
             let last = last(&model.name)?;
             for id in 1..=last {
@@ -144,7 +163,7 @@ impl<'a> Crawler<'a> {
     }
 
     fn pickers(&mut self) -> Res<()> {
-        let (registry, views) = declare(modules::ALL)?;
+        let (registry, views) = declared()?;
         let mut sources = Vec::new();
         for model in registry.models() {
             for field in registry.fields(&model.name)? {
@@ -190,7 +209,7 @@ impl<'a> Crawler<'a> {
 
     /// Presses every button on the latest records of every model, whether it is shown or not. This changes things.
     pub fn press(&mut self, last: &dyn Fn(&str) -> Res<i64>) -> Res<()> {
-        let (registry, views) = declare(modules::ALL)?;
+        let (registry, views) = declared()?;
         for model in registry.models() {
             let last = last(&model.name)?;
             let ids = last.saturating_sub(5).max(1)..=last;
@@ -235,7 +254,7 @@ impl<'a> Crawler<'a> {
     /// What the program computes and warns of on the way comes back with every change.
     pub fn write(&mut self, last: &dyn Fn(&str) -> Res<i64>, latest: i64, offers: i64) -> Res<()> {
         self.offers = offers;
-        let (_, views) = declare(modules::ALL)?;
+        let (_, views) = declared()?;
         for model in views.forms.keys() {
             let last = last(model)?;
             let mut places = vec![format!("form/{model}/new")];

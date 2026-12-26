@@ -6,11 +6,53 @@ use mkernel::*;
 use mui::*;
 
 pub(crate) fn screens(s: &mut Screens) {
-    s.tones(MODEL, "state", &[("working", Tone::Good)]);
+    tones(s);
     list(s);
     form(s);
-    buttons(s);
-    dialogs(s);
+    leaving(s);
+}
+
+/// The administration knows an employee as the owner of an account, and nothing about the job but where it is.
+pub(crate) fn admin(s: &mut Screens) {
+    tones(s);
+    s.list(
+        ListView::new(MODEL, "사원의 계정")
+            .stage(PEOPLE)
+            .columns(&["name", "department_id", "user_id"])
+            .column(Column::new("company_id").hide_narrow())
+            .column(Column::new("state").hide_narrow())
+            .facet_each("state")
+            .facet(no_account())
+            .selected(&["state:working"])
+            .group_by(&["department_id"])
+            .no_new_button()
+            .empty("사원이 없습니다. 사원은 업무 창구에서 인사가 더합니다."),
+    );
+    s.form(
+        FormView::new(MODEL)
+            .track("state", &[])
+            .no_create()
+            .no_copy()
+            .no_delete()
+            .section(
+                Section::new("main", "사원의 계정")
+                    .note("입사, 퇴사와 인사 정보는 업무 창구에서 인사가 정합니다.")
+                    .fields(&["name", "department_id", "company_id", "user_id"]),
+            ),
+    );
+    accounts(s);
+}
+
+fn tones(s: &mut Screens) {
+    s.tones(MODEL, "state", &[("working", Tone::Good)]);
+}
+
+fn no_account() -> Facet {
+    Facet::new(
+        "no_account",
+        "계정 없음",
+        working().and(field("user_id").is_empty()),
+    )
 }
 
 fn list(s: &mut Screens) {
@@ -23,11 +65,7 @@ fn list(s: &mut Screens) {
             .column(Column::new("state").hide_narrow())
             .facet_each("state")
             .facet(Facet::new("lost_boss", "상사가 퇴사함", lost_boss()))
-            .facet(Facet::new(
-                "no_account",
-                "계정 없음",
-                working().and(field("user_id").is_empty()),
-            ))
+            .facet(no_account())
             .selected(&["state:working"])
             .group_by(&["department_id", "manager_id", "title"])
             .new_button("새 사원")
@@ -67,20 +105,14 @@ fn form(s: &mut Screens) {
     );
 }
 
-fn buttons(s: &mut Screens) {
-    let asks = [
-        ("leave", "hr.leave"),
-        ("come_back", "hr.come_back"),
-        ("give_account", "hr.give_account"),
-        ("link_account", "hr.link_account"),
-        ("open_account", "hr.open_account"),
-    ];
+fn asks(s: &mut Screens, asks: &[(&str, &str)]) {
     for (action, dialog) in asks {
         s.button(MODEL, action, Button::new().asks(dialog));
     }
 }
 
-fn dialogs(s: &mut Screens) {
+fn leaving(s: &mut Screens) {
+    asks(s, &[("leave", "hr.leave"), ("come_back", "hr.come_back")]);
     s.dialog(
         DialogView::new("hr.leave", "퇴사 처리", MODEL)
             .note("이 사람의 계정이 있으면 바로 막힙니다. 다른 회사에도 재직 중이면 이 회사만 볼 수 없게 됩니다. 만든 문서와 이력은 그대로 남습니다.")
@@ -100,6 +132,17 @@ fn dialogs(s: &mut Screens) {
                     .help("다시 입사했으면 새 입사일을 적으십시오. 비우면 전의 날짜 그대로입니다."),
             )
             .run("come_back", "재직으로 바꾸기"),
+    );
+}
+
+fn accounts(s: &mut Screens) {
+    asks(
+        s,
+        &[
+            ("give_account", "hr.give_account"),
+            ("link_account", "hr.link_account"),
+            ("open_account", "hr.open_account"),
+        ],
     );
     s.dialog(
         DialogView::new("hr.give_account", "계정 만들기", MODEL)

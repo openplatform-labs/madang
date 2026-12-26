@@ -429,6 +429,31 @@ fn assets_come_from_the_list_that_was_read() {
     assert_eq!((ask("\"x\""), ask("")), (200, 200));
 }
 
+/// Two servers of one folder, each with a page of its own.
+#[test]
+fn a_server_shows_only_its_own_page() {
+    let folder = asset_folder("pages");
+    for (name, text) in [
+        ("index.html", "one"),
+        ("admin.html", "two"),
+        ("app.js", "1"),
+    ] {
+        std::fs::write(format!("{folder}/{name}"), text).unwrap();
+    }
+    let load = |name: &str| Assets::load(&folder).unwrap().with_page(name);
+    for (name, text) in [("index.html", "one"), ("admin.html", "two")] {
+        let assets = load(name).unwrap();
+        let get = |path: &str| assets.respond(&Request::new(Method::Get, path, ""));
+        for path in ["/", "/index.html"] {
+            assert_eq!(get(path).unwrap().body(), text.as_bytes(), "{name} {path}");
+        }
+        assert!(get("/admin.html").is_none());
+        assert!(get("/app.js").is_some());
+    }
+    assert!(load("other.html").is_err());
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 #[test]
 fn a_folder_without_a_start_page_is_an_error() {
     let folder = asset_folder("empty");

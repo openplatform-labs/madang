@@ -7,7 +7,11 @@ use mui::views::ReportChart;
 use mui::*;
 use std::path::Path;
 
-pub const MODULE: Module = Module { models, screens };
+pub const MODULE: Module = Module {
+    models,
+    screens,
+    admin: mui::no_screens,
+};
 
 fn models(b: &mut Builder) -> Res<()> {
     b.group("demo.clerk", "점원", &["base.user"]);

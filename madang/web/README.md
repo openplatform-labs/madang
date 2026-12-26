@@ -1,6 +1,6 @@
 # Madang web client
 
-마당의 브라우저 쪽이다. 공식 A2UI v1.0 렌더러(`@a2ui/web_core`, `@a2ui/lit`)에 우리 catalog와 custom element를 붙이고, `POST /a2ui`로 서버와 주고받는다. 실행할 때 필요한 것은 `../assets`의 파일 세 개(`index.html`, `app.js`, `app.css`)뿐이다.
+마당의 브라우저 쪽이다. 공식 A2UI v1.0 렌더러(`@a2ui/web_core`, `@a2ui/lit`)에 우리 catalog와 custom element를 붙이고, `POST /a2ui`로 서버와 주고받는다. 실행할 때 필요한 것은 `../assets`의 파일 네 개(`index.html`, `admin.html`, `app.js`, `app.css`)뿐이다. `admin.html`은 `index.html`에서 만드는 관리 창구의 첫 페이지다. 제목과 색만 다르고 나머지는 같다.
 
 ## 빌드와 시험
 
@@ -9,7 +9,7 @@ Node 26에서 만들고 시험했다(22 이상이면 된다). 패키지 버전�
 ```
 npm ci              # 처음 한 번. node_modules가 다른 폴더로 가는 링크이면 먼저 링크를 지운다. 그러지 않으면 그 폴더가 비워진다
 npm run gen         # catalog 정의를 고쳤을 때: src/catalog.json과 docs/CATALOG.md를 다시 만든다
-npm run build       # ../assets에 index.html, app.js, app.css, THIRD_PARTY_NOTICES.txt를 만든다
+npm run build       # ../assets에 index.html, admin.html, app.js, app.css, THIRD_PARTY_NOTICES.txt를 만든다
 npm test            # 단위 시험, schema 검증, headless Chrome 시험. assets를 쓰므로 먼저 build
 npm run shots       # test/out에 화면 그림. 요소가 화면 밖으로 나가면 실패한다
 npm run serve       # 진짜 서버 없이 써 보기: http://127.0.0.1:8930, 계정 admin / madang

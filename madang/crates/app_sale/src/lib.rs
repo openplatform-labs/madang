@@ -22,6 +22,7 @@ use mui::{Module, Screens};
 pub const MODULE: Module = Module {
     models: register,
     screens,
+    admin,
 };
 
 pub fn register(b: &mut Builder) -> Res<()> {
@@ -39,12 +40,16 @@ pub fn register(b: &mut Builder) -> Res<()> {
 }
 
 /// The order here is the order in the rail.
+/// What is decided at the administration.
+pub fn admin(s: &mut Screens) {
+    company::admin(s);
+}
+
 pub fn screens(s: &mut Screens) {
     order::screens(s);
     line::screens(s);
     deposit::screens(s);
     report::screens(s);
-    company::screens(s);
     product::screens(s);
     partner::screens(s);
     lead::screens(s);

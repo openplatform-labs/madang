@@ -43,6 +43,7 @@ const CHEAP: Module = Module {
         s.button("demo.job", "start", Button::new().asks("demo.pick"));
         s.change_list("demo.job", |list| list.bulk("gather"));
     },
+    admin: mui::no_screens,
 };
 
 fn gather(_: &mut Tx, _: &[i64], _: &Vals) -> Res<Outcome> {

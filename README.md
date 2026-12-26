@@ -68,13 +68,13 @@ cargo run --release -p madang -- --data ~/madang-data
 | 무엇 | 결과 |
 |---|---|
 | 컴파일 | 서버의 crate 15개 모두와 실행 파일을 진짜 Rattle 컴파일러로 만들었다. **이 빌드는 증명을 검사하지 않는다** |
-| 시험 | Rattle로 컴파일한 시험 1,384개가 모두 통과했다. 일부러 죽여 보는 시험처럼 Rattle로 돌릴 수 없는 몇 개는 빠진다 |
+| 시험 | Rattle로 컴파일한 시험 1,391개가 모두 통과했다. 일부러 죽여 보는 시험처럼 Rattle로 돌릴 수 없는 몇 개는 빠진다 |
 | 화면 | Rattle로 만든 프로그램에서 기본 화면 시험과 업무 흐름 일곱 가지(판매, 구매, 반품과 환불, 선급금, 외화, 입사와 퇴사, 사원 동기화)가 끝까지 됐다 |
 | **증명** | `ledger_core`의 함수 **다섯 개뿐이다**: 다음 번호(`next_number`), 차변과 대변이 같은가(`is_balanced`), 반올림(`split_half_up`), 남김없는 배분(`allocate`), 허용된 상태 변화(`can_move`) |
 
 증명의 뜻은 이렇다: 표준 라이브러리의 계약이 맞다면, 이 다섯 함수는 어떤 입력에서도 답을 내고 끝나며 `src/lib.rt`에 적은 조건을 지킨다. 이 함수를 쓰는 나머지 프로그램과 표준 라이브러리는 증명하지 않았다. 나머지는 시험으로 확인한 것이다.
 
-컴파일, 시험, 화면은 2026년 12월 26일 10시의 소스로 확인했다. 그 뒤로 프로그램 소스는 바뀌지 않았다. 소스를 고치면 다시 돌려야 한다. 돌리는 방법은 [도구 설명서](madang/tools/README.md)에 있다.
+컴파일, 시험, 화면은 2026년 12월 26일 11시의 소스로 확인했다. 그 뒤로 프로그램 소스는 바뀌지 않았다. 소스를 고치면 다시 돌려야 한다. 돌리는 방법은 [도구 설명서](madang/tools/README.md)에 있다.
 
 ## 검사 돌리기
 
@@ -94,7 +94,7 @@ cargo build --release -p madang && node web/test/e2e-flow.mjs   # 문의에서 �
 | [docs/FIRST_DAY.md](docs/FIRST_DAY.md) | 빈 회사로 시작하기 |
 | [madang/crates/madang/README.md](madang/crates/madang/README.md) | 옵션, 접속, 자료 폴더, 시작하지 못할 때 |
 | [docs/EMPLOYEES.md](docs/EMPLOYEES.md) | 사원 모듈과 AD/LDAP 동기화 설계(비교와 적용까지 만들었고, AD를 읽는 프로그램은 아직 없음) |
-| [docs/ADMIN.md](docs/ADMIN.md) | 관리 창구: 다른 포트, 로그인, 권한(만들었음). 화면 옮기기와 관리 API는 설계만 있음 |
+| [docs/ADMIN.md](docs/ADMIN.md) | 관리 창구: 다른 포트, 로그인, 권한, 화면(만들었음). 관리 API는 설계만 있음 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MODULES.md](docs/MODULES.md) | 설계와 업무 모듈의 약속 |
 | [madang/crates/mkernel/GUIDE.md](madang/crates/mkernel/GUIDE.md), [madang/crates/mui/GUIDE.md](madang/crates/mui/GUIDE.md) | 새 모듈 만들기 |
 | [docs/CATALOG.md](docs/CATALOG.md), [madang/web/README.md](madang/web/README.md) | 화면 부품과 브라우저 쪽 |

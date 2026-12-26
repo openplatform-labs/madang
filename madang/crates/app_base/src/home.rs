@@ -9,11 +9,14 @@ use mui::{Screens, Stat, StatValue};
 const OLD_AFTER: i32 = 7;
 
 pub(crate) fn screens(s: &mut Screens) {
-    s.stat(Stat::computed("base.company", "우리 회사", company_lacks).first());
-    s.stat(Stat::computed("base.users", "사용자", no_colleague).first());
     s.stat(Stat::computed("base.partners", "거래처", no_partner).first());
     s.stat(Stat::computed("base.products", "상품", no_product).first());
     s.stat(Stat::computed("base.rates", "환율", old_rates));
+}
+
+pub(crate) fn admin(s: &mut Screens) {
+    s.stat(Stat::computed("base.company", "우리 회사", company_lacks).first());
+    s.stat(Stat::computed("base.users", "사용자", no_colleague).first());
 }
 
 fn step(text: &str, note: &str, location: &str) -> Res<Option<StatValue>> {

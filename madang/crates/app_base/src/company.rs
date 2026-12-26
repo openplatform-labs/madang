@@ -4,7 +4,7 @@
 mod screens;
 mod seed;
 
-pub(crate) use screens::screens;
+pub(crate) use screens::{admin, screens};
 
 use crate::{SYSTEM, currency, partner, refuse};
 use mbase::Res;

@@ -12,6 +12,7 @@ import {merge, writes} from './merge.js';
 import {report} from './pending.js';
 import {watchScannedText} from './scans.js';
 import {Transport} from './transport.js';
+import {programName} from '../kit/wordmark.js';
 
 const LEAVES_SCREEN = new Set(['nav.open', 'list.open', 'list.view', 'command.run', 'form.new', 'auth.logout']);
 /** These lead to a screen of its own in the history, even if only the part behind the "?" is another. */
@@ -136,7 +137,7 @@ const shellLocation = () => shell()?.p.location;
 
 function followLocation(message) {
   const location = shellLocation();
-  document.title = shell()?.p.title ? `${shell().p.title} - 마당` : '마당';
+  document.title = shell()?.p.title ? `${shell().p.title} - ${programName}` : programName;
   if (location === undefined) return;
   if (!started) {
     started = true;

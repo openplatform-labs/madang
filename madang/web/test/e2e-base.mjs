@@ -30,22 +30,23 @@ const product = {};
 /** Its last digit is one off. */
 const wrongNumber = partner.number.replace(/\d$/, digit => (Number(digit) + 1) % 10);
 
-// What the office only reads, though its administrator sits there.
-const NOT_IN_THE_OFFICE = ['res.currency', 'res.users'];
-// All that can be changed at the administration. What a synchronization has written down is for nobody to change.
-const ADMINISTERED = ['hr.directory', 'ir.access', 'ir.sequence', 'res.company', 'res.country', 'res.currency', 'res.currency.rate', 'res.groups', 'res.users'];
+// All lists of the administration. What a synchronization has written down is for nobody to change, and employees are changed
+// in the office.
+const ADMINISTERED = ['hr.directory', 'ir.access', 'ir.sequence', 'res.company', 'res.country', 'res.currency', 'res.groups', 'res.users'];
+const ONLY_READ = ['hr.employee', 'hr.sync.held', 'hr.sync.run'];
 
-/** Goes through all that the rail of this person offers. Gives the lists whose records can be changed, and the others. */
-async function walk(person, folder, least) {
-  const own = person.page;
-  // The base data is the last stage of the rail.
-  await person.click('.m-rail > ul > li:last-child > a');
-  await person.shot(`${folder}rail`, {full: false});
+/** Opens a stage of the rail with all its groups. Gives the addresses below it. */
+async function openStage(person, stage) {
+  await person.click(`${stage} > a`);
   const folded = '.m-rail-group[aria-expanded="false"]';
-  assert.equal(await person.count('.m-rail-group[aria-expanded="true"]'), 1, 'only the group of this screen is open');
-  while (await person.count(folded)) await own.click(folded);
-  const places = await own.js(`[...document.querySelectorAll('.m-rail a.m-leaf')].map(a => a.getAttribute('href').slice(2))`);
-  assert.ok(places.length >= least, `only ${places}`);
+  while (await person.count(folded)) await person.page.click(folded);
+  return person.page.js(`[...document.querySelectorAll('.m-rail a.m-leaf')].map(a => a.getAttribute('href').slice(2))`);
+}
+
+/** Goes through all that these stages of the rail offer. Gives the lists whose records can be changed, and the others. */
+async function walk(person, folder, stages) {
+  const places = [];
+  for (const stage of stages) places.push(...await openStage(person, stage));
   await person.shot(`${folder}rail-open`, {full: false});
   const changed = new Set(), read = new Set();
   for (const place of places) {
@@ -91,14 +92,26 @@ await office.work({
   },
 
   async 'every screen opens, for reading, changing and making new'() {
-    assert.deepEqual((await walk(boss, '', 18)).read, NOT_IN_THE_OFFICE);
+    // The base data is the last stage of the rail.
+    const base = '.m-rail > ul > li:last-child';
+    await boss.click(`${base} > a`);
+    await boss.shot('rail', {full: false});
+    assert.equal(await boss.count('.m-rail-group[aria-expanded="true"]'), 1, 'only the group of this screen is open');
+    const daily = await walk(boss, '', [base]);
+    assert.deepEqual(daily.read, []);
+    assert.ok(daily.changed.length >= 13, `only ${daily.changed}`);
+    assert.deepEqual(daily.changed.filter(name => ADMINISTERED.includes(name)), []);
+    assert.ok(daily.changed.includes('res.currency.rate'));
     await root.open('home');
     await root.signIn('admin', office.password);
     await root.shown('home');
     await root.shot('admin/home');
-    const {changed, read} = await walk(root, 'admin/', 9);
+    const {changed, read} = await walk(root, 'admin/', [2, 3, 4].map(n => `.m-rail > ul > li:nth-child(${n})`));
     assert.deepEqual(changed, ADMINISTERED);
-    assert.ok(!read.some(name => /^(sale|purchase|stock|account|crm)\./.test(name)), `${read}`);
+    assert.deepEqual(read, ONLY_READ);
+    assert.equal(await root.count('.m-rail > ul > li'), 4);
+    assert.equal(await root.page.js('document.title.endsWith("마당 관리")'), true);
+    assert.equal(await boss.page.js('document.title.endsWith("마당")'), true);
     boss.quiet();
   },
 

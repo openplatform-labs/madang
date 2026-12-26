@@ -71,6 +71,7 @@ const SECRET_TAGS: Module = Module {
             .done()
     },
     screens: |_: &mut Screens| {},
+    admin: mui::no_screens,
 };
 
 #[test]

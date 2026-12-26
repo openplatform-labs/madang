@@ -41,7 +41,11 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
 
 pub(crate) fn screens(s: &mut Screens) {
     screens::screens(s);
-    group::screens(s);
+}
+
+pub(crate) fn admin(s: &mut Screens) {
+    screens::admin(s);
+    group::admin(s);
 }
 
 /// Without any group a user sees nothing at all.

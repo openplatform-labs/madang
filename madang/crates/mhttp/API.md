@@ -19,7 +19,8 @@ server.run(Box::new(move |request: Request| app.respond(request)), &stop)?;   //
 pub type Handler = Box<dyn Fn(Request) -> Response + Send + Sync>;
 Server::bind(Config, Assets) -> Res<Server>;  address(&self) -> SocketAddr;  run(self, Handler, &StopFlag) -> Res<()>
 StopFlag::new(), stop(&self), is_stopped(&self) -> bool, stop_at_end<R: Read + Send + 'static>(&self, R) -> Res<()>    // Clone은 같은 깃발
-Assets::load(folder: &str) -> Res<Assets>;  Assets::none();  respond(&self, &Request) -> Option<Response>
+Assets::load(folder: &str) -> Res<Assets>;  with_page(self, name: &str) -> Res<Assets>    // 그 파일을 `/`에 내고 다른 html은 뺀다
+Assets::none();  respond(&self, &Request) -> Option<Response>
 ```
 
 `Config`의 필드는 모두 공개다. `Config::new(bind)`의 기본값:

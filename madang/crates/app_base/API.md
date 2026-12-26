@@ -35,10 +35,10 @@ fn admin(tx: &mut Tx) -> Res<()> { user::give_admin(tx, &["sale.manager"]) }
 ## 화면의 자리
 
 레일의 단계는 이 크레이트가 모두 정한다: `crm` 기회, `sale` 판매, `purchase` 구매, `stock` 창고, `account` 장부, `base` 기준
-정보. 다른 모듈은 `s.stage(..)`를 부르지 않고 목록에 `.stage("sale")`만 적는다. 목록이 없는 단계는 보이지 않는다.
+정보. 관리 창구의 단계는 `base.users` 사용자와 권한, `base.people` 사원 계정과 동기화, `base.company` 회사다. 다른 모듈은 `s.stage(..)`를 부르지 않고 목록에 `.stage("sale")`만 적는다. 목록이 없는 단계는 보이지 않는다.
 
-기준 정보는 목록이 많아서 묶어 둔다: `base.partners` 거래처와 태그, `base.products` 상품과 단위, `base.prices` 가격,
-`base.company` 회사 설정, `base.users` 사용자와 권한. 어울리는 묶음이 있으면 `.stage("base.company")`처럼 적고, 없으면 자기 묶음을
+기준 정보는 목록이 많아서 묶어 둔다: `base.partners` 거래처와 태그, `base.products` 상품과 단위, `base.prices` 가격과 환율.
+어울리는 묶음이 있으면 `.stage("base.products")`처럼 적고, 없으면 자기 묶음을
 만든다: `s.stage_group("base", "account.setup", "회계 설정")`. 매일 여는 목록은 `base`가 아니라 그 업무의 단계에 둔다.
 
 화면을 고칠 때 쓰는 이름은 이렇다. 섹션과 줄 목록의 이름이다.
@@ -52,9 +52,9 @@ fn admin(tx: &mut Tx) -> Res<()> { user::give_admin(tx, &["sale.manager"]) }
 | `pricelist::MODEL` | `main`, `rule_ids` |
 | `vendor::MODEL` | `main`, `price` |
 | `company::MODEL` | `main`, `later`(저장하기 전의 안내), `business`(저장한 뒤), `address`(저장한 뒤), `rules` 업무 기준 |
-| `user::MODEL` | `main`, `rights` |
+| `user::MODEL` | `main`, `rights`(관리 창구만) |
 
-회사의 `rules`는 견적 유효 기간, 발주 승인 한도처럼 모듈이 정하는 회사의 기준이 모이는 자리다.
+회사 폼은 관리 창구에만 있으므로 모듈의 `admin`에서 고친다. 회사의 `rules`는 견적 유효 기간, 발주 승인 한도처럼 모듈이 정하는 회사의 기준이 모이는 자리다.
 거래처의 `terms`는 결제 조건, 여신 한도처럼 모듈이 거래처에 더하는 것의 자리다.
 
 ```rust
@@ -63,8 +63,9 @@ s.change_form(partner::MODEL, |form| {
 });
 ```
 
-첫 화면에는 할 일이 있을 때만, 그 일을 할 수 있는 사람에게만 나오는 칸이 있다: `base.company` 회사의 사업자 정보, `base.users` 함께 일할 사람, `base.partners` 첫 거래처,
-`base.products` 첫 상품, `base.rates` 이레 넘게 적지 않은 환율.
+첫 화면에는 할 일이 있을 때만, 그 일을 할 수 있는 사람에게만 나오는 칸이 있다: 관리 창구에
+`base.company` 회사의 사업자 정보, `base.users` 함께 일할 사람. 업무 창구에 `base.partners` 첫 거래처, `base.products` 첫 상품,
+`base.rates` 이레 넘게 적지 않은 환율.
 
 ## 거래처 `partner::MODEL` = `res.partner`
 

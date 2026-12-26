@@ -203,13 +203,19 @@ pub fn screens(s: &mut Screens) {
 
 ## 3. 모듈로 내놓기와 시험
 
-crate는 두 함수를 `Module` 하나로 내놓고, 프로그램은 의존하는 순서로 늘어놓는다.
+crate는 세 함수를 `Module` 하나로 내놓고, 프로그램은 의존하는 순서로 늘어놓는다. `screens`는 업무 창구의 화면, `admin`은 관리
+창구의 화면이다. 관리 화면이 없으면 `no_screens`를 적는다. 한쪽에만 적은 목록과 폼은 다른 쪽에 없는 화면이고, 그 문서를 가리키는
+글자는 링크 없이 나온다.
 
 ```rust
-pub const MODULE: Module = Module { models: rental::register, screens: rental_screens::screens };
+pub const MODULE: Module = Module {
+    models: rental::register,
+    screens: rental_screens::screens,
+    admin: no_screens,
+};
 
-let (registry, views) = declare(&[BASE, RENTAL, REPAIR])?;   // 잘못된 이름을 모두 모아 한 번에 알린다
-let app = App::new(db, views, Clock::system(), Rules::default());
+let (registry, channels) = declare(&[BASE, RENTAL, REPAIR])?;   // 잘못된 이름을 모두 모아 한 번에 알린다
+let app = App::new(db, channels, Clock::system(), Rules::default());
 let response = app.respond(&request);                        // POST /a2ui
 let admin = app.admin();                                     // 관리 창구. 한 번만 부른다
 ```

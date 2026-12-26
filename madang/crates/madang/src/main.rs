@@ -10,7 +10,7 @@ use mbase::platform::{log, spawn_named};
 use mbase::{Clock, Error, Res};
 use mhttp::{Assets, Request, Server, StopFlag};
 use mkernel::Db;
-use mui::{App, Rules};
+use mui::{App, Elsewhere, Rules};
 use std::env::{self, VarError};
 use std::io::{self, Write};
 use std::path::Path;
@@ -41,19 +41,24 @@ fn run() -> Res<()> {
 
 /// First what can fail without a trace: a wrong option or a port in use must not leave a new data folder behind.
 fn serve(config: &Config) -> Res<()> {
-    let assets = Assets::load(&config.assets)?;
-    let (registry, views) = mui::declare(modules::ALL)?;
+    let assets = Assets::load(&config.assets)?.with_page("index.html")?;
+    let (registry, mut channels) = mui::declare(modules::ALL)?;
+    channels.admin.elsewhere = way("업무 창구로", &config.office);
+    channels.office.elsewhere = config
+        .admin
+        .as_ref()
+        .and_then(|door| way("관리 창구로", door));
     let admin_server = match &config.admin {
         Some(door) => Some(Server::bind(
             serve::settings(door),
-            Assets::load(&config.assets)?,
+            Assets::load(&config.assets)?.with_page("admin.html")?,
         )?),
         None => None,
     };
     let server = Server::bind(serve::settings(&config.office), assets)?;
     let folder = Path::new(&config.data);
     let db = Db::open(folder, registry, Clock::system())?;
-    let app = App::new(db, views, Clock::system(), Rules::default());
+    let app = App::new(db, channels, Clock::system(), Rules::default());
     let password = variable("MADANG_ADMIN_PASSWORD")?;
     first_start::prepare(&app, folder, password.as_deref(), config.wants_demo)?;
     let stop = StopFlag::new();
@@ -85,6 +90,13 @@ fn serve(config: &Config) -> Res<()> {
     }
     log("info", "stopped");
     Ok(())
+}
+
+fn way(label: &str, door: &Door) -> Option<Elsewhere> {
+    door.url.as_ref().map(|url| Elsewhere {
+        label: label.to_string(),
+        url: url.clone(),
+    })
 }
 
 fn warn_if_open(door: &Door, which: &str) {

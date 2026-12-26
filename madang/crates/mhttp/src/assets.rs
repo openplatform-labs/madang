@@ -38,6 +38,15 @@ impl Assets {
         Ok(assets)
     }
 
+    /// Makes the file `name` the page at `/`. Every other page is left out, so that a server shows only its own.
+    pub fn with_page(mut self, name: &str) -> Res<Assets> {
+        let page = self.by_path.remove(&format!("/{name}"));
+        let page = page.ok_or_else(|| Error::Invalid(format!("화면 폴더에 {name}이 없습니다.")))?;
+        self.by_path.retain(|path, _| !path.ends_with(".html"));
+        self.by_path.insert("/index.html".to_string(), page);
+        Ok(self)
+    }
+
     fn read_folder(&mut self, folder: &str, prefix: &str, depth: usize) -> Res<()> {
         if depth > MAX_DEPTH {
             return Err(Error::Invalid(format!("{prefix} 폴더가 너무 깊습니다.")));

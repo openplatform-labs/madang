@@ -39,6 +39,7 @@ const QUIET: Module = Module {
                 .column(Column::new("weight").hide_zero())
         });
     },
+    admin: mui::no_screens,
 };
 
 #[test]
@@ -69,6 +70,7 @@ const DONE: Module = Module {
                 .columns(&["rate"])
         });
     },
+    admin: mui::no_screens,
 };
 
 #[test]

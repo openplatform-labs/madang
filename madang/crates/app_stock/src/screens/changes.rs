@@ -5,6 +5,13 @@ use app_base::{company, product};
 use mkernel::field;
 use mui::*;
 
+/// What it asks of a company stands in the form of the company, at the administration.
+pub(super) fn admin(s: &mut Screens) {
+    s.change_form(company::MODEL, |form| {
+        form.change_section("rules", |rules| rules.fields(&["allows_negative"]))
+    });
+}
+
 pub(super) fn screens(s: &mut Screens) {
     let is_stocked = field("is_stocked").eq(true);
     s.change_list(product::MODEL, |list| {
@@ -29,8 +36,5 @@ pub(super) fn screens(s: &mut Screens) {
             main.after("is_stocked")
                 .item(Item::new("tracking").when(field("is_stocked").eq(true)))
         })
-    });
-    s.change_form(company::MODEL, |form| {
-        form.change_section("rules", |rules| rules.fields(&["allows_negative"]))
     });
 }

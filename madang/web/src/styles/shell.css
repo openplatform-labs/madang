@@ -8,6 +8,7 @@
 .m-brand { display: flex; align-items: center; height: 52px; margin-bottom: 12px; padding-inline: 6px; color: var(--ink); }
 .m-wordmark { height: 24px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: butt; }
 .m-wordmark .m-yard { fill: var(--indigo-fill); stroke: var(--indigo-fill); }
+.m-channel { margin-inline-start: 8px; padding: 2px 7px; border-radius: var(--radius); background: var(--indigo-fill); color: var(--on-fill); font-size: 13px; font-weight: 650; line-height: 1.4; }
 
 .m-stage, .m-leaf { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 4px 8px 4px 6px; border-radius: var(--radius); color: var(--ink); text-decoration: none; }
 .m-leaf { min-height: 30px; padding-inline-start: 38px; color: var(--ink-2); }

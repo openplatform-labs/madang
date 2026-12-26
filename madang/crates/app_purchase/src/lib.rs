@@ -23,6 +23,7 @@ use mui::Module;
 pub const MODULE: Module = Module {
     models: register,
     screens: screens::screens,
+    admin: screens::admin,
 };
 
 /// Asks for prices, orders, and passes on the bills of the vendors.

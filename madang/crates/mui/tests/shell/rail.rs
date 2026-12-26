@@ -6,7 +6,11 @@ use mkernel::*;
 use mui::testing::{Browser, open, user};
 use mui::*;
 
-const MORE: Module = Module { models, screens };
+const MORE: Module = Module {
+    models,
+    screens,
+    admin: mui::no_screens,
+};
 
 fn models(_: &mut Builder) -> Res<()> {
     Ok(())
@@ -73,6 +77,7 @@ fn the_rail_counts_what_the_user_can_do_something_about() -> Res<()> {
                     .todo("all")
             });
         },
+        admin: mui::no_screens,
     };
     let app = open(&[OFFICE, tasks])?;
     app.run(&Ctx::system(), |tx| {

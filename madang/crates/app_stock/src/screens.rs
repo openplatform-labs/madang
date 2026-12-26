@@ -14,6 +14,11 @@ use mui::*;
 /// The group of the rail for warehouses and places.
 const SETUP: &str = "stock.setup";
 
+/// What is decided at the administration.
+pub(crate) fn admin(s: &mut Screens) {
+    changes::admin(s);
+}
+
 pub(crate) fn screens(s: &mut Screens) {
     let tones = [
         ("waiting", Tone::Warn),

@@ -39,6 +39,7 @@ const QUIET: Module = Module {
         });
         s.change_list("deal.order", |list| list.new_button("새 주문서"));
     },
+    admin: mui::no_screens,
 };
 
 fn dec(text: &str) -> Dec {
@@ -97,6 +98,7 @@ fn a_long_number_is_short_to_read_and_whole_to_edit() -> Res<()> {
                 .done()
         },
         screens: |_| {},
+        admin: mui::no_screens,
     };
     let office = Office::with(&[MODULE, rounded])?;
     office.meanwhile(|tx| tx.set("deal.line", 1, "price", dec("7.25")))?;
@@ -147,6 +149,7 @@ fn a_form_has_other_sums_below_other_lines() -> Res<()> {
                 form.totals(Totals::named("again").row("다시", "total"))
             });
         },
+        admin: mui::no_screens,
     };
     let office = Office::with(&[MODULE, more])?;
     let mut browser = office.editing()?;
@@ -219,6 +222,7 @@ fn what_nobody_can_fill_in_waits_until_there_is_something_in_it() -> Res<()> {
                     )
             });
         },
+        admin: mui::no_screens,
     };
     let office = Office::with(&[MODULE, RESULTS])?;
     // What is hidden keeps its place as a notice without words.

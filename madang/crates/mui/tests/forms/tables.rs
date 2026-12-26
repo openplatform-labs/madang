@@ -189,6 +189,7 @@ fn what_a_line_lacks_is_marked_in_that_line() -> Res<()> {
                 .done()
         },
         screens: |_| (),
+        admin: mui::no_screens,
     };
     let office = Office::with(&[MODULE, asks])?;
     let mut browser = office.editing()?;
@@ -262,6 +263,7 @@ fn a_table_whose_lines_come_from_elsewhere() -> Res<()> {
                 form.change_lines("line_ids", |lines| lines.no_add().no_remove())
             });
         },
+        admin: mui::no_screens,
     };
     let office = Office::with(&[MODULE, fixed])?;
     let mut browser = office.editing()?;
@@ -289,6 +291,7 @@ fn a_table_that_shows_only_for_some_documents() -> Res<()> {
                     .change_totals(|totals| totals.when(field("is_rush").eq(true)))
             });
         },
+        admin: mui::no_screens,
     };
     let office = Office::with(&[MODULE, only_rush])?;
     let mut browser = office.browser()?;

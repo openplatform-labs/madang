@@ -69,7 +69,7 @@ impl App {
         desk.seal(&seal);
         let secrets = Secrets::default();
         let ask = Ask {
-            views: &self.views,
+            views: self.views(),
             rid: &incoming.rid,
             here: Place::Home,
             main: &Json::Null,

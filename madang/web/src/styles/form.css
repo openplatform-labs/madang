@@ -73,6 +73,7 @@ m-login-card { display: grid; place-items: center; min-height: 100vh; min-height
 .m-login { display: grid; width: min(320px, 100%); }
 .m-login h1 { line-height: 0; }
 .m-login .m-wordmark { height: 44px; }
+.m-login h1 .m-channel { display: inline-block; vertical-align: top; margin-top: 10px; }
 .m-login-company { margin-top: 14px; color: var(--ink-2); }
 .m-login label { margin-top: 18px; margin-bottom: 4px; font-size: 13px; color: var(--ink-2); }
 .m-login .m-input { height: 40px; }

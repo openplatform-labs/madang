@@ -104,6 +104,15 @@ fn screens(ask: &Ask, tx: &mut Tx) -> Res<Vec<CommandHit>> {
             });
         }
     }
+    let own = super::own_account(ask, tx)?;
+    if !own.is_empty() {
+        hits.push(CommandHit {
+            id: own,
+            label: "내 계정과 비밀번호".to_string(),
+            kind: CommandKind::Go,
+            detail: String::new(),
+        });
+    }
     for view in lists(ask.views) {
         if list::may_see(tx, view)? {
             let stage = stage(ask.views, &view.stage);

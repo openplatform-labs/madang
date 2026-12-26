@@ -15,6 +15,7 @@ use mui::Module;
 pub const MODULE: Module = Module {
     models: register,
     screens: screens::screens,
+    admin: mui::no_screens,
 };
 
 pub use accounts::balances;

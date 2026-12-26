@@ -11,7 +11,24 @@ const HELD: &str = "hr.sync.held";
 /// A synchronization comes every few minutes. After so many seconds something is wrong.
 const LATE: i64 = 24 * 60 * 60;
 
+/// In the office a synchronization only shows on those who come from it.
 pub(crate) fn screens(s: &mut Screens) {
+    s.change_form(employee::MODEL, |form| {
+        comes_from_ad(form)
+            .hide_when("leave", field("is_linked").eq(true))
+            .hide_when("come_back", field("is_linked").eq(true))
+    });
+}
+
+fn comes_from_ad(form: FormView) -> FormView {
+    form.warning(
+        Tone::Info,
+        "AD와 이어진 사원입니다. AD에서 온 값과 재직은 AD에서 바꿉니다.",
+        field("is_linked").eq(true),
+    )
+}
+
+pub(crate) fn admin(s: &mut Screens) {
     s.tones(
         RUN,
         "state",
@@ -197,15 +214,7 @@ fn others(s: &mut Screens) {
             no_password(),
         ))
     });
-    s.change_form(employee::MODEL, |form| {
-        form.warning(
-            Tone::Info,
-            "AD와 이어진 사원입니다. AD에서 온 값과 재직은 AD에서 바꿉니다.",
-            field("is_linked").eq(true),
-        )
-        .hide_when("leave", field("is_linked").eq(true))
-        .hide_when("come_back", field("is_linked").eq(true))
-    });
+    s.change_form(employee::MODEL, comes_from_ad);
     s.change_form(user::MODEL, |form| {
         form.change_section("rights", |section| {
             section

@@ -6,7 +6,11 @@ use mui::place::Place;
 use mui::testing::{Browser, open, user};
 use mui::*;
 
-pub const MODULE: Module = Module { models, screens };
+pub const MODULE: Module = Module {
+    models,
+    screens,
+    admin: mui::no_screens,
+};
 
 const WAYS: [(&str, &str); 2] = [("truck", "화물"), ("post", "택배")];
 const STATES: [(&str, &str); 4] = [

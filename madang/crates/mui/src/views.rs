@@ -30,6 +30,6 @@ pub use report::{
     Report, ReportCell, ReportChart, ReportColumn, ReportColumnKind, ReportFn, ReportRow,
     ReportView, Shortcut, Shortcuts,
 };
-pub use screens::{Screens, Views};
+pub use screens::{Elsewhere, Screens, Views};
 
 pub(crate) use asked_row::{codes, is_single, is_whole, locks};

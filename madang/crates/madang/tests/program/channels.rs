@@ -6,8 +6,8 @@ use crate::modules;
 use app_base::demo;
 use mbase::{Dec, Error, Json, Res};
 use mkernel::*;
-use mui::App;
 use mui::testing::{Browser, open};
+use mui::{App, declare};
 
 const RUN: &str = "hr.sync.run";
 
@@ -144,6 +144,69 @@ fn a_message_of_the_administration_is_worth_nothing_in_the_office() -> Res<()> {
     // The message itself was right.
     inside.post_as("own", vec![message])?;
     assert_ne!(state()?, "waiting");
+    Ok(())
+}
+
+/// Every list and form that only one channel declares. The boss has all rights at both, but here the screen is missing.
+#[test]
+fn the_screens_of_one_channel_are_not_there_in_the_other() -> Res<()> {
+    let house = house()?;
+    let (_, screens) = declare(modules::ALL)?;
+    let keys = |views: &mui::Views| -> Vec<String> {
+        let lists = views.lists.iter().map(|list| format!("list/{}", list.key));
+        let reports = views.reports.iter().map(|it| format!("report/{}", it.key));
+        let forms = views.forms.keys().map(|model| format!("form/{model}/1"));
+        lists.chain(reports).chain(forms).collect()
+    };
+    let (office, admin) = (keys(&screens.office), keys(&screens.admin));
+    for (app, own, others) in [
+        (&house.office, &office, &admin),
+        (&house.admin, &admin, &office),
+    ] {
+        let mut browser = Browser::of(app, house.boss)?;
+        for place in others.iter().filter(|place| !own.contains(place)) {
+            browser.visit(place)?;
+            let title = browser.component("main", "header").unwrap();
+            assert_eq!(title.str("title")?, "찾을 수 없습니다", "{place}");
+        }
+    }
+    // What both have, on purpose. Anything else here has been left behind.
+    let mut both: Vec<&str> = admin
+        .iter()
+        .filter(|it| office.contains(it))
+        .map(|it| it.as_str())
+        .collect();
+    both.sort();
+    assert_eq!(
+        both,
+        ["form/hr.employee/1", "form/res.users/1", "list/hr.employee"]
+    );
+    Ok(())
+}
+
+/// Documents name companies, currencies and people. In the office none of them leads to the administration.
+#[test]
+fn the_office_shows_a_colleague_but_not_what_the_colleague_may_do() -> Res<()> {
+    let house = house()?;
+    let user = house
+        .office
+        .run(&Ctx::system(), |tx| demo::user(tx, "sales"))?;
+    let mut browser = Browser::of(&house.office, house.boss)?;
+    browser.visit(&format!("form/res.users/{user}"))?;
+    for gone in [
+        "group_ids",
+        "company_ids",
+        "login",
+        "edit",
+        "run_reset_password",
+        "run_change_password",
+    ] {
+        assert!(browser.component("main", gone).is_none(), "{gone}");
+    }
+    assert!(browser.component("main", "email").is_some());
+    let mut inside = Browser::of(&house.admin, house.boss)?;
+    inside.visit(&format!("form/res.users/{user}"))?;
+    assert!(inside.component("main", "group_ids").is_some());
     Ok(())
 }
 

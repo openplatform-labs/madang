@@ -27,7 +27,7 @@ fn check_days(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     Ok(())
 }
 
-pub(crate) fn screens(s: &mut Screens) {
+pub(crate) fn admin(s: &mut Screens) {
     s.change_form(MODEL, |form| {
         form.change_section("rules", |rules| {
             rules.item(Item::new("quotation_days").hide_zero())

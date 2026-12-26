@@ -15,6 +15,7 @@ use mui::{Module, Screens};
 pub const MODULE: Module = Module {
     models: register,
     screens,
+    admin,
 };
 
 /// Sees everything about the people, also those who left, and corrects it.
@@ -22,7 +23,7 @@ pub const HR: &str = "hr.user";
 /// Also takes people in, lets them go, and arranges the departments.
 pub const MANAGER: &str = "hr.manager";
 
-/// The place of the lists below "기준 정보".
+/// The place of the lists: below "기준 정보" in the office, and a stage of its own at the administration.
 pub(crate) const PEOPLE: &str = "base.people";
 
 pub fn register(b: &mut Builder) -> Res<()> {
@@ -33,6 +34,12 @@ pub fn register(b: &mut Builder) -> Res<()> {
     directory::register(b)?;
     b.seed(seed);
     Ok(())
+}
+
+/// What is decided at the administration: who gets an account, and what a directory may do.
+pub fn admin(s: &mut Screens) {
+    employee::admin(s);
+    directory::admin(s);
 }
 
 pub fn screens(s: &mut Screens) {

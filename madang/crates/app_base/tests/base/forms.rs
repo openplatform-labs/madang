@@ -26,7 +26,6 @@ const FORMS: &[&str] = &[
 /// What only the administration fills in.
 const ADMIN_FORMS: &[&str] = &[
     "res.currency",
-    "res.currency.rate",
     "res.country",
     "res.country.state",
     "res.company",

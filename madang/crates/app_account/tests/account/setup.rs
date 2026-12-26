@@ -35,7 +35,10 @@ impl Office {
         let (registry, views) = declare(MODULES)?;
         let clock = Clock::fixed(DateTime::from_secs(NOW)?);
         let db = Db::in_memory(registry, clock)?;
-        Ok(Office { db, views })
+        Ok(Office {
+            db,
+            views: views.office,
+        })
     }
 
     /// With the demo of the last eight weeks.

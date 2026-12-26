@@ -1,5 +1,5 @@
-// Bundles the client into ../assets: index.html, app.js, app.css and the third-party notices.
-import {copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+// Bundles the client into ../assets: index.html, admin.html, app.js, app.css and the third-party notices.
+import {mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import {build} from 'esbuild';
 
@@ -18,7 +18,17 @@ for (const file of result.outputFiles) {
   writeFileSync(`${out}/${name}`, file.contents);
   console.log(`${name}: ${file.contents.length} bytes, gzip ${gzipSync(file.contents).length}`);
 }
-copyFileSync(`${root}src/index.html`, `${out}/index.html`);
+const page = readFileSync(`${root}src/index.html`, 'utf8');
+writeFileSync(`${out}/index.html`, page);
+// The page of the administration: the same program under another name and in another colour.
+const change = (text, from, to) => {
+  if (!text.includes(from)) throw new Error(`index.html has no ${from}`);
+  return text.replace(from, to);
+};
+writeFileSync(`${out}/admin.html`, [
+  ['<html lang="ko">', '<html lang="ko" data-channel="admin">'], ['<title>마당</title>', '<title>마당 관리</title>'],
+  ['%2317507F', '%236B2D5C'], ['마당을 여는 중입니다.', '마당 관리를 여는 중입니다.'],
+].reduce((text, [from, to]) => change(text, from, to), page));
 
 // Every package that ends up in the bundle must be named in the notices.
 const packages = new Set(Object.keys(result.metafile.inputs)

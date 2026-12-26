@@ -79,6 +79,20 @@ fn our_own_money_comes_first_in_a_sum() -> Res<()> {
     Ok(())
 }
 
+/// How much a buyer may order alone is for the administrator to say.
+#[test]
+fn the_limit_for_orders_stands_in_the_form_of_the_company() -> Res<()> {
+    let app = office()?;
+    let root = user(&app, "root", &["base.system"])?;
+    let company = find(&app, "res.company", Domain::All)?;
+    let admin = app.admin();
+    let mut root = Browser::of(&admin, root)?;
+    root.visit(&format!("form/res.company/{company}"))?;
+    root.press("main", "edit", "action", &[])?;
+    assert!(root.component("main", "purchase_limit").is_some());
+    Ok(())
+}
+
 #[test]
 fn the_forms_open() -> Res<()> {
     let app = office()?;
@@ -98,15 +112,12 @@ fn the_forms_open() -> Res<()> {
         ("vendor", "res.partner", vendor),
         ("product", "product.product", field("can_buy").eq(true)),
         ("template", "product.template", field("can_buy").eq(true)),
-        ("company", "res.company", Domain::All),
         ("need", "stock.reorder", Domain::All),
     ] {
         let id = find(&app, model, domain)?;
         for (who, browser) in [("boss", &mut boss), ("buyer", &mut buyer)] {
             browser.visit(&format!("form/{model}/{id}"))?;
-            if who == "boss" || name != "company" {
-                assert_ne!(text(browser, "main", "/title"), "", "{name} for {who}");
-            }
+            assert_ne!(text(browser, "main", "/title"), "", "{name} for {who}");
             browser.save(FOLDER, &format!("form_{name}_{who}"))?;
         }
     }

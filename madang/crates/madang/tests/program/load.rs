@@ -291,7 +291,7 @@ impl Watch {
 fn a_day_in_a_large_company() -> Res<()> {
     let mut watch = Watch { told: Vec::new() };
     let (registry, views) = declare(modules::ALL)?;
-    let models: Vec<String> = views.forms.keys().cloned().collect();
+    let models: Vec<String> = views.office.forms.keys().cloned().collect();
     let db = watch.time("start", || Db::open(&folder(), registry, clock()?))?;
     let app = App::new(db, views, clock()?, Rules::default());
     let (_, views) = declare(modules::ALL)?;
@@ -310,7 +310,7 @@ fn a_day_in_a_large_company() -> Res<()> {
             continue;
         }
         visit(&mut watch, "home".to_string())?;
-        for list in &views.lists {
+        for list in &views.office.lists {
             visit(&mut watch, format!("list/{}", list.key))?;
             let base = format!("list/{}?facets=", list.key);
             for mode in list.modes() {
@@ -327,7 +327,7 @@ fn a_day_in_a_large_company() -> Res<()> {
                 visit(&mut watch, format!("{base}&view=table&group={group}"))?;
             }
         }
-        for report in &views.reports {
+        for report in &views.office.reports {
             visit(&mut watch, format!("report/{}", report.key))?;
         }
         for model in &models {

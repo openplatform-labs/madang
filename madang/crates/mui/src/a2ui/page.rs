@@ -21,6 +21,9 @@ components! {
     ) {
         /// Where users change their own password.
         account: Text = "account",
+        /// The address of the other channel of this program, and what the way there is called.
+        elsewhere: Text = "elsewhere",
+        elsewhere_label: Text = "elsewhereLabel",
         /// What stands beside the name of the company on paper, in lines.
         letterhead: Text = "letterhead",
         active: Text = "active",

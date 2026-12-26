@@ -7,10 +7,12 @@ use mui::Module;
 const TRADE: Module = Module {
     models: trade,
     screens: screens::screens,
+    admin: mui::no_screens,
 };
 const CHECK: Module = Module {
     models: check::register,
     screens: check::screens,
+    admin: mui::no_screens,
 };
 
 pub const ALL: &[Module] = &[app_base::MODULE, TRADE, CHECK];

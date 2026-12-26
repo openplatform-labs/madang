@@ -77,6 +77,7 @@ const MORE: Module = Module {
         }));
         s.stat(Stat::computed("early", "업무", |_| Ok(Some(StatValue::default()))).stage("work"));
     },
+    admin: mui::no_screens,
 };
 
 #[test]
@@ -106,6 +107,7 @@ fn a_decision_comes_first_and_what_is_done_last() -> Res<()> {
     const URGENT: Module = Module {
         models: |_| Ok(()),
         screens: |s: &mut Screens| s.change_queue("greet", Queue::first),
+        admin: mui::no_screens,
     };
     let app = open(&[OFFICE, MORE, URGENT])?;
     let boss = user(&app, "boss", &["office.boss"])?;
@@ -140,6 +142,7 @@ fn what_has_to_be_set_up_stands_before_all_other_figures() -> Res<()> {
             let shown = |_: &mut Tx| Ok(Some(StatValue::default()));
             s.stat(Stat::computed("setup", "우리 회사", shown).first());
         },
+        admin: mui::no_screens,
     };
     let app = open(&[OFFICE, SETUP])?;
     let boss = user(&app, "boss", &["office.boss"])?;
@@ -165,6 +168,7 @@ const WORDS: Module = Module {
             ..queue
         });
     },
+    admin: mui::no_screens,
 };
 
 #[test]
@@ -211,6 +215,7 @@ const SHARED: Module = Module {
                 .action("finish"),
         );
     },
+    admin: mui::no_screens,
 };
 
 #[test]
@@ -465,6 +470,7 @@ fn without_any_work_there_is_a_hint() -> Res<()> {
     let app = mui::testing::open(&[mui::Module {
         models: no_models,
         screens: no_screens,
+        admin: mui::no_screens,
     }])?;
     let user = mui::testing::user(&app, "guest", &[])?;
     // Without a group the user may not even read the company, and still has a frame.

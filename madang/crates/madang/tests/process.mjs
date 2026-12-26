@@ -107,7 +107,8 @@ await run({
 
   async 'the administration has its own port, login and names'() {
     const password = 'long enough';
-    const it = start(['--data', join(work, 'two'), '--stop-with-stdin', '--host', 'erp.example', '--admin-host', 'admin.example'], {MADANG_ADMIN_PASSWORD: password});
+    const it = start(['--data', join(work, 'two'), '--stop-with-stdin', '--host', 'erp.example', '--admin-host', 'admin.example',
+      '--office-url', 'http://erp.example/', '--admin-url', 'https://admin.example/'], {MADANG_ADMIN_PASSWORD: password});
     const office = await it.ready;
     assert.ok(it.admin && it.admin !== office, it.log);
     assert.equal((await fetch(`${it.admin}/health`)).status, 200);
@@ -116,6 +117,14 @@ await run({
     const enters = async (address, cookie) => (await post(address, [], cookie)).text.includes('AppShell');
     assert.ok(await enters(office, one.cookie) && await enters(it.admin, other.cookie));
     assert.ok(!(await enters(it.admin, one.cookie)) && !(await enters(office, other.cookie)));
+    // The menu of the administrator leads to the other channel.
+    assert.ok((await post(office, [], one.cookie)).text.includes('https://admin.example/'));
+    assert.ok((await post(it.admin, [], other.cookie)).text.includes('http://erp.example/'));
+    // Each serves its own page, and not that of the other.
+    const page = async address => (await fetch(`${address}/`)).text();
+    assert.ok((await page(office)).includes('<title>마당</title>'));
+    assert.ok((await page(it.admin)).includes('<title>마당 관리</title>'));
+    assert.equal((await fetch(`${office}/admin.html`)).status, 404);
     // `fetch` doesn't let anybody choose the host.
     const ask = (address, host, headers = {}) => new Promise((done, fail) => {
       const {hostname, port} = new URL(address);

@@ -76,5 +76,12 @@
   --a2ui-row-gap: 12px;
   --a2ui-column-gap: 20px;
 }
+/* The administration is dyed with sappan and indigo (자주), so nobody takes one channel for the other. */
+:root[data-channel='admin'] {
+  --indigo: light-dark(#6b2d5c, #d9a0c9);
+  --indigo-fill: light-dark(#6b2d5c, #8d4a7c);
+  --indigo-fill-hover: light-dark(#521f46, #a05a8e);
+  --indigo-wash: light-dark(#f4e9f1, #3a2336);
+}
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }

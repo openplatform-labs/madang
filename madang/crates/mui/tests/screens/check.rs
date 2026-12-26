@@ -14,6 +14,7 @@ fn problems_of(screens: fn(&mut Screens)) -> Vec<String> {
     let extra = Module {
         models: nothing,
         screens,
+        admin: mui::no_screens,
     };
     match declare(&[shop::MODULE, extra]) {
         Err(Error::Bug(text)) => text.lines().skip(1).map(|line| line.to_string()).collect(),
@@ -244,9 +245,10 @@ fn a_later_module_puts_things_where_it_wants_them() -> Res<()> {
     let extra = Module {
         models: nothing,
         screens: additions,
+        admin: mui::no_screens,
     };
     let (_, views) = declare(&[shop::MODULE, extra])?;
-    let list = views.list("shop.order")?;
+    let list = views.office.list("shop.order")?;
     let columns: Vec<&str> = list.columns.iter().map(|it| it.path.as_str()).collect();
     assert_eq!(
         columns,
@@ -254,7 +256,7 @@ fn a_later_module_puts_things_where_it_wants_them() -> Res<()> {
     );
     let facets: Vec<&str> = list.facets.iter().map(|it| it.id.as_str()).collect();
     assert_eq!(facets, ["state", "urgent", "late", "tagged", "today"]);
-    let form = views.form("shop.order")?;
+    let form = views.office.form("shop.order")?;
     let mut sections = Vec::new();
     for part in &form.parts {
         if let mui::views::Part::Section(section) = part {

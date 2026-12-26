@@ -74,7 +74,7 @@ fn check_code(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     Ok(())
 }
 
-pub(crate) fn screens(s: &mut Screens) {
+pub(crate) fn admin(s: &mut Screens) {
     s.list(
         ListView::new(MODEL, "국가")
             .stage(COMPANY)

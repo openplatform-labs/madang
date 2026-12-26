@@ -5,7 +5,11 @@ use mkernel::*;
 use mui::testing::open;
 use mui::*;
 
-pub const MODULE: Module = Module { models, screens };
+pub const MODULE: Module = Module {
+    models,
+    screens,
+    admin: mui::no_screens,
+};
 
 fn models(b: &mut Builder) -> Res<()> {
     b.group("shop.clerk", "점원", &["base.user"]);

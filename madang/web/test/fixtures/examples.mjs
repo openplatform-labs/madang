@@ -5,7 +5,7 @@ const main = (components, dataModel, extra) => create('main', components, dataMo
 
 export const EXAMPLES = {
   AppShell: create('shell', [{
-    id: 'root', component: 'AppShell', company: '다온무역', user: '김서연', account: 'form/res.users/3',
+    id: 'root', component: 'AppShell', company: '다온무역', user: '김서연', account: 'form/res.users/3', elsewhere: 'http://localhost:8901/', elsewhereLabel: '관리 창구로',
     rail: at('/rail'), active: at('/active'), location: at('/location'), title: at('/title'), notice: at('/notice'),
     onCommand: event('command.run'), onLogout: event('auth.logout'),
   }], {

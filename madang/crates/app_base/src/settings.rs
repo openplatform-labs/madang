@@ -12,7 +12,7 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
     access::register(b)
 }
 
-pub(crate) fn screens(s: &mut Screens) {
-    numbers::screens(s);
-    access::screens(s);
+pub(crate) fn admin(s: &mut Screens) {
+    numbers::admin(s);
+    access::admin(s);
 }

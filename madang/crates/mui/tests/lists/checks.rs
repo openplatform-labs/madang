@@ -34,6 +34,7 @@ fn a_list_has_one_value_in_each_place() {
     let extra = Module {
         models: nothing,
         screens: wrong,
+        admin: mui::no_screens,
     };
     let Err(Error::Bug(text)) = declare(&[MODULE, extra]) else {
         panic!("nobody has said anything");

@@ -18,6 +18,7 @@ const MODULES: [Module; 2] = [
     Module {
         models: |_| Ok(()),
         screens: waiting_and_fields,
+        admin: mui::no_screens,
     },
 ];
 

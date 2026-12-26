@@ -34,7 +34,10 @@ impl Desk {
             let company = tx.company().unwrap();
             tx.set("res.company", company, "currency_id", currency)
         })?;
-        Ok(Desk { db, views })
+        Ok(Desk {
+            db,
+            views: views.office,
+        })
     }
 
     fn work<T, F: FnOnce(&mut Tx) -> Res<T>>(&mut self, work: F) -> Res<T> {

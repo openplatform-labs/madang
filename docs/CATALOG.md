@@ -153,6 +153,8 @@ X-Madang: 1
 | `company` | 문자열 | 필수 | 회사 이름. |
 | `user` | 문자열 | 필수 | 사용자 이름. |
 | `account` | 문자열 |  | 사용자가 자기 계정을 고치는 화면의 location. 있으면 사용자 메뉴에 나온다. |
+| `elsewhere` | 문자열 |  | 다른 창구의 주소. `http://`나 `https://`로 시작한다. 있으면 사용자 메뉴에 나온다. |
+| `elsewhereLabel` | 문자열 |  | 다른 창구로 가는 링크의 글자. 예: "관리 창구로". |
 | `letterhead` | 문자열 |  | 인쇄한 종이의 머리에 회사 이름과 함께 찍히는 줄들. 예: 사업자등록번호, 주소. |
 | `rail` | `RailItem[]` | 필수 | 업무 흐름 순서의 단계 목록. |
 | `active` | 문자열 |  | 현재 단계 또는 그 아래 목록의 id. |
@@ -171,7 +173,7 @@ X-Madang: 1
 |---|---|---|---|
 | `id` | `string` | 필수 |  |
 | `label` | `string` | 필수 |  |
-| `icon` | `"today" \| "lead" \| "sale" \| "purchase" \| "stock" \| "ledger" \| "base"` | 필수 |  |
+| `icon` | `"today" \| "lead" \| "sale" \| "purchase" \| "stock" \| "ledger" \| "base" \| "users" \| "sync" \| "company"` | 필수 |  |
 | `location` | `string` | 필수 | 열 화면의 location. |
 | `count` | `integer` |  | 처리할 건수. 0이거나 없으면 표시하지 않는다. |
 | `children` | `(RailLeaf \| RailGroup)[]` |  | 현재 단계일 때만 펼쳐진다. |
@@ -209,7 +211,7 @@ X-Madang: 1
     "surfaceId": "shell",
     "catalogId": "urn:madang:catalog:1",
     "components": [
-      {"id":"root","component":"AppShell","company":"다온무역","user":"김서연","account":"form/res.users/3","rail":{"@path":"/rail"},"active":{"@path":"/active"},"location":{"@path":"/location"},"title":{"@path":"/title"},"notice":{"@path":"/notice"},"onCommand":{"event":{"name":"command.run"}},"onLogout":{"event":{"name":"auth.logout"}}}
+      {"id":"root","component":"AppShell","company":"다온무역","user":"김서연","account":"form/res.users/3","elsewhere":"http://localhost:8901/","elsewhereLabel":"관리 창구로","rail":{"@path":"/rail"},"active":{"@path":"/active"},"location":{"@path":"/location"},"title":{"@path":"/title"},"notice":{"@path":"/notice"},"onCommand":{"event":{"name":"command.run"}},"onLogout":{"event":{"name":"auth.logout"}}}
     ],
     "dataModel": {
       "active": "sale_orders",

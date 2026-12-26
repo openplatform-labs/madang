@@ -130,3 +130,25 @@ fn the_two_channels_need_two_ports() {
     config(&["--port", "0", "--admin-port", "0"], &[]);
     config(&["--port", "8901", "--no-admin"], &[]);
 }
+
+#[test]
+fn the_way_to_the_other_channel_is_an_address_and_nothing_else() {
+    let vars = [("MADANG_ADMIN_URL", "https://admin.erp.local/")];
+    let both = config(&["--office-url", "http://erp.local:8900/"], &vars);
+    assert_eq!(both.office.url.as_deref(), Some("http://erp.local:8900/"));
+    let admin = both.admin.unwrap();
+    assert_eq!(admin.url.as_deref(), Some("https://admin.erp.local/"));
+    assert_eq!(config(&[], &[]).office.url, None);
+    for wrong in [
+        "javascript:alert(1)",
+        "admin.erp.local",
+        "https://",
+        "http:///x",
+        "http://a b",
+        "http://a\"b",
+        "",
+    ] {
+        let refused = with(&["--admin-url", wrong], &[]);
+        assert!(matches!(refused, Err(Error::Invalid(_))), "{wrong}");
+    }
+}

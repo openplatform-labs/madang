@@ -43,6 +43,9 @@ fn frame(ask: &Ask, tx: &mut Tx, reply: &mut Reply) -> Res<()> {
     let name = ui.put(paths::user(), name);
     let account = own_account(ask, tx)?;
     let account = ui.put(paths::account(), account);
+    let url = elsewhere(ask, tx)?;
+    let url = ui.put(paths::elsewhere(), url);
+    let label = ask.views.elsewhere.as_ref().map(|it| it.label.as_str());
     let items = rail::items(ask, tx)?;
     let items = ui.put(paths::rail(), items);
     let location = ui.put(paths::location(), Place::Home.location());
@@ -55,6 +58,8 @@ fn frame(ask: &Ask, tx: &mut Tx, reply: &mut Reply) -> Res<()> {
         act::logout(),
     )
     .account(account)
+    .elsewhere(url)
+    .elsewhere_label(label.unwrap_or(""))
     .letterhead(letterhead)
     .active(ui.put(paths::active(), TODAY.to_string()))
     .title(ui.put(paths::tab_title(), String::new()))
@@ -104,6 +109,15 @@ pub fn own_account(ask: &Ask, tx: &mut Tx) -> Res<String> {
         return Ok(String::new());
     }
     Ok(Place::form(USERS, Some(user)).location())
+}
+
+/// The address of the other channel. Empty for those who couldn't enter the administration.
+pub fn elsewhere(ask: &Ask, tx: &mut Tx) -> Res<String> {
+    let user = tx.uid();
+    match &ask.views.elsewhere {
+        Some(other) if tx.is_admin(user)? => Ok(other.url.clone()),
+        _ => Ok(String::new()),
+    }
 }
 
 pub fn user_name(tx: &mut Tx) -> Res<String> {

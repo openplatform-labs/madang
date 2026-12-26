@@ -26,7 +26,7 @@ fn sample(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     Ok(())
 }
 
-pub(super) fn screens(s: &mut Screens) {
+pub(super) fn admin(s: &mut Screens) {
     s.list(
         ListView::new(MODEL, "번호 규칙")
             .stage(COMPANY)

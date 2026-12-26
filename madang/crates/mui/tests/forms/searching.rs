@@ -101,6 +101,7 @@ const SPLIT: Module = Module {
             form.change_lines("line_ids", |lines| lines.column(LineField::new("place_id")))
         });
     },
+    admin: mui::no_screens,
 };
 
 #[test]
@@ -149,6 +150,7 @@ fn a_source_that_is_on_no_form_is_refused() -> Res<()> {
 const TOWNS: Module = Module {
     models: |_| Ok(()),
     screens: |s: &mut Screens| s.detail("deal.partner", "parent_id"),
+    admin: mui::no_screens,
 };
 
 #[test]

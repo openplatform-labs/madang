@@ -6,7 +6,11 @@ use mkernel::*;
 use mui::testing::{Browser, open, user};
 use mui::*;
 
-const LETTERS: Module = Module { models, screens };
+const LETTERS: Module = Module {
+    models,
+    screens,
+    admin: mui::no_screens,
+};
 const MODEL: &str = "letters.letter";
 
 fn models(b: &mut Builder) -> Res<()> {

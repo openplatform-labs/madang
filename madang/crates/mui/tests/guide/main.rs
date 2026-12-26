@@ -12,8 +12,10 @@ mod story;
 const RENTAL: mui::Module = mui::Module {
     models: rental::register,
     screens: rental_screens::screens,
+    admin: mui::no_screens,
 };
 const REPAIR: mui::Module = mui::Module {
     models: repair::register,
     screens: repair_screens::screens,
+    admin: mui::no_screens,
 };

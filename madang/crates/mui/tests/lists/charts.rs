@@ -128,6 +128,7 @@ fn a_chart_counts_and_splits() -> Res<()> {
     let app = open(&[Module {
         models: MODULE.models,
         screens: many_ways,
+        admin: mui::no_screens,
     }])?;
     app.run(&Ctx::system(), |tx| {
         for (name, symbol) in [("KRW", "₩"), ("USD", "$")] {

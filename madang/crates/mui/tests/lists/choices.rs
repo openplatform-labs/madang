@@ -50,6 +50,7 @@ fn a_list_may_choose_facets_itself() -> Res<()> {
     let app = open(&[Module {
         models: MODULE.models,
         screens: screens_that_choose,
+        admin: mui::no_screens,
     }])?;
     let clerk = user(&app, "clerk", &["demo.clerk"])?;
     let mut browser = Browser::of(&app, clerk)?;

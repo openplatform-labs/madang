@@ -25,6 +25,7 @@ const MONTHS: Module = Module {
                 .opens("job_id"),
         );
     },
+    admin: mui::no_screens,
 };
 
 fn months(tx: &mut Tx, params: &Vals) -> Res<Report> {

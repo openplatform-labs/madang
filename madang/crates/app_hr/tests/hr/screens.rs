@@ -63,6 +63,38 @@ fn the_administrator_gives_an_account_on_the_form() -> Res<()> {
     })
 }
 
+/// The administration knows whose account it is, and nothing of the job. The office keeps the people, and gives no accounts.
+#[test]
+fn each_channel_has_its_own_form_of_an_employee() -> Res<()> {
+    let office = Office::new()?;
+    let kim = office.with_account("김모의", office.ann)?;
+    office.as_user(office.boss, |tx| {
+        let vals = vals! { "code" => "SECRET-1", "phone" => "02-0000-1234", "title" => "SECRET-2" };
+        tx.write(employee::MODEL, &[kim], vals)
+    })?;
+    let mut root = office.browser(office.admin)?;
+    for place in [
+        "list/hr.employee".to_string(),
+        format!("form/hr.employee/{kim}"),
+    ] {
+        root.visit(&place)?;
+        let seen = root.data("main", "").to_string();
+        assert!(seen.contains("김모의") && seen.contains("ann"), "{seen}");
+        assert!(
+            !seen.contains("SECRET") && !seen.contains("02-0000-1234"),
+            "{seen}"
+        );
+    }
+    assert!(root.component("main", "run_unlink_account").is_some());
+    assert!(root.component("main", "edit").is_none());
+    root.save(OUT, "hr_admin_form")?;
+    let mut boss = office.browser(office.boss)?;
+    boss.visit(&format!("form/hr.employee/{kim}"))?;
+    assert!(boss.component("main", "run_unlink_account").is_none());
+    assert!(boss.component("main", "edit").is_some());
+    Ok(())
+}
+
 #[test]
 fn who_left_still_leads_until_somebody_sees_it() -> Res<()> {
     let office = Office::new()?;

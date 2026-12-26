@@ -42,6 +42,15 @@ pub struct Views {
     /// By model, the path of what pickers show beside the name.
     pub details: BTreeMap<String, String>,
     pub letterhead: Option<fn(&mut Tx) -> Res<String>>,
+    /// The way to the other channel, for administrators. The program sets it, since only its options know the address.
+    pub elsewhere: Option<Elsewhere>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Elsewhere {
+    pub label: String,
+    /// With `http://` or `https://`.
+    pub url: String,
 }
 
 impl Screens {

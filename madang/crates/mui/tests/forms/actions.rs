@@ -256,6 +256,7 @@ const RUSH_FIRST: Module = Module {
             form.hide_when("confirm", field("is_rush").eq(false))
         });
     },
+    admin: mui::no_screens,
 };
 
 #[test]

@@ -28,6 +28,10 @@ pub fn account() -> At<String> {
     At::new("/account")
 }
 
+pub fn elsewhere() -> At<String> {
+    At::new("/elsewhere")
+}
+
 pub fn active() -> At<String> {
     At::new("/active")
 }

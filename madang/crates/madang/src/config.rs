@@ -14,6 +14,8 @@ pub const USAGE: &str = "\
   --admin-bind 주소  관리 창구가 접속을 받을 IP 주소. (MADANG_ADMIN_BIND, 기본값 127.0.0.1)
   --admin-port 번호  관리 창구의 포트. (MADANG_ADMIN_PORT, 기본값 8901)
   --admin-host 이름  관리 창구에 접속할 때 쓰는 이름. (MADANG_ADMIN_HOSTS, 쉼표로 구분)
+  --office-url 주소  브라우저에서 업무 창구를 여는 주소. 관리 창구의 사용자 메뉴에 나온다. (MADANG_OFFICE_URL)
+  --admin-url 주소   브라우저에서 관리 창구를 여는 주소. 업무 창구에서 관리자의 사용자 메뉴에 나온다. (MADANG_ADMIN_URL)
   --no-admin         관리 창구를 열지 않는다.
   --demo             처음 시작할 때 지어낸 회사의 자료를 넣는다. 쓰던 자료에는 넣지 않는다.
   --stop-with-stdin  표준 입력이 끝나면 하던 요청을 마치고 멈춘다.
@@ -58,6 +60,9 @@ pub struct Door {
     pub port: u16,
     /// Names of this server besides localhost and the address itself.
     pub hosts: Vec<String>,
+    /// What a browser opens to come here, for the link at the other channel. The program can't know it: a proxy or a tunnel
+    /// may stand before it.
+    pub url: Option<String>,
 }
 
 /// `args` without the name of the program. `var` gives a variable of the environment.
@@ -68,11 +73,13 @@ pub fn read<F: Fn(&str) -> Res<Option<String>>>(args: &[String], var: F) -> Res<
         office: DoorTexts {
             bind: var("MADANG_BIND")?,
             port: var("MADANG_PORT")?,
+            url: var("MADANG_OFFICE_URL")?,
             hosts: Vec::new(),
         },
         admin: DoorTexts {
             bind: var("MADANG_ADMIN_BIND")?,
             port: var("MADANG_ADMIN_PORT")?,
+            url: var("MADANG_ADMIN_URL")?,
             hosts: Vec::new(),
         },
         has_admin: true,
@@ -146,6 +153,7 @@ struct Texts {
 struct DoorTexts {
     bind: Option<String>,
     port: Option<String>,
+    url: Option<String>,
     hosts: Vec<String>,
 }
 
@@ -171,6 +179,8 @@ impl Texts {
             "--bind" => Place::One(&mut self.office.bind),
             "--port" => Place::One(&mut self.office.port),
             "--host" => Place::Many(&mut self.office.hosts),
+            "--office-url" => Place::One(&mut self.office.url),
+            "--admin-url" => Place::One(&mut self.admin.url),
             "--admin-bind" => Place::One(&mut self.admin.bind),
             "--admin-port" => Place::One(&mut self.admin.port),
             "--admin-host" => Place::Many(&mut self.admin.hosts),
@@ -232,9 +242,15 @@ impl DoorTexts {
                 "{bind}(으)로 열 때에는 브라우저에서 쓸 이름이나 주소를 {flag}로 알려 주십시오."
             )));
         }
+        if let Some(url) = self.url.as_ref().filter(|url| !is_url(url)) {
+            return Err(refuse(&format!(
+                "{url}: http://나 https://로 시작하는 주소를 적으십시오."
+            )));
+        }
         Ok(Door {
             bind,
             port,
+            url: self.url,
             hosts: self.hosts,
         })
     }
@@ -246,6 +262,14 @@ fn folder(text: Option<String>, usual: &str) -> Res<String> {
         Some(text) if text.trim().is_empty() => Err(refuse("폴더 이름이 비어 있습니다.")),
         Some(text) => Ok(text),
     }
+}
+
+/// It becomes a link, so nothing else may pass, such as a script.
+fn is_url(url: &str) -> bool {
+    let rest = url.strip_prefix("https://");
+    let rest = rest.or_else(|| url.strip_prefix("http://")).unwrap_or("");
+    let is_plain = |letter: char| letter.is_ascii_graphic() && !"\"'<>\\".contains(letter);
+    !rest.is_empty() && !rest.starts_with('/') && rest.chars().all(is_plain)
 }
 
 /// A host name, an IPv4 address, or an IPv6 address in brackets.

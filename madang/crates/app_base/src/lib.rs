@@ -23,6 +23,7 @@ use mui::{Module, Screens};
 pub const MODULE: Module = Module {
     models: register,
     screens,
+    admin,
 };
 
 /// May change partners, their contacts and tags.
@@ -50,19 +51,28 @@ pub fn register(b: &mut Builder) -> Res<()> {
     settings::register(b)
 }
 
+/// What is decided at the administration. The order here is the order on its rail, below each stage.
+pub fn admin(s: &mut Screens) {
+    rail::admin(s);
+    company::admin(s);
+    currency::admin(s);
+    country::admin(s);
+    user::admin(s);
+    settings::admin(s);
+    home::admin(s);
+}
+
 /// The order here is the order below "기준 정보".
 pub fn screens(s: &mut Screens) {
     rail::screens(s);
     partner::screens(s);
     product::screens(s);
     pricelist::screens(s);
+    currency::screens(s);
     vendor::screens(s);
     unit::screens(s);
     company::screens(s);
-    currency::screens(s);
-    country::screens(s);
     user::screens(s);
-    settings::screens(s);
     home::screens(s);
 }
 

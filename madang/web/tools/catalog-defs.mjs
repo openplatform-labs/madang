@@ -32,6 +32,8 @@ export const COMPONENTS = {
       company: S('회사 이름.', must),
       user: S('사용자 이름.', must),
       account: S('사용자가 자기 계정을 고치는 화면의 location. 있으면 사용자 메뉴에 나온다.'),
+      elsewhere: S('다른 창구의 주소. `http://`나 `https://`로 시작한다. 있으면 사용자 메뉴에 나온다.'),
+      elsewhereLabel: S('다른 창구로 가는 링크의 글자. 예: "관리 창구로".'),
       letterhead: S('인쇄한 종이의 머리에 회사 이름과 함께 찍히는 줄들. 예: 사업자등록번호, 주소.'),
       rail: V('RailItem[]', '업무 흐름 순서의 단계 목록.', must),
       active: S('현재 단계 또는 그 아래 목록의 id.'),

@@ -29,6 +29,7 @@ const SECRET_TAGS: Module = Module {
             .done()
     },
     screens: |_: &mut Screens| {},
+    admin: mui::no_screens,
 };
 
 #[test]
@@ -127,6 +128,7 @@ fn the_header_tells_what_matters_now() -> Res<()> {
                 form.fact_when("title", field("state").eq("draft"))
             });
         },
+        admin: mui::no_screens,
     };
     let office = Office::with(&[MODULE, DUE])?;
     let facts = |browser: &Browser| browser.data("main", "/facts").to_string();
@@ -267,6 +269,7 @@ fn a_mere_word_is_no_link() -> Res<()> {
     const WORDS: Module = Module {
         models: |_: &mut Builder| Ok(()),
         screens: |s: &mut Screens| s.change_form("deal.partner", FormView::no_links),
+        admin: mui::no_screens,
     };
     let office = Office::with(&[MODULE, WORDS])?;
     let mut browser = seen_by(&office, office.clerk)?;
@@ -307,6 +310,7 @@ const LONGER: Module = Module {
                 .step(Step::new("bill", "청구", "bill_ids").hint("보낸 뒤에 청구합니다."))
         });
     },
+    admin: mui::no_screens,
 };
 
 #[test]
@@ -455,6 +459,7 @@ const DELIVERED: Module = Module {
             )
         });
     },
+    admin: mui::no_screens,
 };
 
 #[test]

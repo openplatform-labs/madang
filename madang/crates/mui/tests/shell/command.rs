@@ -156,6 +156,7 @@ const PEOPLE: Module = Module {
             .done()
     },
     screens: |_: &mut Screens| {},
+    admin: mui::no_screens,
 };
 
 #[test]
@@ -203,6 +204,7 @@ const BOXES: Module = Module {
         );
         s.form(FormView::new("office.box").section(Section::new("main", "상자").fields(&["name"])));
     },
+    admin: mui::no_screens,
 };
 
 #[test]

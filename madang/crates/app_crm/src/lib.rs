@@ -20,6 +20,7 @@ use mui::{Module, Screens};
 pub const MODULE: Module = Module {
     models: register,
     screens,
+    admin: mui::no_screens,
 };
 
 /// Sees and changes the documents that are theirs or nobody's.

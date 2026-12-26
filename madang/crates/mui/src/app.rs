@@ -24,22 +24,39 @@ use std::sync::{Arc, Mutex};
 #[derive(Debug, Clone, Copy)]
 pub struct Module {
     pub models: fn(&mut Builder) -> Res<()>,
+    /// Those of the daily work.
     pub screens: fn(&mut Screens),
+    /// Those of the administration. The two channels share nothing, so what both show is declared in both.
+    pub admin: fn(&mut Screens),
+}
+
+/// For a module without screens in one of the channels.
+pub fn no_screens(_: &mut Screens) {}
+
+/// The screens of the program at each of its channels.
+#[derive(Debug, Default)]
+pub struct Channels {
+    pub office: Views,
+    pub admin: Views,
 }
 
 /// The declarations of all modules, checked. The error of either step lists all its problems.
-pub fn declare(modules: &[Module]) -> Res<(Registry, Views)> {
+pub fn declare(modules: &[Module]) -> Res<(Registry, Channels)> {
     let mut models = Builder::new();
     form::saved::register(&mut models)?;
     for module in modules {
         (module.models)(&mut models)?;
     }
     let registry = models.build()?;
-    let mut screens = Screens::new();
+    let (mut office, mut admin) = (Screens::new(), Screens::new());
     for module in modules {
-        (module.screens)(&mut screens);
+        (module.screens)(&mut office);
+        (module.admin)(&mut admin);
     }
-    let views = screens.build(&registry)?;
+    let views = Channels {
+        office: office.build(&registry)?,
+        admin: admin.build(&registry)?,
+    };
     Ok((registry, views))
 }
 
@@ -76,7 +93,7 @@ impl Default for Rules {
 pub struct App {
     shared: Arc<Shared>,
     channel: Channel,
-    views: Arc<Views>,
+    channels: Arc<Channels>,
     sessions: Sessions,
     desks: Desks,
 }
@@ -92,7 +109,7 @@ struct Shared {
 
 impl App {
     /// The channel of the daily work. `clock` is for the sessions. `db` has one of its own.
-    pub fn new(db: Db, views: Views, clock: Clock, rules: Rules) -> App {
+    pub fn new(db: Db, channels: Channels, clock: Clock, rules: Rules) -> App {
         let clock = Arc::new(clock);
         App {
             sessions: Sessions::new(Arc::clone(&clock), rules.sessions),
@@ -104,7 +121,7 @@ impl App {
                 rules,
             }),
             channel: Channel::Office,
-            views: Arc::new(views),
+            channels: Arc::new(channels),
             desks: Desks::default(),
         }
     }
@@ -116,8 +133,15 @@ impl App {
             sessions: Sessions::new(Arc::clone(&shared.clock), shared.rules.admin_sessions),
             shared,
             channel: Channel::Admin,
-            views: Arc::clone(&self.views),
+            channels: Arc::clone(&self.channels),
             desks: Desks::default(),
+        }
+    }
+
+    fn views(&self) -> &Views {
+        match self.channel {
+            Channel::Office => &self.channels.office,
+            Channel::Admin => &self.channels.admin,
         }
     }
 
@@ -220,7 +244,7 @@ impl App {
         let mut messages = Vec::new();
         for (index, part) in incoming.parts.iter().enumerate() {
             let ask = Ask {
-                views: &self.views,
+                views: self.views(),
                 rid: &incoming.rid,
                 here: match part {
                     Part::Act(act) => act.here.clone(),
@@ -268,7 +292,7 @@ impl App {
                 && let What::Submit { dialog, .. } = &act.what
             {
                 let open = desk.dialog(dialog)?;
-                let view = self.views.dialog(&open.name)?;
+                let view = self.views().dialog(&open.name)?;
                 return self.dialog_secrets(request, user, view, &incoming.dialog);
             }
         }

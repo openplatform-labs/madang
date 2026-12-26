@@ -231,6 +231,7 @@ export class AppShell extends MElement {
         ${icon('person')}<span class="m-user-name">${p.user}</span><span class="m-user-company">${p.company}</span>${icon('down')}</button>
       ${this._user ? html`<div class="m-popup m-user-menu" popover="manual" @click=${this.onMenu}>
         ${p.account ? link(p.account, '내 계정과 비밀번호', 'm-button m-button-quiet') : nothing}
+        ${p.elsewhere ? html`<a class="m-button m-button-quiet" data-elsewhere href=${p.elsewhere} target="_blank" rel="noopener">${p.elsewhereLabel}</a>` : nothing}
         <fieldset><legend>화면</legend>${THEMES.map(([value, label]) => html`<label><input type="radio" name="m-theme"
           .checked=${currentTheme() === value} @change=${() => { setTheme(value); this.requestUpdate(); }}>${label}</label>`)}</fieldset>
         <button type="button" class="m-button m-button-quiet" data-logout @click=${() => { this._user = false; this.fire('onLogout'); }}>로그아웃</button>

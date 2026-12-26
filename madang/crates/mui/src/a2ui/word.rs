@@ -72,6 +72,9 @@ words! {
         Stock = "stock",
         Ledger = "ledger",
         Base = "base",
+        Users = "users",
+        Sync = "sync",
+        Company = "company",
     }
     /// The icon on a button.
     Icon {

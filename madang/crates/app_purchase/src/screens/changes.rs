@@ -7,14 +7,18 @@ use app_stock::{reorder, transfer};
 use mkernel::{Domain, field};
 use mui::*;
 
-pub(super) fn screens(s: &mut Screens) {
-    partners(s);
-    products(s);
+/// What it asks of a company stands in the form of the company, at the administration.
+pub(super) fn admin(s: &mut Screens) {
     s.change_form(company::MODEL, |form| {
         form.change_section("rules", |rules| {
             rules.item(Item::new("purchase_limit").hide_zero())
         })
     });
+}
+
+pub(super) fn screens(s: &mut Screens) {
+    partners(s);
+    products(s);
     s.change_form(transfer::MODEL, |form| {
         form.flow_of("purchase_id").change_section("main", |main| {
             main.after("origin").item(

@@ -43,6 +43,7 @@ const PAPER: Module = Module {
                 )
         });
     },
+    admin: mui::no_screens,
 };
 
 #[test]

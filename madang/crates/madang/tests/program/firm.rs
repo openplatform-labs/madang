@@ -36,7 +36,7 @@ impl Firm {
         db.run(&Ctx::system(), modules::load_demo)?;
         Ok(Firm {
             db,
-            views,
+            views: views.office,
             now: NOW,
         })
     }
@@ -50,7 +50,11 @@ impl Firm {
             db.run(&Ctx::system(), modules::load_demo)?;
         }
         let now = now.unwrap_or(NOW);
-        Ok(Firm { db, views, now })
+        Ok(Firm {
+            db,
+            views: views.office,
+            now,
+        })
     }
 
     pub fn now(&self) -> i64 {

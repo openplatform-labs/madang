@@ -27,6 +27,7 @@ use mui::{Module, Screens};
 pub const MODULE: Module = Module {
     models: register,
     screens,
+    admin: mui::no_screens,
 };
 
 /// Reads the books.

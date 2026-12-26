@@ -308,7 +308,7 @@ fn day(seed: u64, steps: usize) -> Res<()> {
                 books::hold(tx, true)?;
                 if number % 50 == 49 {
                     let today = tx.today();
-                    books::reports_agree(tx, &views, today)?;
+                    books::reports_agree(tx, &views.office, today)?;
                 }
                 Ok(())
             })

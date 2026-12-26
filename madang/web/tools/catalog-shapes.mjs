@@ -10,7 +10,7 @@ const obj = (description, properties, required = []) => ({
   type: 'object', description, properties, required, additionalProperties: false,
 });
 
-export const STAGE_ICONS = ['today', 'lead', 'sale', 'purchase', 'stock', 'ledger', 'base'];
+export const STAGE_ICONS = ['today', 'lead', 'sale', 'purchase', 'stock', 'ledger', 'base', 'users', 'sync', 'company'];
 export const ACTION_ICONS = [
   'plus', 'edit', 'copy', 'trash', 'check', 'close', 'refresh', 'lock', 'send', 'archive', 'link', 'truck', 'money', 'undo',
 ];

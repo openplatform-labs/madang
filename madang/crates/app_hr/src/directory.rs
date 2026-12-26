@@ -12,7 +12,7 @@ mod run;
 mod screens;
 mod seal;
 
-pub(crate) use screens::screens;
+pub(crate) use screens::{admin, screens};
 
 pub use receive::{Kind, begin, finish, preview, take};
 pub use run::End;

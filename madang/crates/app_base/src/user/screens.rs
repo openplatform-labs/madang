@@ -3,7 +3,39 @@ use crate::rail::USERS;
 use mkernel::{field, me};
 use mui::*;
 
+/// The office knows its people by name and lets each change the own password. Who may do what is not its business.
 pub(crate) fn screens(s: &mut Screens) {
+    s.form(
+        FormView::new(MODEL)
+            .no_create()
+            .no_copy()
+            .no_delete()
+            .next("change_password")
+            .section(
+                Section::new("main", "사용자")
+                    .fields(&["name"])
+                    .item(Item::new("email").input(InputKind::Email))
+                    .item(Item::new("phone").input(InputKind::Tel)),
+            ),
+    );
+    own_password(s);
+}
+
+fn own_password(s: &mut Screens) {
+    s.button(
+        MODEL,
+        "change_password",
+        Button::new().icon(Icon::Lock).asks("base.change_password"),
+    );
+    s.dialog(
+        DialogView::new("base.change_password", "비밀번호 바꾸기", MODEL)
+            .param(Param::current_password("current", "지금 비밀번호"))
+            .param(Param::new_password("password", "새 비밀번호"))
+            .run("change_password", "바꾸기"),
+    );
+}
+
+pub(crate) fn admin(s: &mut Screens) {
     s.list(
         ListView::new(MODEL, "사용자")
             .stage(USERS)
@@ -38,21 +70,11 @@ pub(crate) fn screens(s: &mut Screens) {
                     .fields(&["company_id", "company_ids"]),
             ),
     );
-    s.button(
-        MODEL,
-        "change_password",
-        Button::new().icon(Icon::Lock).asks("base.change_password"),
-    );
+    own_password(s);
     s.button(
         MODEL,
         "reset_password",
         Button::new().icon(Icon::Lock).asks("base.reset_password"),
-    );
-    s.dialog(
-        DialogView::new("base.change_password", "비밀번호 바꾸기", MODEL)
-            .param(Param::current_password("current", "지금 비밀번호"))
-            .param(Param::new_password("password", "새 비밀번호"))
-            .run("change_password", "바꾸기"),
     );
     s.dialog(
         DialogView::new("base.reset_password", "비밀번호 새로 정하기", MODEL)
@@ -60,9 +82,4 @@ pub(crate) fn screens(s: &mut Screens) {
             .param(Param::new_password("password", "새 비밀번호"))
             .run("reset_password", "정하기"),
     );
-    s.command(Command::go(
-        "base.me",
-        "내 계정과 비밀번호",
-        "list/res.users?facets=me",
-    ));
 }

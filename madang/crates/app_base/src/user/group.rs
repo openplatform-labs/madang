@@ -46,7 +46,7 @@ pub fn explain_groups(tx: &mut Tx, notes: &[(&str, &str)]) -> Res<()> {
     Ok(())
 }
 
-pub(super) fn screens(s: &mut Screens) {
+pub(super) fn admin(s: &mut Screens) {
     s.detail(MODEL, "note");
     s.list(
         ListView::new(MODEL, "그룹")

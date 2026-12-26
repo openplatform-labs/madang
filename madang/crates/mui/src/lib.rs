@@ -29,10 +29,10 @@ pub mod typed;
 pub mod views;
 
 pub use a2ui::{ChartKind, DialogSize, Icon, InputKind, Mode, StageIcon, Tone};
-pub use app::{App, Module, Rules, declare};
+pub use app::{App, Channels, Module, Rules, declare, no_screens};
 pub use views::{
-    Amount, AskedRow, BoardView, Button, ChartView, Column, Command, DialogView, Facet, FormView,
-    Item, LineField, Lines, ListView, Moves, Param, ParamKind, Queue, Report, ReportCell,
+    Amount, AskedRow, BoardView, Button, ChartView, Column, Command, DialogView, Elsewhere, Facet,
+    FormView, Item, LineField, Lines, ListView, Moves, Param, ParamKind, Queue, Report, ReportCell,
     ReportChart, ReportColumn, ReportRow, ReportView, Screens, Section, Shortcut, Shortcuts, Stat,
     StatValue, Step, Totals, Views,
 };
