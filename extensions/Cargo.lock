@@ -96,6 +96,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "approval"
+version = "0.1.0"
+dependencies = [
+ "app_account",
+ "app_base",
+ "app_sale",
+ "app_stock",
+ "mbase",
+ "mkernel",
+ "mprogram",
+ "mui",
+]
+
+[[package]]
+name = "approval_program"
+version = "0.1.0"
+dependencies = [
+ "approval",
+ "mbase",
+ "mkernel",
+ "mprogram",
+]
+
+[[package]]
 name = "delivery_hint"
 version = "0.1.0"
 dependencies = [

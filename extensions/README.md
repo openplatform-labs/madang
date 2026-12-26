@@ -23,7 +23,8 @@ target/release/example --data /tmp/example --assets platform/assets --demo --por
 | `crates/delivery_hint` | 모듈 하나: 필드, 화면, 시험 셋 |
 | `crates/example` | 표준 모듈에 그 모듈을 더한 실행 프로그램. 파일 하나다 |
 | `requests/` | 플랫폼에 바라는 것. [양식](requests/TEMPLATE.md) |
-| `approval/ACCEPTANCE.md` | 다음에 만들 "주문 확정 승인"의 인수시험. 모듈은 아직 없다 |
+| `crates/approval`, `crates/approval_program` | [주문 확정 승인](crates/approval/README.md): 정한 거래처의 견적은 승인받아야 확정된다. 규칙과 버튼, 대화상자가 있는 예 |
+| `approval/ACCEPTANCE.md` | 그 모듈의 인수시험. `crates/approval/tests`와 `test/approval.mjs`가 번호대로 돌린다 |
 | `check.sh` | 이 컴퓨터에서 할 수 있는 검사 모두 |
 
 ## 새 모듈

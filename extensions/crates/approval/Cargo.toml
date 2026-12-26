@@ -1,0 +1,22 @@
+[package]
+name = "approval"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+mbase = { path = "../../platform/crates/mbase" }
+mkernel = { path = "../../platform/crates/mkernel" }
+mui = { path = "../../platform/crates/mui" }
+
+[dev-dependencies]
+app_account = { path = "../../platform/crates/app_account" }
+app_base = { path = "../../platform/crates/app_base" }
+app_sale = { path = "../../platform/crates/app_sale" }
+app_stock = { path = "../../platform/crates/app_stock" }
+mprogram = { path = "../../platform/crates/mprogram" }

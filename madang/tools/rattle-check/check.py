@@ -195,7 +195,11 @@ def check(workspace, wanted):
         files = {crate.name: sources.read(crate, workspace) for crate in order}
         parsed = {crate.name: [pool.submit(checker.parse, file) for file in files[crate.name]] for crate in order}
         for crate in order:
+            named = len(checker.modules)
             report = report_on(checker, crate, files[crate.name], parsed[crate.name], refused, crate.name in wanted)
+            if crate.root.endswith('main.rs'):
+                # Nothing is named on top of a program. Two of them would both define what the compiler adds to each.
+                del checker.modules[named:]
             if report:
                 reports.append(report)
         known, used = known_faults(), set()
