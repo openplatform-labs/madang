@@ -1,6 +1,6 @@
 # 사원 모듈과 AD/LDAP 동기화 설계
 
-**상태: 11절의 3단계(연결 프로그램)까지 만들었다. OpenLDAP 서버로는 끝까지 시험했고, 실제 AD에는 아직 붙여 보지 않았다.** 쓰는 방법은 [연결 프로그램의 설명서](../connectors/ldap/README.md), 만든 것의 정확한 약속은 [app_hr의 API.md](../madang/crates/app_hr/API.md)에 있다.
+**상태: 11절의 3단계(연결 프로그램)까지 만들었다. OpenLDAP과 Samba AD로는 끝까지 시험했고, Microsoft AD에는 아직 붙여 보지 않았다.** 쓰는 방법은 [연결 프로그램의 설명서](../connectors/ldap/README.md), 만든 것의 정확한 약속은 [app_hr의 API.md](../madang/crates/app_hr/API.md)에 있다.
 
 - 한다: 사원과 부서, AD/LDAP에서 사원, 계정, 권한을 맞추기, 퇴사 처리.
 - 미룬다: 회사 계정으로 로그인(LDAP 인증, SSO). 비밀번호는 지금처럼 마당이 따로 가진다.
