@@ -25,13 +25,14 @@ madang/
     app_base/     사용자·그룹·회사·통화·국가·거래처·단위·상품·가격표
     app_hr/  app_crm/  app_stock/  app_account/      서로를 모르는 업무 모듈
     app_sale/  app_purchase/  app_valuation/  그 위의 업무 모듈 (`docs/MODULES.md`)
-    madang/       실행 파일: 모듈 조립, 옵션, 첫 비밀번호, 지어낸 회사, HTTP 연결
+    mprogram/     모듈을 프로그램으로: 표준 모듈 목록, 옵션, 첫 비밀번호, 지어낸 회사, HTTP 연결
+    madang/       실행 파일. 위에 이름과 모듈 목록만 준다
   web/            A2UI 렌더러(공식 @a2ui/lit) + 우리 catalog, 빌드 결과는 assets/
   assets/         index.html, app.js, app.css (서버가 시작할 때 읽는다)
   tools/          subset 검사, Rattle 프런트엔드 검사, 쌍둥이 검사, 실행 스크립트
 ```
 
-의존 방향: `ledger_core ← mcalc`, `mbase ← 모두`, `mkernel ← mui ← app_*`, `app_base ← app_hr, app_stock, app_account, app_crm ← app_sale, app_purchase, app_valuation ← madang`. 거꾸로 부르지 않는다. 아래 모듈이 위 모듈의 일을 알아야 하면 kernel의 확장(`extend`)과 hook으로 푼다.
+의존 방향: `ledger_core ← mcalc`, `mbase ← 모두`, `mkernel ← mui ← app_*`, `app_base ← app_hr, app_stock, app_account, app_crm ← app_sale, app_purchase, app_valuation ← mprogram ← madang`. 밖의 프로그램은 `madang` 대신 `mprogram`에 붙는다(`extensions/`). 거꾸로 부르지 않는다. 아래 모듈이 위 모듈의 일을 알아야 하면 kernel의 확장(`extend`)과 hook으로 푼다.
 
 ## 3. 코딩 규칙
 

@@ -1,10 +1,12 @@
+//! The modules that come with Madang, and the invented company that shows them.
+
 use mbase::Res;
 use mkernel::Tx;
 use mui::Module;
 
-/// What this program can do, each module after those that it builds on. It is the order in which they are declared, make
-/// their first records, and stand on the rail.
-pub const ALL: &[Module] = &[
+/// Each module after those that it builds on. It is the order in which they are declared, make their first records, and
+/// stand on the rail. A module from elsewhere goes behind them.
+pub const MODULES: &[Module] = &[
     app_base::MODULE,
     app_hr::MODULE,
     app_crm::MODULE,

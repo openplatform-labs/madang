@@ -173,7 +173,7 @@ AD/LDAP ──LDAPS, 읽기만──▶ 연결 프로그램 ──127.0.0.1, 토
 | 곳 | 일 |
 |---|---|
 | `crates/app_hr` | **했다.** 계획을 세우는 부분(`directory::plan`)은 저장소를 모르는 순수 함수다 |
-| `crates/madang/src/api.rs`, `serve.rs` | **했다.** `/api/directory/*` 네 경로 |
+| `crates/mprogram/src/api.rs`, `serve.rs` | **했다.** `/api/directory/*` 네 경로 |
 | `crates/mhttp` | **했다.** `Authorization`이 두 번 오면 거절한다 |
 | `app_crm`, `app_sale`, `app_purchase` | 홈에 "담당자가 떠난 문서". 아직 없다 |
 | `connectors/ldap/` | **했다.** 연결 프로그램, 설정 예, 시험 |

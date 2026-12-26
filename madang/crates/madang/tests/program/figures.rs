@@ -3,7 +3,6 @@
 
 use crate::books::{cell, total};
 use crate::firm::{BOUGHT, ENTRY, LINE, MATCH, PAYMENT, PURCHASE, dec};
-use crate::modules;
 use app_account::entry::{self, Kind, create_posted, post};
 use app_account::invoice;
 use app_stock::plan::{self, Plan, Want};
@@ -11,6 +10,7 @@ use app_stock::transfer::Kind as Way;
 use app_stock::{complete, value};
 use mbase::{Clock, Date, DateTime, Res};
 use mkernel::*;
+use mprogram::standard;
 use mui::{Views, declare};
 
 fn day(text: &str) -> Date {
@@ -25,7 +25,7 @@ struct Desk {
 
 impl Desk {
     fn new(currency: &str) -> Res<Desk> {
-        let (registry, views) = declare(modules::ALL)?;
+        let (registry, views) = declare(standard::MODULES)?;
         let clock = Clock::fixed(DateTime::from_secs(1_798_070_400)?);
         let mut db = Db::in_memory(registry, clock)?;
         db.run(&Ctx::system(), |tx| {

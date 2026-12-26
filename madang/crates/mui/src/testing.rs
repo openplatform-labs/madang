@@ -7,6 +7,7 @@ pub use browser::Browser;
 use crate::app::{App, Module, Rules, declare};
 use mbase::{Clock, DateTime, Res};
 use mkernel::{Ctx, Db, Tx};
+use std::path::Path;
 
 /// 2026-12-24 09:00 in Korea.
 const NOW: i64 = 1_798_070_400;
@@ -15,9 +16,22 @@ pub const HASH_ROUNDS: u32 = 2;
 
 /// Runs these modules on an empty database in memory, on 2026-12-24, 9 o'clock.
 pub fn open(modules: &[Module]) -> Res<App> {
+    start(modules, None)
+}
+
+/// The same on a data folder, which is made if it isn't there. Drop the program before you open the folder again, with
+/// other modules or as the next version would.
+pub fn open_in(modules: &[Module], folder: &Path) -> Res<App> {
+    start(modules, Some(folder))
+}
+
+fn start(modules: &[Module], folder: Option<&Path>) -> Res<App> {
     let (registry, views) = declare(modules)?;
     let now = DateTime::from_secs(NOW)?;
-    let db = Db::in_memory(registry, Clock::fixed(now))?;
+    let db = match folder {
+        Some(folder) => Db::open(folder, registry, Clock::fixed(now))?,
+        None => Db::in_memory(registry, Clock::fixed(now))?,
+    };
     let rules = Rules {
         hash_rounds: HASH_ROUNDS,
         ..Rules::default()

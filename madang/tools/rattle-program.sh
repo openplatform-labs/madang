@@ -2,6 +2,8 @@
 # rattle-program.sh [OPTION]...: stands in for the program madang in the end-to-end checks. It runs the one that
 # `rattle-remote.sh build madang` left on the server, on the server's 127.0.0.1, and brings its two ports here through ssh:
 #   node web/test/e2e-base.mjs tools/rattle-program.sh assets
+# RATTLE_PROGRAM names another one that was built there, such as that of an extension. The checks don't pass it on: see
+# extensions/test/rattle-example.sh.
 # A new start ends the one before it, as a killed ssh can't. `rattle-program.sh --clean` ends it and deletes its data.
 set -euo pipefail
 # The checks give a program no environment, so the settings may also be in target/rattle-env, as NAME=VALUE lines.
@@ -30,4 +32,4 @@ exec ssh -o BatchMode=yes -o ExitOnForwardFailure=yes -L "$port:127.0.0.1:$port"
   -p ProtectSystem=strict -p ReadWritePaths='$base/e2e' -p ProtectHome=yes -p PrivateTmp=yes -p NoNewPrivileges=yes -p CapabilityBoundingSet= \
   -p IPAddressDeny=any -p IPAddressAllow=localhost -p 'InaccessiblePaths=${RATTLE_HIDDEN:--/run/docker.sock}' \
   -p WorkingDirectory='$base/e2e' -p EnvironmentFile='$base/e2e/environment' \
-  '$base/bin/madang' --data '$base/e2e/$data' --assets '$base/e2e/assets' --port $port --admin-port $admin ${options[*]:-}"
+  '$base/bin/${RATTLE_PROGRAM:-madang}' --data '$base/e2e/$data' --assets '$base/e2e/assets' --port $port --admin-port $admin ${options[*]:-}"

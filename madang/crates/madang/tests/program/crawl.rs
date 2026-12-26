@@ -1,9 +1,9 @@
 //! Looks at everything that somebody can ask the program for: every address, picker and command that the declarations of
 //! the screens allow, also those that no screen of theirs offers.
 
-use crate::modules;
 use mbase::{Error, Json, Res};
 use mkernel::*;
+use mprogram::standard;
 use mui::testing::Browser;
 use mui::{Param, ParamKind, Views, declare};
 
@@ -24,7 +24,7 @@ pub struct Crawler<'a> {
 
 /// The screens of both channels as if they were one: at either of them somebody may ask for those of the other.
 fn declared() -> Res<(Registry, Views)> {
-    let (registry, channels) = declare(modules::ALL)?;
+    let (registry, channels) = declare(standard::MODULES)?;
     let (mut all, admin) = (channels.office, channels.admin);
     for list in admin.lists {
         if all.list(&list.key).is_err() {

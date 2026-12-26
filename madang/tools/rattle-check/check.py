@@ -10,7 +10,7 @@ Exit status: 0 nothing refused, 1 problems or no answer, 2 wrong usage or no too
 NOT checked: moves, borrows, mutability, lifetimes, linear leaks, contracts and proofs. Nothing is compiled.
 """
 import collections, concurrent.futures, hashlib, json, os, re, signal, sys, time
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.realpath(__file__))  # it may be called through the link of an extension
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import antt, crates, lexer, library, sources
 
@@ -189,7 +189,7 @@ class Report:
 def check(workspace, wanted):
     packages = crates.read(workspace)
     order = crates.in_order(packages, wanted)
-    wanted = set(wanted or packages)
+    wanted = set(wanted or crates.members(packages))
     with concurrent.futures.ThreadPoolExecutor(max(1, JOBS - 1)) as pool:  # and one more process that names crates
         checker, reports, refused = Checker(pool), [], set()
         files = {crate.name: sources.read(crate, workspace) for crate in order}

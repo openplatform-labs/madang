@@ -129,9 +129,15 @@ Rattle의 표준 라이브러리에는 신호를 받는 방법이 없어서, 신
 
 | 파일 | 내용 |
 |---|---|
-| `src/main.rs` | 시작하는 순서 |
+| `src/main.rs` | 이름과 모듈 목록을 준다 |
+
+나머지는 [mprogram](../mprogram)에 있다. 밖에서 만든 모듈을 더한 프로그램도 같은 것을 쓴다([extensions/README.md](../../../extensions/README.md)).
+
+| 파일 | 내용 |
+|---|---|
+| `src/program.rs` | 시작하는 순서 |
 | `src/config.rs` | 옵션과 환경 변수 |
-| `src/modules.rs` | 모듈 목록. **새 모듈과 그 써 보기용 자료는 여기에 의존하는 순서로 넣는다** |
+| `src/standard.rs` | 표준 모듈의 목록. **제품에 들어갈 새 모듈과 그 써 보기용 자료는 여기에 의존하는 순서로 넣는다** |
 | `src/first_start.rs` | 관리자의 첫 비밀번호와 잊었을 때의 새 비밀번호, 써 보기용 자료 |
 | `src/serve.rs` | `/a2ui`, `/health`, 관리 창구의 `/api` |
 | `src/api.rs` | 다른 프로그램이 토큰으로 부르는 [관리 API](../../../docs/ADMIN.md) |

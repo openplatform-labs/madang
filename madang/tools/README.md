@@ -93,6 +93,8 @@ tools/rattle-remote.sh prove             # ledger_core의 증명 검사
 tools/rattle-remote.sh mutants           # 일부러 망가뜨린 변형을 증명이 거부하는지 확인
 ```
 
+두 명령 `test`와 `build`에는 다른 작업공간을 줄 수 있다: `tools/rattle-remote.sh --workspace ../extensions test`. 그 안의 `platform` 링크가 가리키는 마당 위에서 그 작업공간의 시험만 돌린다. `rattle-program.sh`는 `RATTLE_PROGRAM=이름`이면 그 프로그램을 띄운다(`extensions/test/rattle-example.sh`처럼).
+
 서버에는 upstream commit `3237c1496bb7566637d2bacf51c67d8c984d4e56`을 `$RATTLE_BASE/src`(기본 `/opt/rattle-build/src`)에 받아 `rattle/bootstrap.sh`를 끝내 두어야 한다. x86-64, AVX2, systemd, python3 3.11 이상이 필요하고 Bazel은 필요 없다. bootstrap은 12코어로 2시간 16분, 최대 메모리 17.8 GB가 들었다. 작업은 `$RATTLE_BASE`만 쓸 수 있고, 네트워크가 없으며, 메모리와 시간이 제한된다. 숨길 폴더는 `RATTLE_HIDDEN`에 적는다. 한 번에 하나씩만 실행한다.
 
 **화면까지 Rattle로 시험**하려면 먼저 `build madang`을 실행하고, 대역 프로그램을 종단 시험에 준다. 서버의 127.0.0.1에서만 열리고 두 포트(업무와 관리)가 ssh로 이어진다. 설정은 `target/rattle-env`에 `RATTLE_HOST=이름`으로 적는다.
@@ -108,7 +110,7 @@ tools/rattle-program.sh --clean          # 서버에 남은 프로그램과 시�
 
 **빌드**는 증명을 검사하지 않는다. upstream은 이런 빌드에 아무것도 보장하지 않는다.
 
-마지막으로 돌린 결과(2026-12-26 11시 44분의 소스): crate 15개의 시험 1,401개가 프로그램 41개로 컴파일되어 모두 통과했고, `-O3`로 만든 `madang`에서 `e2e-base.mjs`와 `e2e-flow.mjs`의 여덟 흐름이 모두 끝까지 됐다. 소스를 고치면 다시 돌리고 이 줄의 날짜와 수를 고친다.
+마지막으로 돌린 결과(2026-12-27 04시 10분의 소스): crate 16개의 시험 1,407개가 프로그램 42개로 컴파일되어 모두 통과했고, `-O3`로 만든 `madang`에서 `e2e-base.mjs`와 `e2e-flow.mjs`의 여덟 흐름이 모두 끝까지 됐다. 소스를 고치면 다시 돌리고 이 줄의 날짜와 수를 고친다.
 
 **증명**이 통과하면 다음이 성립한다: 표준 라이브러리의 계약이 맞다면, `ledger_core`의 다섯 함수는 모든 입력에서 끝나고, panic하지 않으며, `src/lib.rt`의 `ensures`를 지킨다. 다음은 포함하지 않는다.
 

@@ -1,10 +1,10 @@
 //! The whole way of a request, over a socket.
 
-use crate::config::{Wish, read};
-use crate::{first_start, modules, serve};
 use mbase::platform::spawn_named;
 use mbase::{Error, Res};
 use mhttp::{Assets, Request, Server, StopFlag};
+use mprogram::config::{Wish, read};
+use mprogram::{first_start, serve, standard};
 use mui::testing::open;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
@@ -18,8 +18,8 @@ fn with_server<F: Fn(SocketAddr) -> Res<()>>(work: F) -> Res<()> {
     let Wish::Serve(config) = read(&args, |_| Ok(None))? else {
         return Err(Error::Bug("no config".to_string()));
     };
-    let app = open(modules::ALL)?;
-    first_start::prepare(&app, Path::new("/nowhere"), Some(PASSWORD), false)?;
+    let app = open(standard::MODULES)?;
+    first_start::prepare(&app, Path::new("/nowhere"), Some(PASSWORD), None)?;
     let server = Server::bind(serve::settings(&config.office), Assets::none())?;
     let address = server.address();
     let stop = StopFlag::new();

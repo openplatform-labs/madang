@@ -1,11 +1,11 @@
 //! The program that reads a directory calls the administration. What it may do depends on its token alone.
 
-use crate::modules;
-use crate::serve::answer;
 use app_hr::directory::{self, MODEL, RUN};
 use mbase::{Json, Res};
 use mhttp::{Method, Request};
 use mkernel::*;
+use mprogram::serve::answer;
+use mprogram::standard;
 use mui::App;
 use mui::testing::open;
 use std::net::{IpAddr, Ipv4Addr};
@@ -20,7 +20,7 @@ struct House {
 }
 
 fn house() -> Res<House> {
-    let office = open(modules::ALL)?;
+    let office = open(standard::MODULES)?;
     let admin = office.admin();
     let root = office.run(&Ctx::system(), |tx| tx.xid("base.admin"))?;
     let mut house = House {
@@ -273,5 +273,15 @@ fn what_cannot_be_read_is_refused_with_a_reason() -> Res<()> {
     }
     assert_eq!(directory::claimed("madang_7_x"), Some(7));
     assert_eq!(directory::claimed("madang_7_x_y"), None);
+    Ok(())
+}
+
+/// A program that is put together without the employees.
+#[test]
+fn without_directories_there_is_nothing_to_call() -> Res<()> {
+    let app = open(&[app_base::MODULE])?.admin();
+    for path in ["begin", "people", "groups", "finish"] {
+        assert_eq!(call(&app, "1.token", path, "{}").0, 404, "{path}");
+    }
     Ok(())
 }

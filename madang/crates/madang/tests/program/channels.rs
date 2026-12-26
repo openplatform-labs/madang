@@ -2,10 +2,10 @@
 //! demo has every role, so whatever is refused here is refused because of the channel.
 
 use crate::firm::{ENTRY, ORDER};
-use crate::modules;
 use app_base::demo;
 use mbase::{Dec, Error, Json, Res};
 use mkernel::*;
+use mprogram::standard;
 use mui::testing::{Browser, open};
 use mui::{App, declare};
 
@@ -18,8 +18,8 @@ struct House {
 }
 
 fn house() -> Res<House> {
-    let office = open(modules::ALL)?;
-    office.run(&Ctx::system(), modules::load_demo)?;
+    let office = open(standard::MODULES)?;
+    office.run(&Ctx::system(), standard::load_demo)?;
     let boss = office.run(&Ctx::system(), |tx| demo::user(tx, "admin"))?;
     Ok(House {
         admin: office.admin(),
@@ -151,7 +151,7 @@ fn a_message_of_the_administration_is_worth_nothing_in_the_office() -> Res<()> {
 #[test]
 fn the_screens_of_one_channel_are_not_there_in_the_other() -> Res<()> {
     let house = house()?;
-    let (_, screens) = declare(modules::ALL)?;
+    let (_, screens) = declare(standard::MODULES)?;
     let keys = |views: &mui::Views| -> Vec<String> {
         let lists = views.lists.iter().map(|list| format!("list/{}", list.key));
         let reports = views.reports.iter().map(|it| format!("report/{}", it.key));

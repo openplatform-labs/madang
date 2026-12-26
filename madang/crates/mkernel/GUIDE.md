@@ -325,6 +325,7 @@ fn a_drill_goes_out_and_comes_back() -> Res<()> {
 
 | 하고 싶은 일 | 쓸 것 |
 |---|---|
+| 값의 종류 | `text`, `multiline`, `integer`, `decimal`, `money`, `boolean`, `date`, `datetime`, `choice`, `many2one`, `one2many`, `many2many`, `related`. 첫 인자는 모두 화면의 이름이다 |
 | 다른 값에서 늘 따라 나오는 값 | `.compute(f, &[경로])`, 찾거나 더할 값이면 `.stored()` |
 | 자동으로 채우되 사람이 고칠 수 있는 값 | `.compute(..).stored().editable()`. 의존 필드가 바뀔 때만 다시 계산 |
 | 다른 레코드의 필드를 그대로 보이기 | `related("이메일", "partner_id.email")`. `.editable()`이면 그 레코드에 쓴다 |
@@ -382,6 +383,10 @@ fn a_drill_goes_out_and_comes_back() -> Res<()> {
   `groups`는 물려받는다. 경로에 그룹이 여럿이면 직접 정해야 한다.
 - 사용자가 목록을 통째로 바꿔도 그 사람이 못 보는 연결은 남는다.
 - 모델 사이의 `allows`가 돌고 돌아 자기에게 오면 시작할 때 거부된다.
+- `visible_when`에 맞지 않거나 `.groups(..)`에 없는 사람이 `tx.run_action`으로 바로 불러도 거절된다. 버튼을 감추는 것이 아니라
+  행동을 막는 것이다. 다만 그 행동이 부르는 함수를 코드가 바로 부르면 지나친다.
+- 읽기는 두고 쓰기만 막는 필드별 권한은 없다. 필드를 `readonly()`로 두고, 그룹과 상태를 정한 행동이나 대화상자로만 고치게 한다.
+  화면의 `readonly_when`은 권한이 아니다.
 - 행동 인자로 받은 id는 믿지 않는다. 사용자 권한으로 읽으면 kernel이 막는다. `.sudo()` 행동이면
   `tx.may_record`로 직접 확인한다.
 - `.groups(&[..])` 필드는 그 그룹만 읽고, 검색하고, 이력에서 본다. 빈 목록이면 `sudo` 코드만 본다. 읽으면 오류이므로 화면은
@@ -391,6 +396,9 @@ fn a_drill_goes_out_and_comes_back() -> Res<()> {
 - 오류가 나면 거래 전체가 취소된다. 실패해도 계속하려면 그 부분을 `tx.attempt(|tx| ..)`로 감싼다. 쓰기 오류를 그냥
   무시하면 commit이 거부된다. `attempt`는 행동, hook, `onchange` 안에서도 쓸 수 있고, 끝날 때 그 안에서 바뀐 것의 hook과
   제약까지 확인한다(초안에서는 확인하지 않는다).
+- 비어 있는 숫자와 금액은 0이고 글자는 빈 글이다. "적은 적이 있는가"는 0으로 묻지 말고 비어 있을 수 있는 날짜나 연결로 묻는다.
+- 누가 언제인지는 `tx.uid()`와 `tx.now()`로 적고, 읽을 때는 `tx.link`, `tx.datetime`을 쓴다. `sudo` 안에서도 `uid`는 그 사람이다.
+- `.tracked()` 필드가 바뀐 것은 `tx.history(모델, id)`가 준다. 한 거래에 한 번, 처음 값과 마지막 값으로 적고 같으면 적지 않는다.
 - 줄은 명령으로 바꾼다: `Cmd::Create`, `Update`, `Delete`, `Link`, `Unlink`, `Clear`, `Set`. id 목록을 주면 `Set`이다.
 - 새 레코드는 `on_create`만 부른다. `on_change`는 이미 있던 레코드, 또는 같은 거래에서 만든 뒤 다시 쓴 레코드에 돈다.
 - 여러 레코드는 `create_many`와 `write(model, &ids, ..)`로 한 번에 쓴다. hook과 계산도 한 번에 돈다.

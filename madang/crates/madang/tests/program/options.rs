@@ -1,5 +1,5 @@
-use crate::config::{Config, USAGE, Wish, read};
 use mbase::{Error, Res};
+use mprogram::config::{Config, USAGE, Wish, read};
 use std::net::{IpAddr, Ipv4Addr};
 
 fn with(args: &[&str], vars: &[(&str, &str)]) -> Res<Wish> {

@@ -6,7 +6,7 @@ use app_hr::directory::{self, End, Kind};
 use mbase::platform::log;
 use mbase::{Error, Json, Res};
 use mhttp::{Request, Response};
-use mkernel::Ctx;
+use mkernel::{Ctx, Tx};
 use mui::App;
 
 const WRONG: &str = "토큰이 맞지 않습니다.";
@@ -22,6 +22,13 @@ pub fn answer(app: &App, path: &str, request: &Request) -> Response {
         "/directory/finish" => finish,
         _ => return Response::text(404, "찾는 주소가 없습니다.\n"),
     };
+    // A program without the employees has nothing to synchronize.
+    let has_directories = |tx: &mut Tx| Ok(tx.registry().has_model(directory::MODEL));
+    match app.run(&Ctx::system(), has_directories) {
+        Ok(true) => {}
+        Ok(false) => return Response::text(404, "찾는 주소가 없습니다.\n"),
+        Err(error) => return failed(&error),
+    }
     let directory = match enter(app, request) {
         Ok(Some(directory)) => directory,
         Ok(None) => {

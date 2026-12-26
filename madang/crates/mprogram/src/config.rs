@@ -3,8 +3,8 @@
 use mbase::{Error, Res};
 use std::net::{IpAddr, Ipv4Addr};
 
-pub const USAGE: &str = "\
-사용법: madang [옵션]
+/// What follows the name of the program.
+pub const USAGE: &str = " [옵션]
 
   --data 폴더        자료를 두는 폴더. 없으면 만든다. (MADANG_DATA, 기본값 data)
   --assets 폴더      화면 파일이 있는 폴더. (MADANG_ASSETS, 기본값 assets)

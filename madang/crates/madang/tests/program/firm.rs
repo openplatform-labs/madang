@@ -1,9 +1,9 @@
 //! The invented company with all modules, and the people who work there.
 
-use crate::modules;
 use app_base::demo;
 use mbase::{Clock, DateTime, Dec, Error, Res};
 use mkernel::*;
+use mprogram::standard;
 use mui::{Views, declare};
 use std::path::Path;
 
@@ -31,9 +31,9 @@ pub struct Firm {
 
 impl Firm {
     pub fn open() -> Res<Firm> {
-        let (registry, views) = declare(modules::ALL)?;
+        let (registry, views) = declare(standard::MODULES)?;
         let mut db = Db::in_memory(registry, Clock::fixed(DateTime::from_secs(NOW)?))?;
-        db.run(&Ctx::system(), modules::load_demo)?;
+        db.run(&Ctx::system(), standard::load_demo)?;
         Ok(Firm {
             db,
             views: views.office,
@@ -43,11 +43,11 @@ impl Firm {
 
     /// With its files in this folder. If they are there already, this is a restart, at the same time of day.
     pub fn open_in(folder: &Path, now: Option<i64>) -> Res<Firm> {
-        let (registry, views) = declare(modules::ALL)?;
+        let (registry, views) = declare(standard::MODULES)?;
         let clock = Clock::fixed(DateTime::from_secs(now.unwrap_or(NOW))?);
         let mut db = Db::open(folder, registry, clock)?;
         if now.is_none() {
-            db.run(&Ctx::system(), modules::load_demo)?;
+            db.run(&Ctx::system(), standard::load_demo)?;
         }
         let now = now.unwrap_or(NOW);
         Ok(Firm {

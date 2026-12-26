@@ -6,13 +6,13 @@
 
 use crate::books;
 use crate::firm::{BOUGHT, ENTRY, Firm, GOODS, ORDER, PURCHASE, dec};
-use crate::modules;
 use app_base::demo;
 use app_sale::{billing, order};
 use app_stock::complete;
 use mbase::platform::now_millis;
 use mbase::{Clock, DateTime, Json, Res};
 use mkernel::*;
+use mprogram::standard;
 use mui::testing::Browser;
 use mui::{App, Rules, declare};
 use std::path::PathBuf;
@@ -175,7 +175,7 @@ fn a_large_company_is_made() -> Res<()> {
 #[test]
 #[ignore = "needs the large company"]
 fn the_books_of_a_large_company_are_right() -> Res<()> {
-    let (registry, _) = declare(modules::ALL)?;
+    let (registry, _) = declare(standard::MODULES)?;
     let mut db = Db::open(&folder(), registry, clock()?)?;
     let mut watch = Watch { told: Vec::new() };
     watch.time("invariants", || {
@@ -207,7 +207,7 @@ const SHARED: [&str; 14] = [
 #[test]
 #[ignore = "needs the large company"]
 fn a_change_of_what_all_share() -> Res<()> {
-    let (registry, _) = declare(modules::ALL)?;
+    let (registry, _) = declare(standard::MODULES)?;
     let mut db = Db::open(&folder(), registry, clock()?)?;
     let mut watch = Watch { told: Vec::new() };
     for model in SHARED {
@@ -290,11 +290,11 @@ impl Watch {
 #[ignore = "needs the large company"]
 fn a_day_in_a_large_company() -> Res<()> {
     let mut watch = Watch { told: Vec::new() };
-    let (registry, views) = declare(modules::ALL)?;
+    let (registry, views) = declare(standard::MODULES)?;
     let models: Vec<String> = views.office.forms.keys().cloned().collect();
     let db = watch.time("start", || Db::open(&folder(), registry, clock()?))?;
     let app = App::new(db, views, clock()?, Rules::default());
-    let (_, views) = declare(modules::ALL)?;
+    let (_, views) = declare(standard::MODULES)?;
     for login in ["director", "account", "sales", "stock"] {
         let user = app.run(&Ctx::system(), |tx| demo::user(tx, login))?;
         let mut browser = Browser::of(&app, user)?;
@@ -427,7 +427,7 @@ fn steps(app: &App, watch: &mut Watch) -> Res<()> {
 #[test]
 #[ignore = "needs the large company, and writes as much again"]
 fn nobody_waits_for_a_snapshot() -> Res<()> {
-    let (registry, _) = declare(modules::ALL)?;
+    let (registry, _) = declare(standard::MODULES)?;
     let mut db = Db::open(&folder(), registry, clock()?)?;
     let new = folder().join("snapshot.new");
     let large = "가".repeat(2_000_000);

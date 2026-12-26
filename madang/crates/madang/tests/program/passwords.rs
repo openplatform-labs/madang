@@ -1,8 +1,8 @@
 //! The administrator gets another password, on the real form.
 
-use crate::{first_start, modules};
 use mbase::{Json, Res};
 use mkernel::Ctx;
+use mprogram::{first_start, standard};
 use mui::App;
 use mui::testing::{Browser, open, user};
 use std::path::Path;
@@ -32,8 +32,8 @@ fn trouble(browser: &Browser) -> String {
 
 #[test]
 fn a_changed_password_keeps_this_session_and_ends_the_others() -> Res<()> {
-    let app = open(modules::ALL)?;
-    first_start::prepare(&app, Path::new("/nowhere"), Some(FIRST), false)?;
+    let app = open(standard::MODULES)?;
+    first_start::prepare(&app, Path::new("/nowhere"), Some(FIRST), None)?;
     let admin = app.run(&Ctx::system(), |tx| tx.xid("base.admin"))?;
     let mut browser = log_in(&app, FIRST)?;
     let mut other = log_in(&app, FIRST)?;
@@ -60,7 +60,7 @@ fn a_changed_password_keeps_this_session_and_ends_the_others() -> Res<()> {
     assert!(!log_in(&app, FIRST)?.has("shell"));
     assert!(log_in(&app, SECOND)?.has("shell"));
     // The next start doesn't bring the first one back.
-    first_start::prepare(&app, Path::new("/nowhere"), Some(FIRST), false)?;
+    first_start::prepare(&app, Path::new("/nowhere"), Some(FIRST), None)?;
     assert!(log_in(&app, SECOND)?.has("shell"));
     Ok(())
 }
@@ -69,8 +69,8 @@ fn a_changed_password_keeps_this_session_and_ends_the_others() -> Res<()> {
 /// given must not count for the second, which also asks for the present one.
 #[test]
 fn one_dialog_does_not_answer_for_another() -> Res<()> {
-    let app = open(modules::ALL)?;
-    first_start::prepare(&app, Path::new("/nowhere"), Some(FIRST), false)?;
+    let app = open(standard::MODULES)?;
+    first_start::prepare(&app, Path::new("/nowhere"), Some(FIRST), None)?;
     let other = user(&app, "other", &["base.user"])?;
     let admin = app.run(&Ctx::system(), |tx| tx.xid("base.admin"))?;
     let door = app.admin();

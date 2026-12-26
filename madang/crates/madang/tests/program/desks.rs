@@ -3,10 +3,10 @@
 
 use crate::books;
 use crate::chance::Chance;
-use crate::modules;
 use app_base::demo;
 use mbase::{Error, Json, Res};
 use mkernel::*;
+use mprogram::standard;
 use mui::testing::{Browser, open};
 use mui::{App, declare};
 use std::collections::BTreeMap;
@@ -279,9 +279,9 @@ fn is_lines(input: &Json) -> bool {
 }
 
 fn day(seed: u64, steps: usize) -> Res<()> {
-    let app = open(modules::ALL)?;
-    let (_, views) = declare(modules::ALL)?;
-    app.run(&Ctx::system(), modules::load_demo)?;
+    let app = open(standard::MODULES)?;
+    let (_, views) = declare(standard::MODULES)?;
+    app.run(&Ctx::system(), standard::load_demo)?;
     let admin = app.admin();
     let mut people = Vec::new();
     for login in PEOPLE {

@@ -1,7 +1,7 @@
 //! The password of the administrator. `app_base` makes the first company and the administrator, but nobody can log in
 //! without one.
 
-use crate::modules;
+use crate::program::Demo;
 use app_base::{SYSTEM, user};
 use mbase::crypto::{random_bytes, to_hex};
 use mbase::platform::log;
@@ -20,10 +20,10 @@ const RANDOM_BYTES: usize = 12;
 
 /// Does nothing if the administrator has a password, which comes last and so shows that a first start is complete.
 /// `chosen` is that password, or a random one goes into `FILE`. The people of the demo get the same one, so that whoever
-/// tries the program out can sit down at the desk of each.
-pub fn prepare(app: &App, folder: &Path, chosen: Option<&str>, wants_demo: bool) -> Res<()> {
+/// tries the program out can sit down at the desk of each. `demo` is given if somebody asked for one.
+pub fn prepare(app: &App, folder: &Path, chosen: Option<&str>, demo: Option<Demo>) -> Res<()> {
     if has_password(app)? {
-        if chosen.is_some() || wants_demo {
+        if chosen.is_some() || demo.is_some() {
             log(
                 "info",
                 "there is data already, so MADANG_ADMIN_PASSWORD and --demo are ignored",
@@ -31,8 +31,8 @@ pub fn prepare(app: &App, folder: &Path, chosen: Option<&str>, wants_demo: bool)
         }
         return Ok(());
     }
-    if wants_demo {
-        app.run(&Ctx::system(), modules::load_demo)?;
+    if let Some(demo) = demo {
+        app.run(&Ctx::system(), demo)?;
     }
     let made_up;
     let (password, whereabouts) = match chosen {
@@ -43,7 +43,7 @@ pub fn prepare(app: &App, folder: &Path, chosen: Option<&str>, wants_demo: bool)
         }
     };
     let hash = app.hash(password)?;
-    if wants_demo {
+    if demo.is_some() {
         app.run(&Ctx::system(), |tx| let_in(tx, &hash))?;
     }
     let login = give(app, &hash)?;

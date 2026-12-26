@@ -116,6 +116,7 @@ dependencies = [
  "mcalc",
  "mhttp",
  "mkernel",
+ "mprogram",
  "mui",
 ]
 
@@ -143,6 +144,24 @@ name = "mkernel"
 version = "0.1.0"
 dependencies = [
  "mbase",
+]
+
+[[package]]
+name = "mprogram"
+version = "0.1.0"
+dependencies = [
+ "app_account",
+ "app_base",
+ "app_crm",
+ "app_hr",
+ "app_purchase",
+ "app_sale",
+ "app_stock",
+ "app_valuation",
+ "mbase",
+ "mhttp",
+ "mkernel",
+ "mui",
 ]
 
 [[package]]

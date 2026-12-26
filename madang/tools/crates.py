@@ -2,7 +2,8 @@
 """The crates of a Cargo workspace, as Rattle's tools need them.
 
 usage: python3 -I crates.py WORKSPACE [CRATE]...
-Prints `NAME ROOT DEPENDENCY...` for each of these crates (default: all) and each crate below them, dependencies first.
+Prints `NAME ROOT DEPENDENCY...` for each of these crates (default: all of the workspace) and each crate below them,
+dependencies first. Those below may be in another workspace, as the platform is for an extension.
 """
 import collections, json, os, subprocess, sys
 
@@ -15,12 +16,19 @@ class WorkspaceError(Exception):
 
 
 def read(workspace):
-    """Every member by its name. Cargo reads the manifests, since this machine's Python has no TOML parser."""
-    command = ['cargo', 'metadata', '--format-version', '1', '--no-deps', '--offline']
+    """Every member and what they depend on, by name. Cargo reads the manifests, since this machine's Python has no TOML
+    parser."""
+    command = ['cargo', 'metadata', '--format-version', '1', '--offline']
     result = subprocess.run(command, cwd=workspace, capture_output=True, text=True)
     if result.returncode:
         raise WorkspaceError(result.stderr.strip())
-    return {package['name']: package for package in json.loads(result.stdout)['packages']}
+    found = json.loads(result.stdout)
+    members = set(found['workspace_members'])
+    return {package['name']: dict(package, is_member=package['id'] in members) for package in found['packages']}
+
+
+def members(packages):
+    return [name for name, package in packages.items() if package['is_member']]
 
 
 def crate_of(package):
@@ -55,7 +63,7 @@ def in_order(packages, wanted):
         done.add(name)
         order.append(crate)
 
-    for name in sorted(wanted or packages):
+    for name in sorted(wanted or members(packages)):
         visit(name)
     return order
 

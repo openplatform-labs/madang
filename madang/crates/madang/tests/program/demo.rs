@@ -1,11 +1,11 @@
 //! The invented company with all modules: stock, books and orders tell the same story, and everybody finds work.
 
-use crate::modules;
 use app_account::entry::LINE;
 use app_purchase::line as bought;
 use app_stock::{transfer, value};
 use mbase::{Clock, DateTime, Dec, Res};
 use mkernel::*;
+use mprogram::standard;
 use mui::testing::{Browser, open};
 use mui::{Report, ReportCell, Views, declare};
 
@@ -17,10 +17,10 @@ const DAY: i64 = 24 * 60 * 60;
 
 /// So many days after the day of the other tests.
 fn company(days: i64) -> Res<(Db, Views)> {
-    let (registry, views) = declare(modules::ALL)?;
+    let (registry, views) = declare(standard::MODULES)?;
     let now = NOW.saturating_add(days.saturating_mul(DAY));
     let mut db = Db::in_memory(registry, Clock::fixed(DateTime::from_secs(now)?))?;
-    db.run(&Ctx::system(), modules::load_demo)?;
+    db.run(&Ctx::system(), standard::load_demo)?;
     Ok((db, views.office))
 }
 
@@ -135,8 +135,8 @@ const MORNING: &[(&str, &[&str])] = &[
 
 #[test]
 fn everybody_finds_work_in_the_morning() -> Res<()> {
-    let app = open(modules::ALL)?;
-    app.run(&Ctx::system(), modules::load_demo)?;
+    let app = open(standard::MODULES)?;
+    app.run(&Ctx::system(), standard::load_demo)?;
     for (login, queues) in MORNING {
         let user = app.run(&Ctx::system(), |tx| app_base::demo::user(tx, login))?;
         let mut browser = Browser::of(&app, user)?;
@@ -154,11 +154,11 @@ fn everybody_finds_work_in_the_morning() -> Res<()> {
 /// Whoever sees the button gets a copy. What must have a name or a code of its own has no such button.
 #[test]
 fn every_button_that_copies_does_so() -> Res<()> {
-    let app = open(modules::ALL)?;
-    app.run(&Ctx::system(), modules::load_demo)?;
+    let app = open(standard::MODULES)?;
+    app.run(&Ctx::system(), standard::load_demo)?;
     let admin = app.run(&Ctx::system(), |tx| app_base::demo::user(tx, "admin"))?;
     let mut browser = Browser::of(&app, admin)?;
-    let (_, views) = declare(modules::ALL)?;
+    let (_, views) = declare(standard::MODULES)?;
     let mut copied = Vec::new();
     for list in &views.office.lists {
         browser.visit(&format!("list/{}?facets=&view=table", list.key))?;

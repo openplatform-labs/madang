@@ -3,10 +3,10 @@
 
 use crate::crawl::{Crawler, Seen};
 use crate::firm::*;
-use crate::modules;
 use app_base::demo;
 use mbase::{Date, Res};
 use mkernel::*;
+use mprogram::standard;
 use mui::App;
 use mui::testing::{Browser, open};
 use std::collections::BTreeMap;
@@ -79,8 +79,8 @@ impl Office {
 type Story = fn(&Office, &Secret) -> Res<()>;
 
 fn office(secret: &Secret, story: Story) -> Res<Office> {
-    let app = open(modules::ALL)?;
-    app.run(&Ctx::system(), modules::load_demo)?;
+    let app = open(standard::MODULES)?;
+    app.run(&Ctx::system(), standard::load_demo)?;
     let admin = app.admin();
     let office = Office { app, admin };
     story(&office, secret)?;

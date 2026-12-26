@@ -2,10 +2,10 @@
 //! an error if a form shows something else than it will save.
 
 use crate::crawl::Crawler;
-use crate::modules;
 use app_base::demo;
 use mbase::Res;
 use mkernel::*;
+use mprogram::standard;
 use mui::testing::{Browser, open};
 
 /// The forms of so many of the latest records of each kind.
@@ -14,8 +14,8 @@ const LATEST: i64 = 4;
 const OFFERS: i64 = 3;
 
 fn fills(login: &str, own: &str) -> Res<()> {
-    let app = open(modules::ALL)?;
-    app.run(&Ctx::system(), modules::load_demo)?;
+    let app = open(standard::MODULES)?;
+    app.run(&Ctx::system(), standard::load_demo)?;
     let user = app.run(&Ctx::system(), |tx| demo::user(tx, login))?;
     let last = |model: &str| -> Res<i64> {
         app.run(&Ctx::system(), |tx| {

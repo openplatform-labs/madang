@@ -1,0 +1,119 @@
+# 밖에서 만드는 모듈
+
+여기는 마당과 따로 있는 Cargo 작업공간이다. **마당의 파일을 하나도 고치지 않고** 모듈을 더해 자기 프로그램을 만든다. 마당은 여기에 무엇이 있는지 모른다. 이 폴더는 다른 저장소로 옮겨도 된다.
+
+왜 이렇게 하는지는 [확장 전략](../docs/PLATFORM.md)에 있다.
+
+## 먼저 돌려 보기
+
+```sh
+cd extensions
+cargo test                                  # 예제의 시험. 처음에는 플랫폼까지 컴파일한다
+cargo build --release
+target/release/example --data /tmp/example --assets platform/assets --demo --port 8910 --admin-port 8911
+```
+
+예제 `delivery_hint`는 거래처에 "배송 안내"를 적으면 출고 화면에 보여 준다. 거래처 "푸른고래섬 문구점"에 이미 하나가 적혀 있다.
+
+## 어디에 무엇이 있나
+
+| | |
+|---|---|
+| `platform` | 쓰는 마당의 `madang` 폴더를 가리키는 링크. **플랫폼의 버전은 이 링크가 정한다** |
+| `crates/delivery_hint` | 모듈 하나: 필드, 화면, 시험 셋 |
+| `crates/example` | 표준 모듈에 그 모듈을 더한 실행 프로그램. 파일 하나다 |
+| `requests/` | 플랫폼에 바라는 것. [양식](requests/TEMPLATE.md) |
+| `approval/ACCEPTANCE.md` | 다음에 만들 "주문 확정 승인"의 인수시험. 모듈은 아직 없다 |
+| `check.sh` | 이 컴퓨터에서 할 수 있는 검사 모두 |
+
+## 새 모듈
+
+1. `crates/delivery_hint`를 복사해 이름을 바꾼다. crate 이름은 플랫폼의 것과 겹치면 안 된다. 의존성은 `../../platform/crates/…`로 적는다.
+2. `src/lib.rs`에 `MODULE`을 만든다. 모델과 행동은 [mkernel GUIDE](../madang/crates/mkernel/GUIDE.md), 화면은 [mui GUIDE](../madang/crates/mui/GUIDE.md), 각 업무의 필드는 그 crate의 `API.md`에 있다.
+3. 실행 프로그램의 목록에 넣는다. **기대는 모듈보다 뒤에** 온다.
+
+```rust
+let mut modules = standard::MODULES.to_vec();
+modules.push(my_module::MODULE);
+Program { name: "my_program", modules, demo: standard::load_demo }.main()
+```
+
+지킬 것:
+
+- 반드시 지켜야 하는 규칙은 버튼이 아니라 상태에 건다: `.on_change(&["state"], f)`. `before`는 `order::confirm`을 바로 부르면 지나친다.
+- 기대도 되는 이름은 [약속 목록](../madang/crates/mprogram/tests/PROMISES.md)에 있는 것뿐이다. 없는 이름이 필요하면 쓰되 요청 파일로 알린다. 약속하지 않은 이름은 다음 버전에서 없어질 수 있다.
+- 모델과 필드의 이름은 자료에 남는다. 다른 모듈과 겹치지 않는 이름을 고른다. 한번 값을 적은 필드는 지우거나 형식을 바꾸지 못한다.
+- crate 하나에 `src/lib.rs`나 `src/main.rs` 중 하나만 둔다. 외부 crate는 쓰지 않는다. 쓸 수 없는 표기는 [RATTLE_SUBSET](../docs/RATTLE_SUBSET.md)에 있다.
+- 시험은 `crates/이름/tests/이름.rs`에 둔다.
+
+## 시험
+
+| 무엇을 | 어떻게 |
+|---|---|
+| 규칙, 권한, 화면의 행동 | `mui::testing::open(&modules)`: 메모리 안, 2026-12-24 09:00 |
+| 설치, 업그레이드, 제거 | `mui::testing::open_in(&modules, 폴더)`: 닫고(`drop`) 다른 모듈 목록으로 다시 연다 |
+| 실제 화면 | `node test/hint.mjs target/release/example platform/assets`. Chrome이 있어야 하고, 먼저 `platform/web`에서 `npm ci`를 한다 |
+| 모듈을 넣어도 나머지가 전과 같은가 | `node platform/web/test/e2e-flow.mjs target/release/example platform/assets`: 문의에서 수금까지, 부족에서 지급까지. 같은 저장소에서는 한 번에 하나만 돌린다 |
+
+예제의 [tests/hint.rs](crates/delivery_hint/tests/hint.rs)가 앞의 두 가지를 모두 한다. 두 회사의 자료를 만들고, 주문을 만들어 확정하고, 거절의 앞뒤를 비교하는 방법은 플랫폼의 [promises.rs](../madang/crates/mprogram/tests/promises.rs)에 있다.
+
+브라우저 시험의 도우미(`platform/web/test/flow`, `real`)는 써도 되지만 약속은 아니다.
+
+```sh
+./check.sh
+```
+
+`rattle_check`에는 Rattle 검사 도구가 있어야 한다([설치](../madang/tools/README.md)). 없으면 그 줄만 실패한다.
+
+### 실제 Rattle로
+
+준비된 Linux 서버가 있어야 한다([준비](../madang/tools/README.md)). `platform`이 가리키는 마당과 이 폴더를 함께 보내, 여기의 시험만 돌린다.
+
+```sh
+platform/tools/rattle-remote.sh --workspace . test
+```
+
+```sh
+platform/tools/rattle-remote.sh --workspace . build example -O3
+```
+
+만든 프로그램을 브라우저로 시험하려면:
+
+```sh
+node test/hint.mjs test/rattle-example.sh platform/assets
+```
+
+증명은 없다. "Rattle로 컴파일되고 시험이 통과한다"까지만 말할 수 있다.
+
+## 쓰던 자료에 넣기
+
+새 필드는 처음 시작할 때 스스로 생긴다. **모듈이 값을 하나라도 적은 뒤에는 그 모듈이 없는 프로그램으로 열 수 없다.** 그래서 늘 이 순서로 한다.
+
+1. 프로그램을 멈춘다.
+2. 자료 폴더를 통째로 복사하고, **그때의 실행 파일과 `assets`도 함께** 보관한다. 되돌릴 때 셋이 모두 필요하다.
+3. 복사본을 새 프로그램으로 연다. 포트를 다르게 준다.
+
+   ```sh
+   target/release/example --data 복사본 --assets platform/assets --port 8910 --admin-port 8911
+   ```
+4. 복사본에서 확인한 뒤 진짜 폴더를 새 프로그램으로 연다.
+
+되돌리기: 멈추고, 보관한 폴더를 보관한 실행 파일로 연다. 그 사이에 적은 것은 없어진다.
+
+모듈을 빼면 `delivery_hint`처럼 값이 남은 필드의 이름을 대며 시작을 거부하고, 파일은 그대로 둔다. 값을 옮기거나 버리고 빼는 절차는 아직 없다.
+
+## 플랫폼의 버전 바꾸기
+
+버전은 커밋이다. 모듈의 소스는 그대로 두고 링크만 바꾼다. 원래 것은 `../madang`이다.
+
+```sh
+git worktree add ../../madang-next 커밋
+ln -sfn ../../madang-next/madang platform
+./check.sh
+```
+
+이 폴더가 생긴 커밋보다 앞의 마당에는 `mprogram`이 없어 붙일 수 없다.
+
+## 바라는 것이 있을 때
+
+플랫폼을 고치거나 돌아가는 길을 만들지 않는다. `requests/날짜-제목.md`를 [양식](requests/TEMPLATE.md)대로 하나 쓴다. 문서에 없어서 플랫폼의 소스를 읽었다면 그것도 요청이다. 답은 같은 파일에 적힌다.
