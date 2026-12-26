@@ -94,6 +94,7 @@ cargo build --release -p madang && node web/test/e2e-flow.mjs   # 문의에서 �
 | [docs/FIRST_DAY.md](docs/FIRST_DAY.md) | 빈 회사로 시작하기 |
 | [madang/crates/madang/README.md](madang/crates/madang/README.md) | 옵션, 접속, 자료 폴더, 시작하지 못할 때 |
 | [docs/EMPLOYEES.md](docs/EMPLOYEES.md) | 사원 모듈과 AD/LDAP 동기화 설계(비교와 적용까지 만들었고, AD를 읽는 프로그램은 아직 없음) |
+| [docs/ADMIN.md](docs/ADMIN.md) | 관리 화면을 다른 포트와 로그인으로 나누는 설계(아직 만들지 않음) |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MODULES.md](docs/MODULES.md) | 설계와 업무 모듈의 약속 |
 | [madang/crates/mkernel/GUIDE.md](madang/crates/mkernel/GUIDE.md), [madang/crates/mui/GUIDE.md](madang/crates/mui/GUIDE.md) | 새 모듈 만들기 |
 | [docs/CATALOG.md](docs/CATALOG.md), [madang/web/README.md](madang/web/README.md) | 화면 부품과 브라우저 쪽 |
