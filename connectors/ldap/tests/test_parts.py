@@ -142,7 +142,7 @@ class Ad:
 
 
 def man(guid, login, unit='OU=People', **more):
-    values = {'objectguid': [guid.bytes_le], 'samaccountname': [login.encode()], 'useraccountcontrol': [b'512']}
+    values = {'objectguid': [guid.bytes_le], 'samaccountname': [login.encode()], 'useraccountcontrol': [b'512'], 'accountexpires': [b'0']}
     values.update({name.lower(): value if isinstance(value, list) else [str(value).encode()] for name, value in more.items()})
     return Entry(f'CN={login},{unit},{BASE}', values)
 
@@ -186,8 +186,27 @@ class People(unittest.TestCase):
         self.assertFalse(self.row(man(KIM, 'kim', employeeType='retired'), more=gone)['active'])
 
     def test_nothing_is_sent_if_it_is_unknown_who_works(self):
-        with self.assertRaisesRegex(Failure, 'userAccountControl'):
-            self.read(man(KIM, 'kim', userAccountControl=[]))
+        for name in ('userAccountControl', 'accountExpires'):
+            with self.assertRaisesRegex(Failure, name):
+                self.read(man(KIM, 'kim'), man(LEE, 'lee', **{name: []}))
+        gone = '[people]\ninactive_attribute = employeeType\ninactive_values = left'
+        with self.assertRaisesRegex(Failure, 'employeeType'):
+            self.read(man(KIM, 'kim'), man(LEE, 'lee'), more=gone)
+        self.assertTrue(self.read(man(KIM, 'kim'), man(LEE, 'lee', employeeType='staff'), more=gone).people[0]['active'])
+
+    def test_a_login_of_two_people_gives_neither_a_group(self):
+        def one(guid, *logins):
+            return Entry(f'uid={guid.int},{BASE}', {'entryuuid': [str(guid).encode()], 'uid': [login.encode() for login in logins]})
+        group = Entry(f'cn=g,{BASE}', {'entryuuid': [str(USERS).encode()], 'memberuid': [b'kim', b'lee']})
+        everybody = [one(KIM, 'a', 'kim'), one(LEE, 'kim'), one(uuid.UUID(int=9), 'lee')]
+
+        class Ldap:
+            def search(self, _, text, __):
+                return [group] if text == people.GROUPS['ldap'] else everybody
+        with tempfile.TemporaryDirectory() as folder:
+            found = people.read(Ldap(), config(folder, usual(kind='ldap')), [str(USERS)])
+        self.assertEqual(found.groups[0]['members'], [str(uuid.UUID(int=9))])
+        self.assertTrue(any("'kim'" in note for note in found.notes))
 
     def test_not_read_is_not_empty(self):
         found = self.read(man(KIM, 'kim', title='부장'), man(LEE, 'lee'))

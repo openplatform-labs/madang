@@ -32,7 +32,7 @@ def read(ldap, settings, wanted):
     keys = {name: key for key, (name, _) in entries.items()}
     rows, more = describe(settings, entries, keys)
     find = groups_of_ad if settings.kind == 'ad' else groups_of_ldap
-    groups = find(ldap, settings, wanted, entries, keys)
+    groups = find(ldap, settings, wanted, entries, keys, notes)
     known = {group['id'] for group in groups}
     notes += more + [f'마당이 찾는 그룹이 없습니다: {key}' for key in wanted if key not in known]
     return Found(rows, groups, notes)
@@ -66,6 +66,11 @@ def describe(settings, entries, keys):
     """The rows for Madang. A field that nobody has was not read, most likely for lack of rights, and is left out: an empty
     one would empty it for everybody."""
     seen = {name for _, entry in entries.values() for name, values in entry.values.items() if values}
+    mark = settings.inactive_attribute
+    if entries and mark and mark.lower() not in seen:
+        # Most likely it may not be read. Then those who left would come back.
+        raise Failure(f'아무에게도 {mark}이(가) 없어 누가 떠났는지 알 수 없으므로 아무것도 보내지 않습니다. '
+                      '읽는 계정의 권한을 확인하십시오. 아직 아무도 쓰지 않는 속성이면 설정에서 빼 두십시오.')
     rows, notes, read_fields = [], [], []
     for name, sources in settings.fields.items():
         if not sources:
@@ -105,15 +110,16 @@ def is_active(settings, name, entry, now):
             return False
     if settings.kind != 'ad':
         return True
-    flags = number(entry, 'userAccountControl')
-    if flags is None:
-        raise Failure(f"'{entry.dn}'의 userAccountControl을 읽을 수 없습니다. 재직인지 알 수 없으므로 아무것도 보내지 않습니다.")
-    expires = number(entry, 'accountExpires')
-    is_over = expires not in (None, *NEVER) and expires / 10_000_000 - EPOCH_SECONDS <= now
+    # AD gives both to every user, so one that is missing may not be read.
+    flags, expires = number(entry, 'userAccountControl'), number(entry, 'accountExpires')
+    for name, value in (('userAccountControl', flags), ('accountExpires', expires)):
+        if value is None:
+            raise Failure(f"'{entry.dn}'의 {name}을(를) 읽을 수 없습니다. 재직인지 알 수 없으므로 아무것도 보내지 않습니다.")
+    is_over = expires not in NEVER and expires / 10_000_000 - EPOCH_SECONDS <= now
     return not flags & DISABLED and not is_over
 
 
-def groups_of_ad(ldap, settings, wanted, entries, keys):
+def groups_of_ad(ldap, settings, wanted, entries, keys, _):
     """AD follows groups in groups itself."""
     groups = []
     for key_ in wanted:
@@ -132,7 +138,7 @@ def groups_of_ad(ldap, settings, wanted, entries, keys):
     return groups
 
 
-def groups_of_ldap(ldap, settings, wanted, entries, keys):
+def groups_of_ldap(ldap, settings, wanted, entries, keys, notes):
     all_of = {}
     by_id = {}
     for entry in ldap.search(settings.base, GROUPS['ldap'], [settings.id, *MEMBERS, 'memberUid']):
@@ -141,7 +147,10 @@ def groups_of_ldap(ldap, settings, wanted, entries, keys):
         by_id[same(key(entry, settings))] = name
     logins = {}
     for key_, (_, entry) in entries.items():
-        logins[first(entry, settings.fields['login'])] = key_
+        for source in settings.fields['login']:
+            for value in entry.values.get(source.lower(), []):
+                logins.setdefault(text(entry, value), set()).add(key_)
+    shared = set()
     groups = []
     for key_ in wanted:
         if same(key_) not in by_id:
@@ -159,9 +168,14 @@ def groups_of_ldap(ldap, settings, wanted, entries, keys):
                 # A group that has to have somebody is often given an empty name.
                 open_ += [names.parse(text(entry, value)) for value in entry.values.get(kind, []) if value]
             for login in entry.values.get('memberuid', []):
-                if text(entry, login) in logins:
-                    members.add(logins[text(entry, login)])
+                found = logins.get(text(entry, login), set())
+                if len(found) > 1:
+                    # Nobody knows whom it means, and it may give rights.
+                    shared.add(text(entry, login))
+                else:
+                    members |= found
         groups.append({'id': key_, 'members': sorted(members)})
+    notes += [f"로그인 '{login}'이(가) 여러 명이어서 memberUid로는 아무도 그룹에 넣지 않았습니다." for login in sorted(shared)]
     return groups
 
 
