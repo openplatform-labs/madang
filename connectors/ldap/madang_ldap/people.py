@@ -28,28 +28,32 @@ class Found:
 
 def read(ldap, settings, wanted):
     """`wanted` are the ids of groups that Madang asks for."""
-    entries, notes = people(ldap, settings)
+    entries, holders, notes = people(ldap, settings)
     keys = {name: key for key, (name, _) in entries.items()}
     rows, more = describe(settings, entries, keys)
     find = groups_of_ad if settings.kind == 'ad' else groups_of_ldap
-    groups = find(ldap, settings, wanted, entries, keys, notes)
+    groups = find(ldap, settings, wanted, keys, holders, notes)
     known = {group['id'] for group in groups}
     notes += more + [f'마당이 찾는 그룹이 없습니다: {key}' for key in wanted if key not in known]
     return Found(rows, groups, notes)
 
 
 def people(ldap, settings):
-    """By id, each with its name and its entry."""
+    """By id, each with its name and its entry. Then who has which `uid`, also of those who are left out."""
     asked = {settings.id, *[name for all_of in settings.fields.values() for name in all_of]}
+    if settings.kind == 'ldap':
+        asked.add('uid')
     if settings.kind == 'ad':
         asked |= {'userAccountControl', 'accountExpires'}
     if settings.inactive_attribute:
         asked.add(settings.inactive_attribute)
     out = [names.parse(base) for base in settings.exclude]
-    entries, nameless = {}, 0
+    entries, holders, nameless = {}, {}, 0
     for base in settings.people:
         for entry in ldap.search(base, settings.filter, sorted(asked)):
             name = names.parse(entry.dn)
+            for uid in entry.values.get('uid', []):
+                holders.setdefault(text(entry, uid), set()).add(name)
             if any(names.is_below(name, base) for base in out):
                 continue
             if not entry.values.get(settings.id.lower()):
@@ -59,7 +63,7 @@ def people(ldap, settings):
                 nameless += 1
                 continue
             entries.setdefault(key(entry, settings), (name, entry))
-    return entries, [f'로그인이 없는 {nameless}명은 뺐습니다.'] if nameless else []
+    return entries, holders, [f'로그인이 없는 {nameless}명은 뺐습니다.'] if nameless else []
 
 
 def describe(settings, entries, keys):
@@ -119,7 +123,7 @@ def is_active(settings, name, entry, now):
     return not flags & DISABLED and not is_over
 
 
-def groups_of_ad(ldap, settings, wanted, entries, keys, _):
+def groups_of_ad(ldap, settings, wanted, keys, *_):
     """AD follows groups in groups itself."""
     groups = []
     for key_ in wanted:
@@ -138,18 +142,13 @@ def groups_of_ad(ldap, settings, wanted, entries, keys, _):
     return groups
 
 
-def groups_of_ldap(ldap, settings, wanted, entries, keys, notes):
+def groups_of_ldap(ldap, settings, wanted, keys, holders, notes):
     all_of = {}
     by_id = {}
     for entry in ldap.search(settings.base, GROUPS['ldap'], [settings.id, *MEMBERS, 'memberUid']):
         name = names.parse(entry.dn)
         all_of[name] = entry
         by_id[same(key(entry, settings))] = name
-    logins = {}
-    for key_, (_, entry) in entries.items():
-        for source in settings.fields['login']:
-            for value in entry.values.get(source.lower(), []):
-                logins.setdefault(text(entry, value), set()).add(key_)
     shared = set()
     groups = []
     for key_ in wanted:
@@ -168,14 +167,15 @@ def groups_of_ldap(ldap, settings, wanted, entries, keys, notes):
                 # A group that has to have somebody is often given an empty name.
                 open_ += [names.parse(text(entry, value)) for value in entry.values.get(kind, []) if value]
             for login in entry.values.get('memberuid', []):
-                found = logins.get(text(entry, login), set())
+                # Always a `uid`, whatever the login in Madang is taken from.
+                found = holders.get(text(entry, login), set())
                 if len(found) > 1:
                     # Nobody knows whom it means, and it may give rights.
                     shared.add(text(entry, login))
                 else:
-                    members |= found
+                    members |= {keys[name] for name in found if name in keys}
         groups.append({'id': key_, 'members': sorted(members)})
-    notes += [f"로그인 '{login}'이(가) 여러 명이어서 memberUid로는 아무도 그룹에 넣지 않았습니다." for login in sorted(shared)]
+    notes += [f"uid '{login}'이(가) 여러 명이어서 memberUid로는 아무도 그룹에 넣지 않았습니다." for login in sorted(shared)]
     return groups
 
 

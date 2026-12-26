@@ -194,19 +194,25 @@ class People(unittest.TestCase):
             self.read(man(KIM, 'kim'), man(LEE, 'lee'), more=gone)
         self.assertTrue(self.read(man(KIM, 'kim'), man(LEE, 'lee', employeeType='staff'), more=gone).people[0]['active'])
 
-    def test_a_login_of_two_people_gives_neither_a_group(self):
-        def one(guid, *logins):
-            return Entry(f'uid={guid.int},{BASE}', {'entryuuid': [str(guid).encode()], 'uid': [login.encode() for login in logins]})
-        group = Entry(f'cn=g,{BASE}', {'entryuuid': [str(USERS).encode()], 'memberuid': [b'kim', b'lee']})
-        everybody = [one(KIM, 'a', 'kim'), one(LEE, 'kim'), one(uuid.UUID(int=9), 'lee')]
+    def test_a_uid_puts_only_its_one_holder_in_a_group(self):
+        def one(number, *uids, unit='ou=people', **more):
+            values = {'entryuuid': [str(uuid.UUID(int=number)).encode()], 'uid': [uid.encode() for uid in uids]}
+            return Entry(f'cn={number},{unit},{BASE}', {**values, **{name: [value.encode()] for name, value in more.items()}})
+        group = Entry(f'cn=g,{BASE}', {'entryuuid': [str(USERS).encode()], 'memberuid': [b'kim', b'lee', b'root', b'gone', b'robot']})
+        everybody = [
+            one(11, 'a', 'kim'), one(12, 'kim'),  # two have it
+            one(13, 'lee', mail='gone'), one(14, 'park', mail='root'),  # an address is no uid
+            one(15, 'choi', 'robot'), one(16, 'robot', unit='ou=service')]  # nor does it help to be like one who is left out
 
         class Ldap:
             def search(self, _, text, __):
                 return [group] if text == people.GROUPS['ldap'] else everybody
-        with tempfile.TemporaryDirectory() as folder:
-            found = people.read(Ldap(), config(folder, usual(kind='ldap')), [str(USERS)])
-        self.assertEqual(found.groups[0]['members'], [str(uuid.UUID(int=9))])
-        self.assertTrue(any("'kim'" in note for note in found.notes))
+        for login in ('uid', 'uid, mail', 'mail, uid'):
+            with self.subTest(login), tempfile.TemporaryDirectory() as folder:
+                more = f'[people]\nexclude = ou=service,{BASE}\n[fields]\nlogin = {login}'
+                found = people.read(Ldap(), config(folder, usual(kind='ldap', more=more)), [str(USERS)])
+                self.assertEqual(found.groups[0]['members'], [str(uuid.UUID(int=13))])
+                self.assertEqual(len([note for note in found.notes if 'memberUid' in note]), 2)
 
     def test_not_read_is_not_empty(self):
         found = self.read(man(KIM, 'kim', title='부장'), man(LEE, 'lee'))
