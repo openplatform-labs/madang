@@ -97,6 +97,7 @@ cargo build --release -p madang && node web/test/e2e-flow.mjs   # 문의에서 �
 | [docs/EMPLOYEES.md](docs/EMPLOYEES.md) | 사원 모듈과 AD/LDAP 동기화 설계 |
 | [connectors/ldap/README.md](connectors/ldap/README.md) | AD/LDAP의 사원을 마당에 보내는 프로그램 |
 | [docs/ADMIN.md](docs/ADMIN.md) | 관리 창구: 다른 포트, 로그인, 권한, 화면, 다른 프로그램이 부르는 관리 API |
+| [docs/PLATFORM.md](docs/PLATFORM.md) | 확장 전략: 무엇을 어디서 더하고, 무엇을 하지 않으며, 어떤 차례로 확인하는가 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MODULES.md](docs/MODULES.md) | 설계와 업무 모듈의 약속 |
 | [madang/crates/mkernel/GUIDE.md](madang/crates/mkernel/GUIDE.md), [madang/crates/mui/GUIDE.md](madang/crates/mui/GUIDE.md) | 새 모듈 만들기 |
 | [docs/CATALOG.md](docs/CATALOG.md), [madang/web/README.md](madang/web/README.md) | 화면 부품과 브라우저 쪽 |
