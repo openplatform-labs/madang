@@ -35,7 +35,7 @@ app_base ← app_hr, app_crm, app_stock, app_account ← app_sale, app_purchase,
 
 | 모듈 | 모델 | 상태(`mcalc::ledger`) |
 |---|---|---|
-| app_hr | `hr.department`, `hr.employee` | 없음(`working`, `left`) |
+| app_hr | `hr.department`, `hr.employee`, `hr.directory`, `hr.sync.run` | 없음(`working`, `left`; 동기화는 `receiving`, `waiting`, `applied`, `dropped`) |
 | app_crm | `crm.team`, `crm.stage`, `crm.tag`, `crm.lost_reason`, `crm.lead` | `Lead` |
 | app_stock | `stock.warehouse`, `stock.location`, `stock.lot`, `stock.quant`, `stock.transfer`, `stock.move`, `stock.move.line`, `stock.count`, `stock.reorder`, `stock.value` | `Transfer` |
 | app_account | `account.account`, `account.journal`, `account.tax`, `account.payment.term`, `account.move`, `account.move.line`, `account.payment`, `account.match`, `account.settings` | `Entry` |
@@ -53,6 +53,7 @@ app_base ← app_hr, app_crm, app_stock, app_account ← app_sale, app_purchase,
 
 - 사원은 계정이 아니다. 계정이 없는 사원이 있고, 계정을 주는 일은 시스템 관리자만 한다. 그러지 않으면 인사 담당자가 남의 권한에 손댈 수 있다.
 - 퇴사 처리는 사원을 남기고 계정을 막는다. 열려 있던 화면은 다음 요청에서 끝난다. 돌아와도 계정은 저절로 열리지 않는다. 다른 회사에 재직 중이면 계정은 열어 두고 떠난 회사만 뺀다.
+- AD/LDAP에서 온 것은 `app_hr::directory`가 비교하고 한 거래로 적용한다. 많은 사람이 권한을 잃게 되면 멈추고 승인을 기다린다. 같은 사람인지는 시스템 관리자만 정한다. [설계](EMPLOYEES.md)에 규칙이 있다.
 - 모든 사람은 동료의 회사 연락처까지만 본다. 사번, 직급, 입·퇴사일, 이력과 메모는 인사만 본다. 이력을 일부에게만 보이는 모델은 `history_for(..)`를 쓴다.
 - 생년월일, 주민등록번호, 집 주소, 개인 전화는 필드를 두지 않는다.
 

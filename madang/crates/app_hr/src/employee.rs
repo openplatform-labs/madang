@@ -5,6 +5,8 @@ mod account;
 mod leave;
 mod screens;
 
+pub(crate) use account::must_work_in;
+pub(crate) use leave::{companies_of, keep_companies};
 pub(crate) use screens::screens;
 
 use crate::{HR, KNOW_ACCOUNTS, MANAGER, department, refuse};
@@ -181,7 +183,7 @@ fn check_company(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     Ok(())
 }
 
-pub(super) fn only_one(ids: &[i64]) -> Res<i64> {
+pub(crate) fn only_one(ids: &[i64]) -> Res<i64> {
     match ids {
         [id] => Ok(*id),
         _ => Err(Error::Invalid("한 사람씩 처리해 주십시오.".to_string())),

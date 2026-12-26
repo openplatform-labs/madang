@@ -3,6 +3,7 @@
 
 pub mod demo;
 pub mod department;
+pub mod directory;
 pub mod employee;
 mod home;
 
@@ -29,6 +30,7 @@ pub fn register(b: &mut Builder) -> Res<()> {
     b.group(MANAGER, "인사 관리", &[HR]);
     department::register(b)?;
     employee::register(b)?;
+    directory::register(b)?;
     b.seed(seed);
     Ok(())
 }
@@ -36,6 +38,7 @@ pub fn register(b: &mut Builder) -> Res<()> {
 pub fn screens(s: &mut Screens) {
     employee::screens(s);
     department::screens(s);
+    directory::screens(s);
     home::screens(s);
 }
 

@@ -1,4 +1,4 @@
-use app_hr::employee;
+use app_hr::{directory, employee};
 use mbase::Res;
 use mkernel::*;
 
@@ -17,6 +17,13 @@ fn the_demo_has_people_with_and_without_accounts() -> Res<()> {
             tx.text(employee::MODEL, kim, "department_id.full_name")?,
             "영업부 / 영업1팀"
         );
+        // The made up directory waits, and proposes those who are here already.
+        let run = tx.find(directory::RUN, Domain::All)?.unwrap();
+        assert_eq!(tx.text(directory::RUN, run, "state")?, "waiting");
+        assert_eq!(tx.get(directory::RUN, run, "made")?, Value::Int(2));
+        assert_eq!(tx.get(directory::RUN, run, "held")?, Value::Int(8));
+        let may = tx.count(directory::ITEM, field("may_link").eq(true))?;
+        assert_eq!(may, 8);
         Ok(())
     })
 }

@@ -1,5 +1,7 @@
 //! The people of the invented company. Everything in it is made up.
 
+mod ad;
+
 use crate::{department, employee};
 use app_base::user;
 use mbase::{Error, Res};
@@ -150,7 +152,8 @@ const fn person(
 /// Fills a new installation once, with the demo of `app_base` below it. It comes after the demos that make users.
 pub fn load(tx: &mut Tx) -> Res<()> {
     app_base::demo::load(tx)?;
-    tx.seed_once("hr.demo", fill)
+    tx.seed_once("hr.demo", fill)?;
+    ad::load(tx)
 }
 
 /// An employee by name.

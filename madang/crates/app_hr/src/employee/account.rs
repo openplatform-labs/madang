@@ -116,7 +116,7 @@ fn company_of(tx: &mut Tx, id: i64) -> Res<i64> {
     company.ok_or_else(|| refuse("'회사'를 먼저 정해 주십시오."))
 }
 
-pub(super) fn must_work_in(tx: &mut Tx, account: i64, company: i64) -> Res<()> {
+pub(crate) fn must_work_in(tx: &mut Tx, account: i64, company: i64) -> Res<()> {
     let theirs = tx.links(user::MODEL, account, "company_ids")?;
     if theirs.contains(&company) {
         return Ok(());

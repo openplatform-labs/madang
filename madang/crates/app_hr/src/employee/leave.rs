@@ -107,7 +107,7 @@ fn end_access(tx: &mut Tx, id: i64) -> Res<Access> {
 }
 
 /// Where the person of this account works now.
-pub(super) fn companies_of(tx: &mut Tx, account: i64) -> Res<Vec<i64>> {
+pub(crate) fn companies_of(tx: &mut Tx, account: i64) -> Res<Vec<i64>> {
     let mut companies = Vec::new();
     for job in tx.search(MODEL, field("user_id").eq(account).and(working()))? {
         companies.extend(tx.link(MODEL, job, "company_id")?);
@@ -116,7 +116,7 @@ pub(super) fn companies_of(tx: &mut Tx, account: i64) -> Res<Vec<i64>> {
 }
 
 /// The account gets exactly these companies, and starts in `next` if its own one is no longer among them.
-pub(super) fn keep_companies(tx: &mut Tx, account: i64, these: Vec<i64>, next: i64) -> Res<()> {
+pub(crate) fn keep_companies(tx: &mut Tx, account: i64, these: Vec<i64>, next: i64) -> Res<()> {
     let first = tx.link(user::MODEL, account, "company_id")?;
     let first = first.filter(|one| these.contains(one)).unwrap_or(next);
     let vals = vals! { "company_id" => first, "company_ids" => vec![Cmd::Set(these)] };

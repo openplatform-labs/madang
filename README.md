@@ -53,7 +53,7 @@ cargo run --release -p madang -- --data ~/madang-data
 | 견적 요청, 발주와 승인, 보충 제안 | 전자세금계산서, 부가세 신고서, 은행 연결 |
 | 입고와 출고, 로트와 일련번호, 실사, 반품, 이동평균 원가 | 메일 보내기, PDF 만들기(브라우저의 인쇄를 쓴다), 첨부 파일 |
 | 송장, 수금과 지급, 외화, 부가세 집계, 재무제표 | 엑셀 가져오기와 내보내기 |
-| 사원과 부서, 입사와 퇴사 처리, 역할별 권한, 여러 회사, 바뀐 이력 | 회사 계정(AD/LDAP) 연결, 한국어가 아닌 화면, 실행 중에 모듈 더하기 |
+| 사원과 부서, 입사와 퇴사 처리, 역할별 권한, 여러 회사, 바뀐 이력 | 실제 AD/LDAP와 잇는 프로그램(받은 것을 비교하고 적용하는 부분은 있다), 회사 계정으로 로그인, 한국어가 아닌 화면, 실행 중에 모듈 더하기 |
 
 자료는 모두 메모리에 올려 두고 쓴다. 전표 줄 약 70만 개로 재어 보니 메모리는 0.8 GB, 시작은 3초였다.
 
@@ -68,7 +68,7 @@ cargo run --release -p madang -- --data ~/madang-data
 | 무엇 | 결과 |
 |---|---|
 | 컴파일 | 서버의 crate 15개 모두와 실행 파일을 진짜 Rattle 컴파일러로 만들었다. **이 빌드는 증명을 검사하지 않는다** |
-| 시험 | Rattle로 컴파일한 시험 1,324개가 모두 통과했다. 일부러 죽여 보는 시험처럼 Rattle로 돌릴 수 없는 몇 개는 빠진다 |
+| 시험 | Rattle로 컴파일한 시험 1,368개가 모두 통과했다. 일부러 죽여 보는 시험처럼 Rattle로 돌릴 수 없는 몇 개는 빠진다 |
 | 화면 | Rattle로 만든 프로그램에서 기본 화면 시험과 업무 흐름 여섯 가지(판매, 구매, 반품과 환불, 선급금, 외화, 입사와 퇴사)가 끝까지 됐다 |
 | **증명** | `ledger_core`의 함수 **다섯 개뿐이다**: 다음 번호(`next_number`), 차변과 대변이 같은가(`is_balanced`), 반올림(`split_half_up`), 남김없는 배분(`allocate`), 허용된 상태 변화(`can_move`) |
 
@@ -93,7 +93,7 @@ cargo build --release -p madang && node web/test/e2e-flow.mjs   # 문의에서 �
 |---|---|
 | [docs/FIRST_DAY.md](docs/FIRST_DAY.md) | 빈 회사로 시작하기 |
 | [madang/crates/madang/README.md](madang/crates/madang/README.md) | 옵션, 접속, 자료 폴더, 시작하지 못할 때 |
-| [docs/EMPLOYEES.md](docs/EMPLOYEES.md) | 사원 모듈과 AD/LDAP 동기화 설계(사원 모듈까지 만들었고, 동기화는 아직 없음) |
+| [docs/EMPLOYEES.md](docs/EMPLOYEES.md) | 사원 모듈과 AD/LDAP 동기화 설계(비교와 적용까지 만들었고, AD를 읽는 프로그램은 아직 없음) |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MODULES.md](docs/MODULES.md) | 설계와 업무 모듈의 약속 |
 | [madang/crates/mkernel/GUIDE.md](madang/crates/mkernel/GUIDE.md), [madang/crates/mui/GUIDE.md](madang/crates/mui/GUIDE.md) | 새 모듈 만들기 |
 | [docs/CATALOG.md](docs/CATALOG.md), [madang/web/README.md](madang/web/README.md) | 화면 부품과 브라우저 쪽 |

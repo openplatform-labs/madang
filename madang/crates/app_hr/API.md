@@ -3,10 +3,10 @@
 사원과 부서다. 사원은 계정(`res.users`)이 아니다. 로그인하지 않는 사원이 있고, 퇴사하면 계정은 막히지만 사원은 남는다.
 
 ```rust
-use app_hr::{HR, MANAGER, MODULE, demo, department, employee};
+use app_hr::{HR, MANAGER, MODULE, demo, department, directory, employee};
 ```
 
-`MODULE`은 `app_base` 다음에 둔다. 다른 업무 모듈은 이 crate를 모르고, 이 crate도 그들을 모른다. AD/LDAP 동기화는 아직 없다([설계](../../../docs/EMPLOYEES.md)).
+`MODULE`은 `app_base` 다음에 둔다. 다른 업무 모듈은 이 crate를 모르고, 이 crate도 그들을 모른다. AD/LDAP에서 받은 것을 비교하고 적용하는 일은 `directory`가 한다. AD를 읽어 보내는 프로그램은 아직 없다([설계](../../../docs/EMPLOYEES.md)).
 
 ## 권한
 
@@ -44,15 +44,42 @@ use app_hr::{HR, MANAGER, MODULE, demo, department, employee};
 | `link_account` | `user` | `base.system` | 있는 계정을 잇는다 |
 | `open_account` | `password`(해시) | `base.system` | 돌아온 사람의 계정을 연다. 그룹은 전의 것 그대로이고, 회사는 지금 재직 중인 곳만 남는다 |
 | `unlink_account` | | `base.system` | 계정을 뗀다. 계정은 그대로 남는다 |
+| `cut_link` | | `base.system` | AD와 끊는다. 값과 권한은 그대로 남는다. AD와 이은 사원에게만 있고, 그런 사원에게 `leave`와 `come_back`은 거절된다 |
 
 - 날짜는 오늘까지다. 프로그램이 뒷날 스스로 하는 일은 없다.
 - 자기 자신은 퇴사 처리할 수 없고, 시스템 관리자의 계정은 시스템 관리자만 막을 수 있다.
 - 한 번에 한 사람만 된다.
 
+## 동기화 `directory`
+
+| 모델 | 뜻 |
+|---|---|
+| `MODEL` `hr.directory` | 연결. 계정을 줄 그룹의 ID, 저절로 줄이는 한도 |
+| `RIGHT` `hr.directory.group` | AD 그룹과 마당 그룹. `base.system`이나 그것을 품은 그룹은 넣을 수 없다 |
+| `PERSON` `hr.directory.person` | AD의 사람과 사원. AD에서 온 값을 함께 적어 두고, 손으로 고치면 거절한다 |
+| `RUN` `hr.sync.run` | 한 번의 동기화. 행동은 `approve`, `drop`, `show_items` |
+| `ITEM` `hr.sync.item` | 사람마다 할 일. 행동은 `link` |
+
+모두 `base.system`만 본다. 받은 자료 그대로인 `PART`는 아무도 보지 못한다.
+
+```rust
+let run = directory::begin(tx, connection)?;
+directory::take(tx, run, Kind::People, 0, &people)?;  // 한 번에 1,000개까지. 같은 번호를 다시 보내면 바꾼다
+directory::take(tx, run, Kind::Groups, 0, &groups)?;
+let end = directory::finish(tx, run, 사람 수, 그룹 수)?;  // Broken, Same, Applied, Waiting
+```
+
+- 사람은 `id`, `login`, `active`와 있으면 `name`, `code`, `title`, `email`, `phone`, `department`, `company`, `manager`(상사의 `id`)다. 없는 값은 건드리지 않고, 빈 글은 지운다. 그룹은 `id`와 `members`다.
+- 매번 전체를 보낸다. 두 번 이어서 없는 사람은 퇴사한다.
+- `preview`는 `finish`가 할 일을 글로 주고 아무것도 바꾸지 않는다.
+- 네 함수는 권한을 묻지 않는다. 부르는 쪽이 보낸 이를 확인해야 한다.
+- `directory::plan::plan`은 저장소를 모르는 함수라서 자료 없이 시험할 수 있다.
+- 사용자에 `directory_group_ids`(동기화가 준 그룹)와 `closed_by_sync`(동기화가 막음)가 더해진다. 손으로 준 그룹과 손으로 막은 계정은 동기화가 바꾸지 않는다.
+
 ## 화면
 
-레일의 자리는 `base.people`(기준 정보 아래의 "사원과 부서")이다. 폼에서 쓰는 이름은 사원이 `main`, `job`, `report_ids`, 부서가 `main`, `child_ids`, `employee_ids`다. 떠난 사람이 상사나 부서장으로 남아 있으면 인사의 홈에 숫자가 나온다(`hr.lost_boss`, `hr.lost_head`).
+레일의 자리는 `base.people`(기준 정보 아래의 "사원과 부서")이다. 폼에서 쓰는 이름은 사원이 `main`, `job`, `report_ids`, 부서가 `main`, `child_ids`, `employee_ids`다. 떠난 사람이 상사나 부서장으로 남아 있으면 인사의 홈에 숫자가 나온다(`hr.lost_boss`, `hr.lost_head`). 시스템 관리자의 홈에는 승인할 동기화, 정할 사람, 비밀번호를 정할 사람, 하루 넘게 받지 못한 연결이 나온다.
 
 ## 체험 자료
 
-`demo::load(tx)`는 부서 여섯과 사원 아홉(한 명은 퇴사)을 만들고, 그때 있는 계정과 잇는다. 그래서 계정을 만드는 다른 모듈의 체험 자료보다 뒤에 부른다. `demo::employee(tx, 이름)`으로 찾는다.
+`demo::load(tx)`는 부서 여섯과 사원 아홉(한 명은 퇴사)을 만들고, 그때 있는 계정과 잇는다. 그래서 계정을 만드는 다른 모듈의 체험 자료보다 뒤에 부른다. `demo::employee(tx, 이름)`으로 찾는다. 승인을 기다리는 "모의 AD"의 첫 동기화도 만든다.

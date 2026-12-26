@@ -28,6 +28,9 @@ const product = {};
 /** Its last digit is one off. */
 const wrongNumber = partner.number.replace(/\d$/, digit => (Number(digit) + 1) % 10);
 
+// What a synchronization has written down is for nobody to change.
+const ONLY_READ = ['hr.sync.run', 'hr.sync.held'];
+
 await office.work({
   async 'a wrong password is refused, the right one opens the home screen'() {
     await boss.open('home');
@@ -61,6 +64,10 @@ await office.work({
       assert.ok(await boss.count('tr[data-id]'), `${name} is empty`);
       await boss.click('tr[data-id] td:not(.m-check)');
       await boss.shot(`${name}/read`);
+      if (ONLY_READ.includes(name)) {
+        assert.equal(await boss.count(boss.at('edit')), 0, `${name} can be changed`);
+        continue;
+      }
       await boss.press('edit');
       await boss.shot(`${name}/edit`);
       await boss.press('discard');

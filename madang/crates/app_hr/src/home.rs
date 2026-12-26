@@ -35,7 +35,7 @@ fn lost_head(tx: &mut Tx) -> Res<Option<StatValue>> {
     ))
 }
 
-fn some(count: usize, unit: &str, note: &str, location: &str) -> Option<StatValue> {
+pub(crate) fn some(count: usize, unit: &str, note: &str, location: &str) -> Option<StatValue> {
     (count > 0).then(|| StatValue {
         text: format!("{count}{unit}"),
         note: note.to_string(),
