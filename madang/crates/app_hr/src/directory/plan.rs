@@ -103,6 +103,7 @@ pub struct Account {
     pub login: String,
     pub texts: Texts,
     pub is_active: bool,
+    pub has_password: bool,
     pub is_admin: bool,
     /// Only what a synchronization has closed, a synchronization opens again.
     pub is_closed_by_sync: bool,
@@ -136,6 +137,8 @@ pub enum AccountStep {
     Close {
         leaves: bool,
     },
+    /// It was closed before the person left, and loses the password now.
+    Wipe,
     /// It stays for a job in the company `next`, but loses the one that the person leaves.
     Narrow {
         next: i64,
@@ -186,6 +189,9 @@ pub struct Step {
     pub is_sealed_anew: bool,
     /// For people, what changes.
     pub words: Vec<String>,
+    /// Those of them about the account. Only they stand in its history, since not everybody who reads that may know the
+    /// rest.
+    pub account_words: Vec<String>,
     /// What could not be done, and why.
     pub reasons: Vec<String>,
     pub candidate: Candidate,
@@ -215,6 +221,11 @@ impl Step {
                 AccountStep::Close { .. } | AccountStep::Narrow { .. }
             )
             || !self.take.is_empty()
+    }
+
+    fn tell_account(&mut self, words: String) {
+        self.words.push(words.clone());
+        self.account_words.push(words);
     }
 
     fn hold(&mut self, reason: String) {

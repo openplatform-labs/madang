@@ -164,6 +164,20 @@ fn a_first_day_to_come_keeps_the_job_but_not_the_account() {
     assert!(step.reasons[0].contains("'입사일'"));
 }
 
+/// The account may have been closed long before the person leaves.
+#[test]
+fn whoever_leaves_loses_the_password_of_a_closed_account_too() {
+    let (mut office, mut received) = world(3);
+    let account = office.accounts.get_mut(&11).unwrap();
+    account.is_active = false;
+    account.has_password = true;
+    person(&mut received, "k1").is_active = false;
+    assert_eq!(only(&plan(&office, &received)).access, AccountStep::Wipe);
+    // Once is enough.
+    office.accounts.get_mut(&11).unwrap().has_password = false;
+    assert_eq!(only(&plan(&office, &received)).access, AccountStep::Keep);
+}
+
 #[test]
 fn a_hand_closes_and_only_a_hand_opens() {
     let (mut office, received) = world(3);

@@ -132,6 +132,7 @@ fn accounts(tx: &mut Tx, employees: &BTreeMap<i64, Employee>) -> Res<BTreeMap<i6
         let account = Account {
             texts,
             is_active: tx.flag(user::MODEL, id, "active")?,
+            has_password: !tx.text(user::MODEL, id, "password")?.is_empty(),
             is_admin: login != user::SYSTEM_LOGIN
                 && groups.iter().any(|group| admins.contains(group)),
             login,

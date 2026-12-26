@@ -121,6 +121,7 @@ fn access(tx: &mut Tx, source: &str, step: &Step, employee: i64) -> Res<()> {
                 vals.put("password", "");
             }
         }
+        AccountStep::Wipe => vals.put("password", ""),
         AccountStep::Open => {
             vals.put("active", true);
             vals.put("closed_by_sync", false);
@@ -151,7 +152,7 @@ fn access(tx: &mut Tx, source: &str, step: &Step, employee: i64) -> Res<()> {
         || !step.give.is_empty()
         || !step.take.is_empty();
     if is_told {
-        let words = step.words.join("\n");
+        let words = step.account_words.join("\n");
         tx.post(user::MODEL, account, &format!("{source}\n{words}"))?;
     }
     Ok(())

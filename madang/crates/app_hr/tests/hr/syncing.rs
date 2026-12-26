@@ -187,6 +187,49 @@ fn who_is_disabled_leaves_at_once_and_comes_back() -> Res<()> {
     })
 }
 
+/// First out of the group for accounts, then out of the company, and back again.
+#[test]
+fn an_old_password_does_not_come_back() -> Res<()> {
+    let mut world = World::new()?;
+    let account = world.account("kim")?;
+    let office = &world.office;
+    office.system(|tx| tx.set("res.users", account, "password", "a hash"))?;
+    let password = || office.system(|tx| tx.text("res.users", account, "password"));
+    world.ad.quit(USERS, "id-kim");
+    assert_eq!(world.ad.send(office, world.directory)?, End::Applied);
+    assert_eq!(password()?, "a hash");
+    world.ad.man("id-kim").is_active = false;
+    assert_eq!(world.ad.send(office, world.directory)?, End::Applied);
+    assert_eq!(password()?, "");
+    assert_eq!(world.ad.send(office, world.directory)?, End::Same);
+    world.ad.man("id-kim").is_active = true;
+    world.ad.join(USERS, "id-kim");
+    assert_eq!(world.ad.send(office, world.directory)?, End::Applied);
+    assert!(office.is_active(account)?);
+    assert_eq!(password()?, "");
+    Ok(())
+}
+
+/// The number of an employee is for HR, and more people read the history of a user.
+#[test]
+fn the_history_of_an_account_tells_only_of_the_account() -> Res<()> {
+    let mut world = World::new()?;
+    let kim = world.ad.man("id-kim");
+    *kim = kim.clone().with("code", "SECRET-7").with("title", "차장");
+    kim.login = "kim2".to_string();
+    assert_eq!(world.send()?, End::Applied);
+    let account = world.account("kim")?;
+    world.office.system(|tx| {
+        let history = format!("{:?}", tx.history("res.users", account)?);
+        assert!(history.contains("로그인: kim → kim2"), "{history}");
+        assert!(
+            !history.contains("SECRET-7") && !history.contains("차장"),
+            "{history}"
+        );
+        Ok(())
+    })
+}
+
 #[test]
 fn who_is_gone_leaves_the_second_time() -> Res<()> {
     let mut world = World::new()?;

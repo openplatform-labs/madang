@@ -5,6 +5,7 @@ use super::plan::{AccountStep, Act, Plan, Received, plan};
 use super::{ITEM, MODEL, PART, RUN, apply, office, receive};
 use crate::refuse;
 use app_base::{SYSTEM, user};
+use mbase::crypto::{sha256, to_hex};
 use mbase::{Error, Res};
 use mkernel::*;
 
@@ -153,6 +154,7 @@ fn wait(tx: &mut Tx, run: i64, directory: i64, plan: &Plan) -> Res<End> {
             let vals = vals! {
                 "name" => tx.text(RUN, run, "name")?,
                 "started" => tx.datetime(RUN, run, "started")?,
+                "people" => tx.get(RUN, run, "people")?,
             };
             tx.write(RUN, &[*older], vals)?;
             tx.delete(RUN, &[run])?;
@@ -288,7 +290,7 @@ fn show_items(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
 fn held_mark(plan: &Plan) -> String {
     let held = plan.steps.iter().filter(|step| !step.reasons.is_empty());
     let held: Vec<String> = held
-        .map(|step| format!("{} {:?} {:?}", step.key, step.reasons, step.candidate))
+        .map(|step| format!("{:?}", (&step.key, &step.reasons, &step.candidate)))
         .collect();
     if held.is_empty() {
         String::new()
@@ -297,11 +299,8 @@ fn held_mark(plan: &Plan) -> String {
     }
 }
 
-/// A short number for a long text (FNV-1a). It only tells whether something is the same, and nobody gains by a mistake.
+/// Stands for a long text. What is in it comes from outside, so nobody may be able to make two with the same mark: an
+/// administrator would approve another plan than the one on the screen.
 fn mark(text: &str) -> String {
-    let start: u64 = 0xcbf2_9ce4_8422_2325;
-    let hash = text.bytes().fold(start, |hash, byte| {
-        (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3)
-    });
-    format!("{hash:x}")
+    to_hex(&sha256(text.as_bytes()))
 }

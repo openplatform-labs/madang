@@ -20,14 +20,18 @@ pub(super) fn end(office: &Office, step: &mut Step, employee: &Employee, leaves:
         Some((_, next)) if leaves && *next != employee.company => {
             if account.companies.contains(&employee.company) {
                 step.access = AccountStep::Narrow { next: *next };
-                step.words
-                    .push(format!("계정 '{}'에서 이 회사를 뺌", account.login));
+                step.tell_account(format!("계정 '{}'에서 이 회사를 뺌", account.login));
             }
         }
         Some(_) => {}
         None if account.is_active => {
             step.access = AccountStep::Close { leaves };
-            step.words.push(format!("계정 '{}'을 막음", account.login));
+            step.tell_account(format!("계정 '{}'을 막음", account.login));
+        }
+        None if leaves && account.has_password => {
+            // Whoever comes back must not log in with the old one.
+            step.access = AccountStep::Wipe;
+            step.tell_account(format!("계정 '{}'의 비밀번호를 지움", account.login));
         }
         None => {}
     }
@@ -63,7 +67,7 @@ pub(super) fn settle(
             Some(trouble) => step.hold(trouble),
             None => {
                 step.access = AccountStep::Create;
-                step.words.push(format!("계정 '{}'을 만듦", person.login));
+                step.tell_account(format!("계정 '{}'을 만듦", person.login));
                 let wanted = wanted(office, received, &step.key);
                 groups(office, step, &Account::default(), &wanted);
             }
@@ -77,18 +81,16 @@ pub(super) fn settle(
             return;
         }
         step.access = AccountStep::Open;
-        step.words
-            .push(format!("계정 '{}'을 다시 엶", account.login));
+        step.tell_account(format!("계정 '{}'을 다시 엶", account.login));
     } else if step.works == Some(true) && !account.companies.contains(&step.company) {
         step.access = AccountStep::Widen;
-        step.words
-            .push(format!("계정 '{}'에 이 회사를 다시 더함", account.login));
+        step.tell_account(format!("계정 '{}'에 이 회사를 다시 더함", account.login));
     }
     match trouble {
         Some(trouble) => step.hold(trouble),
         None if person.login != account.login => {
             let words = change("로그인", &account.login, &person.login);
-            step.words.push(words);
+            step.tell_account(words);
             let login = person.login.clone();
             step.account_texts.insert("login".to_string(), login);
         }
@@ -102,8 +104,7 @@ pub(super) fn settle(
         {
             step.account_texts.insert(name.to_string(), value.clone());
             if !step.texts.contains_key(name) {
-                step.words
-                    .push(format!("계정의 연락처를 사원과 맞춤: {value}"));
+                step.tell_account(format!("계정의 연락처를 사원과 맞춤: {value}"));
             }
         }
     }
@@ -156,9 +157,9 @@ fn groups(office: &Office, step: &mut Step, account: &Account, wanted: &BTreeSet
     };
     let (given, taken) = (named(&step.give), named(&step.take));
     if !given.is_empty() {
-        step.words.push(format!("권한을 줌: {given}"));
+        step.tell_account(format!("권한을 줌: {given}"));
     }
     if !taken.is_empty() {
-        step.words.push(format!("권한을 거둠: {taken}"));
+        step.tell_account(format!("권한을 거둠: {taken}"));
     }
 }
