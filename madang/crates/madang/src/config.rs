@@ -11,6 +11,10 @@ pub const USAGE: &str = "\
   --bind 주소        접속을 받을 IP 주소. (MADANG_BIND, 기본값 127.0.0.1)
   --port 번호        접속을 받을 포트. 0이면 빈 포트를 고른다. (MADANG_PORT, 기본값 8900)
   --host 이름        브라우저에서 접속할 때 쓰는 이름. 여러 번 적을 수 있다. (MADANG_HOSTS, 쉼표로 구분)
+  --admin-bind 주소  관리 창구가 접속을 받을 IP 주소. (MADANG_ADMIN_BIND, 기본값 127.0.0.1)
+  --admin-port 번호  관리 창구의 포트. (MADANG_ADMIN_PORT, 기본값 8901)
+  --admin-host 이름  관리 창구에 접속할 때 쓰는 이름. (MADANG_ADMIN_HOSTS, 쉼표로 구분)
+  --no-admin         관리 창구를 열지 않는다.
   --demo             처음 시작할 때 지어낸 회사의 자료를 넣는다. 쓰던 자료에는 넣지 않는다.
   --stop-with-stdin  표준 입력이 끝나면 하던 요청을 마치고 멈춘다.
   --new-admin-password
@@ -22,6 +26,8 @@ pub const USAGE: &str = "\
 ";
 
 const DATA: &str = "data";
+const PORT: u16 = 8900;
+const ADMIN_PORT: u16 = 8901;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Wish {
@@ -35,13 +41,23 @@ pub enum Wish {
 pub struct Config {
     pub data: String,
     pub assets: String,
+    /// Where the daily work is done.
+    pub office: Door,
+    /// Where the administration is, unless it stays closed. It never follows the options of the office: whoever opens that
+    /// to others hasn't opened this.
+    pub admin: Option<Door>,
+    /// Whether a new installation begins with an invented company, to try the program out.
+    pub wants_demo: bool,
+    pub stops_with_stdin: bool,
+}
+
+/// An address to listen at.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Door {
     pub bind: IpAddr,
     pub port: u16,
     /// Names of this server besides localhost and the address itself.
     pub hosts: Vec<String>,
-    /// Whether a new installation begins with an invented company, to try the program out.
-    pub wants_demo: bool,
-    pub stops_with_stdin: bool,
 }
 
 /// `args` without the name of the program. `var` gives a variable of the environment.
@@ -49,9 +65,17 @@ pub fn read<F: Fn(&str) -> Res<Option<String>>>(args: &[String], var: F) -> Res<
     let mut found = Texts {
         data: var("MADANG_DATA")?,
         assets: var("MADANG_ASSETS")?,
-        bind: var("MADANG_BIND")?,
-        port: var("MADANG_PORT")?,
-        hosts: Vec::new(),
+        office: DoorTexts {
+            bind: var("MADANG_BIND")?,
+            port: var("MADANG_PORT")?,
+            hosts: Vec::new(),
+        },
+        admin: DoorTexts {
+            bind: var("MADANG_ADMIN_BIND")?,
+            port: var("MADANG_ADMIN_PORT")?,
+            hosts: Vec::new(),
+        },
+        has_admin: true,
         wants_demo: false,
         stops_with_stdin: false,
     };
@@ -66,6 +90,10 @@ pub fn read<F: Fn(&str) -> Res<Option<String>>>(args: &[String], var: F) -> Res<
             ("--help" | "-h", None) => return Ok(Wish::Help),
             ("--demo", None) => {
                 found.wants_demo = true;
+                continue;
+            }
+            ("--no-admin", None) => {
+                found.has_admin = false;
                 continue;
             }
             ("--stop-with-stdin", None) => {
@@ -90,25 +118,35 @@ pub fn read<F: Fn(&str) -> Res<Option<String>>>(args: &[String], var: F) -> Res<
     if wants_password {
         return Ok(Wish::NewPassword(folder(found.data, DATA)?));
     }
-    if found.hosts.is_empty() {
-        let names = var("MADANG_HOSTS")?.unwrap_or_default();
-        found.hosts = names
-            .split(',')
-            .map(|name| name.trim().to_string())
-            .collect();
-        found.hosts.retain(|name| !name.is_empty());
+    if found.office.hosts.is_empty() {
+        found.office.hosts = names(var("MADANG_HOSTS")?);
+    }
+    if found.admin.hosts.is_empty() {
+        found.admin.hosts = names(var("MADANG_ADMIN_HOSTS")?);
     }
     Ok(Wish::Serve(found.check()?))
+}
+
+fn names(list: Option<String>) -> Vec<String> {
+    let list = list.unwrap_or_default();
+    let names = list.split(',').map(|name| name.trim().to_string());
+    names.filter(|name| !name.is_empty()).collect()
 }
 
 struct Texts {
     data: Option<String>,
     assets: Option<String>,
+    office: DoorTexts,
+    admin: DoorTexts,
+    has_admin: bool,
+    wants_demo: bool,
+    stops_with_stdin: bool,
+}
+
+struct DoorTexts {
     bind: Option<String>,
     port: Option<String>,
     hosts: Vec<String>,
-    wants_demo: bool,
-    stops_with_stdin: bool,
 }
 
 enum Place<'a> {
@@ -130,14 +168,47 @@ impl Texts {
         Some(match flag {
             "--data" => Place::One(&mut self.data),
             "--assets" => Place::One(&mut self.assets),
-            "--bind" => Place::One(&mut self.bind),
-            "--port" => Place::One(&mut self.port),
-            "--host" => Place::Many(&mut self.hosts),
+            "--bind" => Place::One(&mut self.office.bind),
+            "--port" => Place::One(&mut self.office.port),
+            "--host" => Place::Many(&mut self.office.hosts),
+            "--admin-bind" => Place::One(&mut self.admin.bind),
+            "--admin-port" => Place::One(&mut self.admin.port),
+            "--admin-host" => Place::Many(&mut self.admin.hosts),
             _ => return None,
         })
     }
 
     fn check(self) -> Res<Config> {
+        let office = self.office.check(PORT, "--host")?;
+        let admin = if self.has_admin {
+            Some(self.admin.check(ADMIN_PORT, "--admin-host")?)
+        } else {
+            None
+        };
+        // With different addresses the system might even allow it, and which one answers would be a matter of luck.
+        if let Some(admin) = &admin
+            && admin.port == office.port
+            && admin.port != 0
+        {
+            return Err(refuse(&format!(
+                "{}: 업무 창구와 관리 창구의 포트가 같습니다. --port나 --admin-port를 바꾸십시오.",
+                admin.port
+            )));
+        }
+        Ok(Config {
+            data: folder(self.data, DATA)?,
+            assets: folder(self.assets, "assets")?,
+            office,
+            admin,
+            wants_demo: self.wants_demo,
+            stops_with_stdin: self.stops_with_stdin,
+        })
+    }
+}
+
+impl DoorTexts {
+    /// `flag` is the option for its names.
+    fn check(self, usual_port: u16, flag: &str) -> Res<Door> {
         let bind = match &self.bind {
             None => IpAddr::V4(Ipv4Addr::LOCALHOST),
             Some(text) => text
@@ -145,7 +216,7 @@ impl Texts {
                 .map_err(|_| refuse(&format!("{text}: IP 주소가 아닙니다.")))?,
         };
         let port = match &self.port {
-            None => 8900,
+            None => usual_port,
             Some(text) => text
                 .parse()
                 .map_err(|_| refuse(&format!("{text}: 포트 번호가 아닙니다.")))?,
@@ -158,17 +229,13 @@ impl Texts {
         // Every name but these would be refused, and nobody could tell why.
         if bind.is_unspecified() && self.hosts.is_empty() {
             return Err(refuse(&format!(
-                "{bind}(으)로 열 때에는 브라우저에서 쓸 이름이나 주소를 --host로 알려 주십시오."
+                "{bind}(으)로 열 때에는 브라우저에서 쓸 이름이나 주소를 {flag}로 알려 주십시오."
             )));
         }
-        Ok(Config {
-            data: folder(self.data, DATA)?,
-            assets: folder(self.assets, "assets")?,
+        Ok(Door {
             bind,
             port,
             hosts: self.hosts,
-            wants_demo: self.wants_demo,
-            stops_with_stdin: self.stops_with_stdin,
         })
     }
 }

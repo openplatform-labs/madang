@@ -12,9 +12,9 @@ const running = new Set();
 
 export const work = mkdtempSync(join(tmpdir(), 'madang-check-'));
 
-/** `ready` gives the address of the server, `ended` its exit code or signal. */
+/** `ready` gives the address of the office, `admin` is that of the administration from then on, `ended` its exit code or signal. */
 export function start(args, env = {}) {
-  const usual = {PATH: process.env.PATH, MADANG_ASSETS: assets, MADANG_PORT: '0'};
+  const usual = {PATH: process.env.PATH, MADANG_ASSETS: assets, MADANG_PORT: '0', MADANG_ADMIN_PORT: '0'};
   const child = spawn(program, args, {env: {...usual, ...env}, stdio: ['pipe', 'pipe', 'pipe']});
   running.add(child);
   const it = {child, log: ''};
@@ -26,7 +26,9 @@ export function start(args, env = {}) {
     child.stderr.on('data', bytes => {
       it.log += bytes;
       const address = it.log.match(/ready at (http:\S+)\//);
-      if (address) done(address[1]);
+      if (!address) return;
+      it.admin = it.log.match(/administration at (http:\S+)\//)?.[1];
+      done(address[1]);
     });
     void it.ended.then(how => fail(new Error(`ended with ${how}: ${it.log}`)));
   });

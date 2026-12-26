@@ -24,6 +24,6 @@ pub use domain::{
     Domain, Op, Operand, Path, field, in_my_companies, in_my_companies_or_shared, me, my_companies,
     my_company, now, this, today,
 };
-pub use tx::{Ctx, Draft, DraftLine, Group, LogChange, LogEntry, Query, Savepoint, Tx};
+pub use tx::{Channel, Ctx, Draft, DraftLine, Group, LogChange, LogEntry, Query, Savepoint, Tx};
 pub use vals::{Cmd, Input, Vals};
 pub use value::Value;

@@ -47,7 +47,7 @@ fn somebody_can_always_manage_the_users() -> Res<()> {
 fn nobody_locks_themselves_out() -> Res<()> {
     let mut db = empty()?;
     let boss = db.run(&Ctx::system(), |tx| user(tx, "boss", &["base.system"]))?;
-    let own = db.run(&Ctx::user(boss), |tx| {
+    let own = db.run(&Ctx::admin(boss), |tx| {
         tx.set("res.users", boss, "active", false)
     });
     assert!(refusal(own).contains("자기 계정"));
@@ -94,7 +94,7 @@ fn staff_change_only_their_own_password() -> Res<()> {
     assert!(others.is_err());
     let forced = db.run(&Ctx::user(kim), act("reset_password", lee));
     assert!(matches!(forced, Err(Error::Access(_))), "{forced:?}");
-    db.run(&Ctx::user(boss), act("reset_password", lee))?;
+    db.run(&Ctx::admin(boss), act("reset_password", lee))?;
     let empty_hash = db.run(&Ctx::user(kim), |tx| {
         tx.run_action("res.users", "change_password", &[kim], &vals! {})
     });
@@ -109,7 +109,9 @@ fn staff_change_only_their_own_password() -> Res<()> {
         }
         Ok(())
     })?;
-    let peek = db.run(&Ctx::user(boss), |tx| tx.text("res.users", kim, "password"));
+    let peek = db.run(&Ctx::admin(boss), |tx| {
+        tx.text("res.users", kim, "password")
+    });
     assert!(matches!(peek, Err(Error::Access(_))));
     // Staff can't give themselves rights either.
     let raised = db.run(&Ctx::user(kim), |tx| {

@@ -1,5 +1,5 @@
 use super::{CATEGORY, MODEL, TEMPLATE};
-use crate::{PRODUCT_MANAGER, SYSTEM, USER, limit, refuse, unit};
+use crate::{PRODUCT_MANAGER, USER, limit, refuse, unit};
 use mbase::Res;
 use mkernel::*;
 
@@ -60,7 +60,6 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
         .on_change(&["variant_count"], go_with_last)
         .permit(USER, "r", Domain::All)
         .permit(PRODUCT_MANAGER, "crud", Domain::All)
-        .permit(SYSTEM, "crud", Domain::All)
         .restrict("crud", in_my_companies_or_shared())
         .logged()
         .done()

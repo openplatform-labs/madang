@@ -7,6 +7,7 @@ mod books;
 mod buying;
 #[cfg(test)]
 mod chance;
+mod channels;
 mod config;
 #[cfg(test)]
 mod counting;

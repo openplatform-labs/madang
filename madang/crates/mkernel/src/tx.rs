@@ -46,11 +46,22 @@ pub use search::Query;
 /// How deep writes, hooks and functions may call each other.
 const MAX_NESTING: usize = 32;
 
-/// Who asks, and in which company they work.
+/// Where a user has logged in. Each side has only its own part of the user's groups.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Channel {
+    /// The daily work: every group but the one of the administrators.
+    Office,
+    /// The administration: the groups of the administrators and of all users, and no other.
+    Admin,
+}
+
+/// Who asks, from where, and in which company they work.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Ctx {
     uid: i64,
     sudo: bool,
+    /// `None` is the program itself, whose groups all count.
+    channel: Option<Channel>,
     company: Option<i64>,
 }
 
@@ -60,14 +71,26 @@ impl Ctx {
         Ctx {
             uid: crate::system::SYSTEM_USER,
             sudo: true,
+            channel: None,
             company: None,
         }
     }
 
+    /// A user at the daily work. Even an administrator has no rights as such here.
     pub fn user(uid: i64) -> Ctx {
+        Ctx::at(Channel::Office, uid)
+    }
+
+    /// An administrator in the administration. Nobody else gets a transaction with it.
+    pub fn admin(uid: i64) -> Ctx {
+        Ctx::at(Channel::Admin, uid)
+    }
+
+    pub fn at(channel: Channel, uid: i64) -> Ctx {
         Ctx {
             uid,
             sudo: false,
+            channel: Some(channel),
             company: None,
         }
     }
@@ -87,6 +110,7 @@ pub struct Tx<'a> {
     work: Work,
     uid: i64,
     sudo: bool,
+    channel: Option<Channel>,
     company: Option<i64>,
     companies: Vec<i64>,
     now: DateTime,
@@ -158,6 +182,7 @@ impl<'a> Tx<'a> {
             work: Work::default(),
             uid: ctx.uid,
             sudo: true,
+            channel: ctx.channel,
             company: None,
             companies: Vec::new(),
             now,
@@ -189,6 +214,9 @@ impl<'a> Tx<'a> {
         }
         if !ctx.sudo && !self.flag("res.users", ctx.uid, "active")? {
             return Err(Error::Access("사용할 수 없는 계정입니다.".to_string()));
+        }
+        if ctx.channel == Some(Channel::Admin) && !self.is_admin(ctx.uid)? {
+            return Err(Error::Access("시스템 관리자만 할 수 있습니다.".to_string()));
         }
         self.company = self.link("res.users", ctx.uid, "company_id")?;
         self.companies = self.links("res.users", ctx.uid, "company_ids")?;

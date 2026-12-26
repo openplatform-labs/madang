@@ -113,6 +113,6 @@ fn old_rates(tx: &mut Tx) -> Res<Option<StatValue>> {
     step(
         &format!("{} 값", oldest.korean()),
         &format!("{}의 새 환율을 적으십시오.", names.join(", ")),
-        "list/res.currency",
+        "list/res.currency.rate",
     )
 }

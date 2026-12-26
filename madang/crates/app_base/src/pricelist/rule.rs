@@ -1,5 +1,5 @@
 use super::{MODEL, RULES};
-use crate::{COST, PRODUCT_MANAGER, SYSTEM, USER, limit, product, refuse, unit};
+use crate::{COST, PRODUCT_MANAGER, USER, limit, product, refuse, unit};
 use mbase::{Dec, Error, Res};
 use mcalc::price::{Adjustment, Base, Formula, Rule, Scope};
 use mkernel::*;
@@ -169,7 +169,6 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
             "crud",
             field("pricelist_id").allows(Access::Read),
         )
-        .permit(SYSTEM, "crud", field("pricelist_id").allows(Access::Read))
         .done()
 }
 

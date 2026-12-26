@@ -5,11 +5,11 @@ import {openOffice} from '../real/office.mjs';
 
 const ACCOUNT = {goods: '1210', receivable: '1110', payable: '2010', vatOwed: '2050', vatPaid: '1160'};
 
-/** `logins` are demo users. Gives the office with `team`, one person for each. */
+/** `logins` are demo users, and `root` is the user `admin` at the administration. Gives the office with `team`, one person for each. */
 export async function openTeam(name, logins) {
   const office = await openOffice(`flow/${name}`);
   const team = {};
-  for (const login of logins) team[login] = withWork(await office.person(login), office);
+  for (const login of logins) team[login] = withWork(await office.person(login, login === 'root' ? office.administration : office.address), office);
   return {office, team};
 }
 
@@ -20,7 +20,7 @@ function withWork(person, office) {
   const work = {
     async arrive() {
       await person.open('home');
-      await person.signIn(person.label, office.password);
+      await person.signIn(person.label === 'root' ? 'admin' : person.label, office.password);
       await person.shown('home');
     },
     /** Reads the home screen anew. */

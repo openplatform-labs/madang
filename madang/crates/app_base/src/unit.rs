@@ -5,7 +5,7 @@ mod seed;
 
 pub(crate) use screens::screens;
 
-use crate::{PRODUCT_MANAGER, SYSTEM, USER, refuse};
+use crate::{PRODUCT_MANAGER, USER, refuse};
 use mbase::{Dec, Res, Round};
 use mcalc::unit::{self, Unit};
 use mkernel::*;
@@ -60,7 +60,6 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
         .on_change(&["root_id", "size", "per"], keep_ratio)
         .permit(USER, "r", Domain::All)
         .permit(PRODUCT_MANAGER, "crud", Domain::All)
-        .permit(SYSTEM, "crud", Domain::All)
         .done()?;
     b.seed(seed::seed);
     Ok(())

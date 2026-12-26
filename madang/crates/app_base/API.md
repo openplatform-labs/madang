@@ -19,7 +19,7 @@ use app_base::{MODULE, PARTNER_MANAGER, PRODUCT_MANAGER, SYSTEM, USER};
 | `COST` `base.cost` | 상품의 `cost`, 공급처 가격, 원가에서 시작하는 가격 규칙을 본다. `PRODUCT_MANAGER`, 영업 관리, 구매, 장부 조회가 포함한다 |
 | `PARTNER_MANAGER` `base.partner_manager` | 거래처와 태그를 만들고 고치고 지운다 |
 | `PRODUCT_MANAGER` `base.product_manager` | 상품, 분류, 속성, 단위, 가격표, 공급처 가격을 만들고 고치고 지운다 |
-| `SYSTEM` `base.system` | 모두, 그리고 회사, 사용자, 통화, 환율, 국가, 번호, 권한 |
+| `SYSTEM` `base.system` | 관리 창구에서만: 회사와 그 주소, 사용자, 통화, 환율, 국가, 번호, 권한. 거래처, 상품, 가격은 고치지 못한다 |
 
 - 모듈의 관리자 그룹은 필요한 것을 포함하게 만든다: `b.group("sale.manager", "판매 관리", &["sale.user", PARTNER_MANAGER])`.
 - 첫 관리자를 모듈의 그룹에 넣는 일은 모듈의 seed에서 한다. 이름 있는 함수를 넘긴다.
@@ -114,7 +114,7 @@ s.change_form(partner::MODEL, |form| {
 `name`(코드), `full_name`, `symbol`, `rounding`(반올림 단위), `quote_units`, `active`, `rate_ids`, `rate_text`. 21개 통화가
 있고 처음에는 원만 켜져 있다. 회사의 통화가 되면 저절로 켜진다.
 
-환율 `res.currency.rate`는 "100엔 = 920.55원"처럼 적는다: `currency_id`, `date`, `units`, `value`, `company_id`. 회사마다 따로다.
+환율 `res.currency.rate`는 "100엔 = 920.55원"처럼 적는다: `currency_id`, `date`, `units`, `value`, `company_id`. 회사마다 따로다. `SYSTEM`이 고치고, 다른 모듈은 `RATES`를 `extend`해서 권한을 준다(`app_account`가 회계에게 준다). 목록은 `list/res.currency.rate`다.
 
 | 함수 | 뜻 |
 |---|---|

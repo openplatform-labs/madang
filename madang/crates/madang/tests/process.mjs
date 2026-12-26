@@ -2,6 +2,7 @@
 // Usage: node crates/madang/tests/process.mjs [PROGRAM [ASSETS]]
 import assert from 'node:assert/strict';
 import {existsSync, readFileSync, readdirSync, rmSync, statSync} from 'node:fs';
+import {request} from 'node:http';
 import {join} from 'node:path';
 import {run, start, work} from './running.mjs';
 
@@ -104,6 +105,46 @@ await run({
     assert.ok(it.log.includes('stopped'));
   },
 
+  async 'the administration has its own port, login and names'() {
+    const password = 'long enough';
+    const it = start(['--data', join(work, 'two'), '--stop-with-stdin', '--host', 'erp.example', '--admin-host', 'admin.example'], {MADANG_ADMIN_PASSWORD: password});
+    const office = await it.ready;
+    assert.ok(it.admin && it.admin !== office, it.log);
+    assert.equal((await fetch(`${it.admin}/health`)).status, 200);
+    const [one, other] = [await login(office, password), await login(it.admin, password)];
+    assert.ok(one.cookie.startsWith('madang_session=') && other.cookie.startsWith('madang_admin_session='));
+    const enters = async (address, cookie) => (await post(address, [], cookie)).text.includes('AppShell');
+    assert.ok(await enters(office, one.cookie) && await enters(it.admin, other.cookie));
+    assert.ok(!(await enters(it.admin, one.cookie)) && !(await enters(office, other.cookie)));
+    // `fetch` doesn't let anybody choose the host.
+    const ask = (address, host, headers = {}) => new Promise((done, fail) => {
+      const {hostname, port} = new URL(address);
+      const method = headers.Origin ? 'POST' : 'GET';
+      request({hostname, port, path: headers.Origin ? '/a2ui' : '/health', method, headers: {Host: host, ...headers}},
+        answer => { answer.resume(); done(answer.statusCode); }).on('error', fail).end(headers.Origin ? '{"messages":[],"metadata":{"rid":"o"}}' : undefined);
+    });
+    assert.equal(await ask(office, 'erp.example'), 200);
+    assert.equal(await ask(office, 'admin.example'), 421);
+    assert.equal(await ask(it.admin, 'admin.example'), 200);
+    assert.equal(await ask(it.admin, 'erp.example'), 421);
+    // A script on a page of the office may not call the administration, though the host is the same.
+    const from = origin => ask(it.admin, new URL(it.admin).host, {Origin: origin, 'X-Madang': '1', 'Content-Type': 'application/json'});
+    assert.equal(await from(it.admin), 200);
+    assert.equal(await from(office), 403);
+    it.child.stdin.end();
+    assert.equal(await it.ended, 0);
+    await assert.rejects(fetch(`${it.admin}/health`));
+  },
+
+  async 'the administration can stay closed'() {
+    const it = start(['--data', join(work, 'closed'), '--no-admin'], {MADANG_ADMIN_PASSWORD: 'long enough'});
+    const office = await it.ready;
+    assert.equal(it.admin, undefined);
+    assert.ok((await login(office, 'long enough')).cookie);
+    it.child.kill('SIGTERM');
+    await it.ended;
+  },
+
   async 'two programs never use the same data or the same port'() {
     const data = join(work, 'one');
     const first = start(['--data', data], {MADANG_ADMIN_PASSWORD: 'long enough'});
@@ -111,6 +152,8 @@ await run({
     assert.equal(await start(['--data', data]).ended, 1);
     const other = join(work, 'other');
     assert.equal(await start(['--data', other, '--port', new URL(address).port]).ended, 1);
+    assert.equal(await start(['--data', other, '--admin-port', new URL(first.admin).port]).ended, 1);
+    assert.equal(await start(['--data', other, '--admin-port', new URL(address).port]).ended, 1);
     assert.ok(!existsSync(other), 'it has left a folder behind');
     assert.equal((await fetch(`${address}/health`)).status, 200);
     first.child.kill('SIGTERM');
@@ -118,7 +161,7 @@ await run({
   },
 
   async 'a wrong option or a missing folder is told at once'() {
-    for (const args of [['--prot', '1'], ['--assets', join(work, 'nowhere')], ['--bind', '0.0.0.0']]) {
+    for (const args of [['--prot', '1'], ['--assets', join(work, 'nowhere')], ['--bind', '0.0.0.0'], ['--admin-bind', '0.0.0.0'], ['--port', '7003', '--admin-port', '7003']]) {
       const it = start(args);
       assert.equal(await it.ended, 1, args.join(' '));
       assert.ok(it.log.includes(' error '), args.join(' '));

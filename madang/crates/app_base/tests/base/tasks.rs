@@ -2,7 +2,7 @@
 
 use crate::setup::{dec, find, shop};
 use app_base::pricelist::{Want, price};
-use app_base::{PRODUCT_MANAGER, SYSTEM};
+use app_base::{PARTNER_MANAGER, PRODUCT_MANAGER, SYSTEM};
 use mbase::{Json, Res};
 use mkernel::*;
 use mui::place::Place;
@@ -120,16 +120,20 @@ fn a_price_list_gets_a_rule_without_leaving_it() -> Res<()> {
 #[test]
 fn what_is_missing_on_a_fresh_start_stands_on_the_home_screen() -> Res<()> {
     let app = mui::testing::open(&[app_base::MODULE])?;
-    let boss = user(&app, "boss", &[SYSTEM])?;
-    let mut browser = Browser::of(&app, boss)?;
+    let boss = user(&app, "boss", &[SYSTEM, PARTNER_MANAGER, PRODUCT_MANAGER])?;
+    let admin = app.admin();
+    let mut browser = Browser::of(&admin, boss)?;
     browser.visit("home")?;
     let leads = |browser: &Browser, id: &str| text(browser, &format!("/stats/{id}/location"));
     assert!(leads(&browser, "base.company").starts_with("form/res.company/"));
+    let browser = Browser::of(&app, boss)?;
+    assert_eq!(leads(&browser, "base.company"), "");
     assert_eq!(leads(&browser, "base.partners"), "form/res.partner/new");
     assert_eq!(leads(&browser, "base.products"), "form/product.product/new");
     let app = shop()?;
-    let boss = user(&app, "boss", &[SYSTEM])?;
-    let mut browser = Browser::of(&app, boss)?;
+    let boss = user(&app, "boss", &[SYSTEM, PARTNER_MANAGER, PRODUCT_MANAGER])?;
+    let admin = app.admin();
+    let mut browser = Browser::of(&admin, boss)?;
     browser.visit("home")?;
     for id in ["base.company", "base.partners", "base.products"] {
         assert_eq!(leads(&browser, id), "", "{id}");

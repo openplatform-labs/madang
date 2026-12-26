@@ -15,7 +15,7 @@ use app_hr::{HR, MANAGER, MODULE, demo, department, directory, employee};
 | `base.user` | 재직 중인 사원의 이름, 부서, 직책, 상사, 회사 이메일과 전화를 본다. 이력과 메모는 보지 못한다 |
 | `HR` `hr.user` 인사 | 떠난 사람까지, 사번, 직급, 입사일, 퇴사일, 계정, 이력을 보고 고친다 |
 | `MANAGER` `hr.manager` 인사 관리 | 위에 더해 사원 더하기, 퇴사와 복귀, 부서 |
-| `base.system` | 사원의 계정을 만들고, 잇고, 떼고, 다시 연다. 인사 정보는 보지 못한다 |
+| `base.system` (관리 창구에서만) | 사원의 계정을 만들고, 잇고, 떼고, 다시 연다. 인사 정보는 보지 못한다 |
 
 첫 관리자는 `MANAGER`를 받는다. 전부터 쓰던 자료에서도 새 버전을 처음 시작할 때 받는다.
 
@@ -47,7 +47,7 @@ use app_hr::{HR, MANAGER, MODULE, demo, department, directory, employee};
 | `cut_link` | | `base.system` | AD와 끊는다. 값과 권한은 그대로 남는다. AD와 이은 사원에게만 있고, 그런 사원에게 `leave`와 `come_back`은 거절된다 |
 
 - 날짜는 오늘까지다. 프로그램이 뒷날 스스로 하는 일은 없다.
-- 자기 자신은 퇴사 처리할 수 없고, 시스템 관리자의 계정은 시스템 관리자만 막을 수 있다.
+- 자기 자신은 퇴사 처리할 수 없고, 시스템 관리자는 관리 창구에서 `시스템 관리자` 그룹을 뺀 다음에 퇴사 처리한다.
 - 한 번에 한 사람만 된다.
 
 ## 동기화 `directory`

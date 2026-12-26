@@ -58,8 +58,11 @@ fn everybody_opens_the_lists_but_not_those_that_are_guarded() -> Res<()> {
         assert!(rows(&browser) > 0, "{list} is empty");
         browser.save(env!("CARGO_TARGET_TMPDIR"), &format!("list_{list}"))?;
     }
-    let boss = user(&app, "boss", &[SYSTEM, PRODUCT_MANAGER])?;
+    let boss = user(&app, "boss", &[PRODUCT_MANAGER])?;
     let mut boss = Browser::of(&app, boss)?;
+    let door = app.admin();
+    let root = user(&app, "root", &[SYSTEM])?;
+    let mut root = Browser::of(&door, root)?;
     for list in GUARDED {
         let place = format!("list/{list}");
         browser.visit(&place)?;
@@ -67,9 +70,17 @@ fn everybody_opens_the_lists_but_not_those_that_are_guarded() -> Res<()> {
             browser.component("main", "table").is_none(),
             "a clerk sees {list}"
         );
-        boss.visit(&place)?;
-        assert!(rows(&boss) > 0, "{list} is empty");
-        boss.save(env!("CARGO_TARGET_TMPDIR"), &format!("list_{list}"))?;
+        // Costs belong to the business, and the rest to the administration.
+        let (one, other) = if *list == "product.supplierinfo" {
+            (&mut boss, &mut root)
+        } else {
+            (&mut root, &mut boss)
+        };
+        other.visit(&place)?;
+        assert!(other.component("main", "table").is_none(), "{list}");
+        one.visit(&place)?;
+        assert!(rows(one) > 0, "{list} is empty");
+        one.save(env!("CARGO_TARGET_TMPDIR"), &format!("list_{list}"))?;
     }
     Ok(())
 }
@@ -222,7 +233,8 @@ fn a_card_on_the_board_of_products_changes_the_category() -> Res<()> {
 fn a_company_says_what_comes_after_saving() -> Res<()> {
     let app = shop()?;
     let boss = user(&app, "boss", &[SYSTEM])?;
-    let mut browser = Browser::of(&app, boss)?;
+    let admin = app.admin();
+    let mut browser = Browser::of(&admin, boss)?;
     let is_shown = |browser: &Browser, section: &str| {
         let list = browser.component("main", "root")?.get("children")?.clone();
         Some(list.as_arr()?.iter().any(|id| id.as_str() == Some(section)))
@@ -239,7 +251,7 @@ fn a_company_says_what_comes_after_saving() -> Res<()> {
 #[test]
 fn a_company_is_asked_for_where_there_are_several() -> Res<()> {
     let app = shop()?;
-    let boss = user(&app, "boss", &[SYSTEM])?;
+    let boss = user(&app, "boss", &[PRODUCT_MANAGER])?;
     let mut browser = Browser::of(&app, boss)?;
     let place = "form/product.pricelist/new";
     browser.visit(place)?;
@@ -260,7 +272,8 @@ fn a_company_is_asked_for_where_there_are_several() -> Res<()> {
 fn the_rules_are_in_words() -> Res<()> {
     let app = shop()?;
     let boss = user(&app, "boss", &[SYSTEM])?;
-    let mut browser = Browser::of(&app, boss)?;
+    let admin = app.admin();
+    let mut browser = Browser::of(&admin, boss)?;
     browser.visit("list/ir.access?q=res.partner/")?;
     let words = column(&browser, "what");
     assert!(words.iter().any(|word| word == "거래처"), "{words:?}");

@@ -272,3 +272,102 @@ fn the_database_is_free_while_passwords_are_checked() -> Res<()> {
     assert_eq!(said, "계정이나 비밀번호가 맞지 않습니다.");
     Ok(())
 }
+
+/// Two channels with one administrator, who is a clerk as well.
+fn two_channels() -> Res<(crate::office::Office, App, i64)> {
+    let office = office()?;
+    let admin = office.app.admin();
+    let root = user(&office.app, "root", &["base.system", "office.clerk"])?;
+    Ok((office, admin, root))
+}
+
+#[test]
+fn a_session_of_one_channel_is_none_in_the_other() -> Res<()> {
+    let (office, admin, root) = two_channels()?;
+    for (own, other) in [(&office.app, &admin), (&admin, &office.app)] {
+        let cookie = own.open_session(root)?;
+        let (name, token) = cookie.split_once('=').unwrap();
+        let other_cookie = other.open_session(root)?;
+        let (other_name, _) = other_cookie.split_once('=').unwrap();
+        assert_ne!(name, other_name);
+        // A browser sends both to both ports. Under the other name the token is worth nothing either.
+        for (cookie, enters_own, enters_other) in [
+            (cookie.clone(), true, false),
+            (format!("{other_name}={token}"), false, false),
+            (format!("{cookie}; {other_cookie}"), true, true),
+        ] {
+            for (app, enters) in [(own, enters_own), (other, enters_other)] {
+                let body = r#"{"messages":[],"metadata":{"rid":"a"}}"#;
+                let mut request = Request::new(Method::Post, "/a2ui", body);
+                request.headers.add("Cookie", &cookie);
+                let answer = String::from_utf8_lossy(app.respond(&request).body()).to_string();
+                assert_eq!(answer.contains("AppShell"), enters, "{cookie}");
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn the_administration_does_not_say_whose_password_was_right() -> Res<()> {
+    let (_office, admin, _) = two_channels()?;
+    let mut browser = Browser::new(&admin);
+    browser.start()?;
+    let wrong = enter(&mut browser, "clerk", "guess")?;
+    let right = enter(&mut browser, "clerk", "clerkclerk")?;
+    assert_eq!(wrong, "계정이나 비밀번호가 맞지 않습니다.");
+    assert_eq!(right, wrong);
+    assert_eq!(enter(&mut browser, "root", "rootroot")?, "");
+    assert!(browser.has("shell"));
+    Ok(())
+}
+
+#[test]
+fn guesses_at_both_channels_are_counted_together() -> Res<()> {
+    let (office, admin, _) = two_channels()?;
+    let mut one = Browser::new(&office.app);
+    let mut other = Browser::new(&admin);
+    one.start()?;
+    other.start()?;
+    for _ in 0..3 {
+        enter(&mut one, "root", "guess")?;
+    }
+    for _ in 0..2 {
+        enter(&mut other, "root", "guess")?;
+    }
+    assert!(enter(&mut one, "root", "rootroot")?.starts_with(MANY));
+    assert!(enter(&mut other, "root", "rootroot")?.starts_with(MANY));
+    Ok(())
+}
+
+#[test]
+fn a_new_password_ends_the_sessions_at_both_channels() -> Res<()> {
+    let (office, admin, root) = two_channels()?;
+    let mut one = Browser::of(&office.app, root)?;
+    let mut other = Browser::of(&admin, root)?;
+    let hash = password::hash("another one", HASH_ROUNDS)?;
+    office.app.run(&Ctx::system(), |tx| {
+        tx.set("res.users", root, "password", hash.as_str())
+    })?;
+    for browser in [&mut one, &mut other] {
+        browser.visit("home")?;
+        assert_eq!(browser.status, 401);
+    }
+    Ok(())
+}
+
+#[test]
+fn without_the_group_only_the_session_of_the_administration_ends() -> Res<()> {
+    let (office, admin, root) = two_channels()?;
+    let mut one = Browser::of(&office.app, root)?;
+    let mut other = Browser::of(&admin, root)?;
+    office.app.run(&Ctx::system(), |tx| {
+        let system = tx.xid("group/base.system")?;
+        tx.set("res.users", root, "group_ids", vec![Cmd::Unlink(system)])
+    })?;
+    other.visit("home")?;
+    assert_eq!(other.status, 401);
+    one.visit("home")?;
+    assert_eq!(one.status, 200);
+    Ok(())
+}

@@ -86,7 +86,7 @@ fn end_access(tx: &mut Tx, id: i64) -> Res<Access> {
         }
         if !may_end_all && user::members(tx, SYSTEM)?.contains(&account) {
             return Err(refuse(
-                "시스템 관리자의 퇴사는 다른 시스템 관리자가 처리해야 합니다.",
+                "시스템 관리자입니다. 관리 창구에서 먼저 시스템 관리자 그룹을 빼 주십시오.",
             ));
         }
         if let Some(next) = next {

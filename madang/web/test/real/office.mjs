@@ -21,15 +21,16 @@ export async function openOffice(name, options = ['--demo']) {
   const people = [];
   const servers = [start(args, {MADANG_ADMIN_PASSWORD: password})];
   const address = await servers[0].ready;
+  const administration = servers[0].admin;
 
   const office = {
-    out, password, address,
+    out, password, address, administration,
     get server() { return servers.at(-1); },
-    /** Someone at a browser of their own. */
-    async person(label) {
+    /** Someone at a browser of their own, at the office or at the administration. */
+    async person(label, at = address) {
       const page = await launch(join(work, `chrome-${label}`));
       const answers = await record(page, join(out, 'messages', label));
-      const person = {label, page, answers, ...hands(page, address, out)};
+      const person = {label, page, answers, ...hands(page, at, out)};
       people.push(person);
       await page.size(1280);
       await page.scheme('light');
@@ -39,7 +40,7 @@ export async function openOffice(name, options = ['--demo']) {
     async restart(how = 'SIGKILL') {
       office.server.child.kill(how);
       await office.server.ended;
-      servers.push(start([...args, '--port', new URL(address).port]));
+      servers.push(start([...args, '--port', new URL(address).port, '--admin-port', new URL(administration).port]));
       await office.server.ready;
     },
     /** No server has logged an error or a warning. */

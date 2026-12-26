@@ -1,5 +1,5 @@
 use super::CATEGORY;
-use crate::{PRODUCT_MANAGER, SYSTEM, USER};
+use crate::{PRODUCT_MANAGER, USER};
 use mbase::Res;
 use mkernel::*;
 
@@ -28,7 +28,6 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
         )
         .permit(USER, "r", Domain::All)
         .permit(PRODUCT_MANAGER, "crud", Domain::All)
-        .permit(SYSTEM, "crud", Domain::All)
         .done()
 }
 

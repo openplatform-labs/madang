@@ -36,8 +36,12 @@ enum Way {
     Press,
 }
 
+/// The administrator, who also has every role in the office, at the administration.
+const ADMINISTRATION: &str = "administration";
+
 struct Office {
     app: App,
+    admin: App,
 }
 
 impl Office {
@@ -50,7 +54,11 @@ impl Office {
     }
 
     fn crawl(&self, login: &str, way: Way) -> Res<Seen> {
-        let browser = Browser::of(&self.app, self.user(login)?)?;
+        let browser = if login == ADMINISTRATION {
+            Browser::of(&self.admin, self.user("admin")?)?
+        } else {
+            Browser::of(&self.app, self.user(login)?)?
+        };
         let words = [SECRETS[0].word, "7654321"];
         let mut crawler = Crawler::new(browser, &words);
         let last = |model: &str| -> Res<i64> {
@@ -73,7 +81,8 @@ type Story = fn(&Office, &Secret) -> Res<()>;
 fn office(secret: &Secret, story: Story) -> Res<Office> {
     let app = open(modules::ALL)?;
     app.run(&Ctx::system(), modules::load_demo)?;
-    let office = Office { app };
+    let admin = app.admin();
+    let office = Office { app, admin };
     story(&office, secret)?;
     Ok(office)
 }
@@ -170,7 +179,11 @@ fn pay(office: &Office, invoice: Domain, secret: &Secret) -> Res<()> {
 
 #[test]
 fn the_sale_of_somebody_else() -> Res<()> {
-    nothing_shows(a_sale, "manager", &["sales", "stock", "purchase"])
+    nothing_shows(
+        a_sale,
+        "manager",
+        &["sales", "stock", "purchase", ADMINISTRATION],
+    )
 }
 
 fn a_purchase(office: &Office, secret: &Secret) -> Res<()> {

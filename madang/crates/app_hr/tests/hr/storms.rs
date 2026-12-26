@@ -181,7 +181,7 @@ fn settle(db: &mut Db, ad: &Ad, directory: i64) -> Res<bool> {
             // Whoever would lose the own account is refused, and somebody else has to do it.
             let may = run.is_some_and(|run| {
                 admins.iter().any(|admin| {
-                    let done = db.run(&Ctx::user(*admin), |tx| {
+                    let done = db.run(&Ctx::admin(*admin), |tx| {
                         tx.run_action(RUN, "approve", &[run], &vals! {})
                     });
                     done.is_ok()

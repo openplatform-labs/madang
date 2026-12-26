@@ -1,5 +1,5 @@
 use super::{MODEL, OPTION, TEMPLATE, category_path, extra_of};
-use crate::{COST, PRODUCT_MANAGER, SYSTEM, USER, limit, refuse, unit};
+use crate::{COST, PRODUCT_MANAGER, USER, limit, refuse, unit};
 use mbase::{Dec, Res};
 use mcalc::price::Item;
 use mkernel::*;
@@ -30,7 +30,7 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
             decimal("원가")
                 .shown_digits(2)
                 .tracked()
-                .groups(&[COST, SYSTEM])
+                .groups(&[COST])
                 .help("회사 통화로, 단위 하나의 값입니다."),
         )
         .field("weight", decimal("무게(kg)"))
@@ -85,7 +85,6 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
         .on_create(give_code)
         .permit(USER, "r", Domain::All)
         .permit(PRODUCT_MANAGER, "crud", Domain::All)
-        .permit(SYSTEM, "crud", Domain::All)
         .logged()
         .done()
 }

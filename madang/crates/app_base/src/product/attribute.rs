@@ -1,7 +1,7 @@
 //! What products can differ in, such as a color, with its values.
 
 use super::{ATTRIBUTE, OPTION, VALUE};
-use crate::{PRODUCT_MANAGER, SYSTEM, USER, limit, refuse};
+use crate::{PRODUCT_MANAGER, USER, limit, refuse};
 use mbase::Res;
 use mkernel::*;
 
@@ -30,7 +30,6 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
         .on_change(&["makes_variants"], keep_kind)
         .permit(USER, "r", Domain::All)
         .permit(PRODUCT_MANAGER, "crud", Domain::All)
-        .permit(SYSTEM, "crud", Domain::All)
         .done()?;
     b.model(VALUE, "속성 값")
         .field(
@@ -60,7 +59,6 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
         .on_change(&["attribute_id"], keep_attribute)
         .permit(USER, "r", Domain::All)
         .permit(PRODUCT_MANAGER, "crud", Domain::All)
-        .permit(SYSTEM, "crud", Domain::All)
         .done()
 }
 

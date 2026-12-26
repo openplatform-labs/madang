@@ -1,14 +1,15 @@
-//! What entries ask of their currencies.
+//! What entries ask of their currencies, and the rates, which the accountants note.
 
-use crate::{entry, refuse};
-use app_base::currency::MODEL;
+use crate::{USER, entry, refuse};
+use app_base::currency::{MODEL, RATES};
 use mbase::Res;
 use mkernel::*;
 
 pub(crate) fn register(b: &mut Builder) -> Res<()> {
     b.extend(MODEL)
         .on_change(&["rounding"], keep_rounding)
-        .done()
+        .done()?;
+    b.extend(RATES).permit(USER, "crud", Domain::All).done()
 }
 
 /// Amounts that are booked and those computed anew from their documents would no longer agree.

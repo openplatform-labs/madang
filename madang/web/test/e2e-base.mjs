@@ -7,6 +7,8 @@ import {openOffice} from './real/office.mjs';
 const office = await openOffice('real');
 const boss = await office.person('admin');
 const {page} = boss;
+/** The same administrator at the administration, with a login of its own. */
+const root = await office.person('root', office.administration);
 /** Someone who may change partners but not products, made by the first check that needs him. */
 let clerk;
 let clerkPassword = `check-${crypto.randomUUID()}`;
@@ -28,8 +30,50 @@ const product = {};
 /** Its last digit is one off. */
 const wrongNumber = partner.number.replace(/\d$/, digit => (Number(digit) + 1) % 10);
 
-// What a synchronization has written down is for nobody to change.
-const ONLY_READ = ['hr.sync.run', 'hr.sync.held'];
+// What the office only reads, though its administrator sits there.
+const NOT_IN_THE_OFFICE = ['res.currency', 'res.users'];
+// All that can be changed at the administration. What a synchronization has written down is for nobody to change.
+const ADMINISTERED = ['hr.directory', 'ir.access', 'ir.sequence', 'res.company', 'res.country', 'res.currency', 'res.currency.rate', 'res.groups', 'res.users'];
+
+/** Goes through all that the rail of this person offers. Gives the lists whose records can be changed, and the others. */
+async function walk(person, folder, least) {
+  const own = person.page;
+  // The base data is the last stage of the rail.
+  await person.click('.m-rail > ul > li:last-child > a');
+  await person.shot(`${folder}rail`, {full: false});
+  const folded = '.m-rail-group[aria-expanded="false"]';
+  assert.equal(await person.count('.m-rail-group[aria-expanded="true"]'), 1, 'only the group of this screen is open');
+  while (await person.count(folded)) await own.click(folded);
+  const places = await own.js(`[...document.querySelectorAll('.m-rail a.m-leaf')].map(a => a.getAttribute('href').slice(2))`);
+  assert.ok(places.length >= least, `only ${places}`);
+  await person.shot(`${folder}rail-open`, {full: false});
+  const changed = new Set(), read = new Set();
+  for (const place of places) {
+    const [kind, name] = place.split('?')[0].split('/');
+    await person.visit(place);
+    await person.shot(`${folder}${name}/${kind}`);
+    if (kind !== 'list') continue;
+    assert.ok(await person.count('tr[data-id]'), `${name} is empty`);
+    await person.click('tr[data-id] td:not(.m-check)');
+    await person.shot(`${folder}${name}/read`);
+    if (!(await person.count(person.at('edit')))) {
+      read.add(name);
+      continue;
+    }
+    changed.add(name);
+    await person.press('edit');
+    await person.shot(`${folder}${name}/edit`);
+    await person.press('discard');
+    assert.equal(await person.count('.m-actions'), 0, `${name} is still open for changes`);
+    await person.visit(place);
+    if (!(await person.count(person.at('new')))) continue;
+    await person.press('new');
+    await person.shot(`${folder}${name}/new`);
+    await person.press('discard');
+  }
+  person.quiet();
+  return {changed: [...changed].sort(), read: [...read].sort()};
+}
 
 await office.work({
   async 'a wrong password is refused, the right one opens the home screen'() {
@@ -47,37 +91,14 @@ await office.work({
   },
 
   async 'every screen opens, for reading, changing and making new'() {
-    // The base data is the last stage of the rail.
-    await boss.click('.m-rail > ul > li:last-child > a');
-    await boss.shot('rail', {full: false});
-    const folded = '.m-rail-group[aria-expanded="false"]';
-    assert.equal(await boss.count('.m-rail-group[aria-expanded="true"]'), 1, 'only the group of this screen is open');
-    while (await boss.count(folded)) await page.click(folded);
-    const places = await page.js(`[...document.querySelectorAll('.m-rail a.m-leaf')].map(a => a.getAttribute('href').slice(2))`);
-    assert.ok(places.length >= 18, `only ${places}`);
-    await boss.shot('rail-open', {full: false});
-    for (const place of places) {
-      const [kind, name] = place.split('?')[0].split('/');
-      await boss.visit(place);
-      await boss.shot(`${name}/${kind}`);
-      if (kind !== 'list') continue;
-      assert.ok(await boss.count('tr[data-id]'), `${name} is empty`);
-      await boss.click('tr[data-id] td:not(.m-check)');
-      await boss.shot(`${name}/read`);
-      if (ONLY_READ.includes(name)) {
-        assert.equal(await boss.count(boss.at('edit')), 0, `${name} can be changed`);
-        continue;
-      }
-      await boss.press('edit');
-      await boss.shot(`${name}/edit`);
-      await boss.press('discard');
-      assert.equal(await boss.count('.m-actions'), 0, `${name} is still open for changes`);
-      await boss.visit(place);
-      if (!(await boss.count(boss.at('new')))) continue;
-      await boss.press('new');
-      await boss.shot(`${name}/new`);
-      await boss.press('discard');
-    }
+    assert.deepEqual((await walk(boss, '', 18)).read, NOT_IN_THE_OFFICE);
+    await root.open('home');
+    await root.signIn('admin', office.password);
+    await root.shown('home');
+    await root.shot('admin/home');
+    const {changed, read} = await walk(root, 'admin/', 9);
+    assert.deepEqual(changed, ADMINISTERED);
+    assert.ok(!read.some(name => /^(sale|purchase|stock|account|crm)\./.test(name)), `${read}`);
     boss.quiet();
   },
 
@@ -231,11 +252,12 @@ await office.work({
     await boss.click('.m-group-row button');
     assert.ok(await boss.count('tr[data-id]'));
     await boss.shot('list/3-groups');
-    await boss.visit('list/ir.access');
-    const first = (await table(boss))[0];
-    await boss.click('[data-page="next"]');
-    assert.notEqual((await table(boss))[0], first);
-    await boss.shot('list/4-second-page');
+    await root.visit('list/ir.access');
+    const first = (await table(root))[0];
+    await root.click('[data-page="next"]');
+    assert.notEqual((await table(root))[0], first);
+    await root.shot('list/4-second-page');
+    root.quiet();
     boss.quiet();
   },
 
@@ -353,25 +375,25 @@ await office.work({
   },
 
   async 'a new person gets rights and a password, and sees only what is his'() {
-    await boss.visit('form/res.users/new');
-    await boss.fill({name: '나직원', login: 'clerk', email: 'clerk@mosang.example', group_ids: '거래처 관리'});
-    await boss.save();
-    await boss.saved('res.users');
+    await root.visit('form/res.users/new');
+    await root.fill({name: '나직원', login: 'clerk', email: 'clerk@mosang.example', group_ids: '거래처 관리'});
+    await root.save();
+    await root.saved('res.users');
     // As long as there is no password, the button stands in the warning that says so.
-    assert.equal(await boss.count(boss.at('run_reset_password')), 0);
-    await boss.click('m-notice button');
-    await boss.shows('dialog[open]');
-    await boss.shot('user/1-password', {full: false});
-    await page.click('dialog[open] input');
-    await page.type('short');
-    await boss.click('dialog[open] .m-button-primary');
-    assert.match(await boss.text('dialog[open] m-notice'), /8자 이상/);
-    await boss.shot('user/2-password-refused', {full: false});
-    await page.js(`document.querySelector('dialog[open] input').select()`);
-    await page.type(clerkPassword);
-    await boss.click('dialog[open] .m-button-primary');
-    await page.wait(`!document.querySelector('dialog[open]')`);
-    boss.quiet();
+    assert.equal(await root.count(root.at('run_reset_password')), 0);
+    await root.click('m-notice button');
+    await root.shows('dialog[open]');
+    await root.shot('user/1-password', {full: false});
+    await root.page.click('dialog[open] input');
+    await root.page.type('short');
+    await root.click('dialog[open] .m-button-primary');
+    assert.match(await root.text('dialog[open] m-notice'), /8자 이상/);
+    await root.shot('user/2-password-refused', {full: false});
+    await root.page.js(`document.querySelector('dialog[open] input').select()`);
+    await root.page.type(clerkPassword);
+    await root.click('dialog[open] .m-button-primary');
+    await root.page.wait(`!document.querySelector('dialog[open]')`);
+    root.quiet();
 
     clerk = await office.person('clerk');
     await clerk.open('home');

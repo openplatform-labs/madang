@@ -11,7 +11,7 @@ pub use price::{Want, currency_of, for_partner, price};
 pub(crate) use screens::screens;
 
 use crate::partner::{follow, must_follow};
-use crate::{PRODUCT_MANAGER, SYSTEM, USER, company, country, currency, partner, product, unit};
+use crate::{PRODUCT_MANAGER, USER, company, country, currency, partner, product, unit};
 use mbase::Res;
 use mkernel::*;
 
@@ -67,7 +67,6 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
         .search_by(&["name"])
         .permit(USER, "r", Domain::All)
         .permit(PRODUCT_MANAGER, "crud", Domain::All)
-        .permit(SYSTEM, "crud", Domain::All)
         .restrict("crud", in_my_companies_or_shared())
         .done()?;
     rule::register(b)?;

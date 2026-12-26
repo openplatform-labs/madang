@@ -236,7 +236,7 @@ fn some_fields_are_for_some_groups() {
     })
     .unwrap();
     // Nobody at all sees a password hash.
-    let admin = Ctx::user(shop.user("admin", &["base.system"]).unwrap());
+    let admin = Ctx::admin(shop.user("admin", &["base.system"]).unwrap());
     assert!(
         refused(shop.db.run(&admin, |tx| tx.get("res.users", 1, "password")))
             .starts_with("access:")
@@ -524,4 +524,74 @@ fn an_empty_link_is_named_before_the_right_that_follows_from_it() {
         .db
         .run(&clerk, |tx| tx.create("shop.line", foreign.clone()));
     assert!(refused(refusal).starts_with("access:"));
+}
+
+#[test]
+fn an_administrator_is_one_only_at_the_administration() {
+    let mut shop = Shop::new().unwrap();
+    let kim = shop.kim;
+    let both = shop.user("both", &["base.system", "shop.manager"]).unwrap();
+    let boss = shop.user("boss", &["shop.manager"]).unwrap();
+    let db = &mut shop.db;
+    db.run(&Ctx::user(both), |tx| {
+        assert!(!tx.has_group("base.system")?);
+        assert!(tx.has_group("shop.manager")? && tx.has_group("base.user")?);
+        assert!(!tx.may("ir.access", Access::Read)?);
+        assert!(!tx.may("res.users", Access::Update)?);
+        // Who may enter the administration is a fact, whoever asks.
+        assert!(tx.is_admin(both)? && !tx.is_admin(boss)?);
+        tx.get("shop.partner", kim, "limit").map(|_| ())
+    })
+    .unwrap();
+    db.run(&Ctx::admin(both), |tx| {
+        assert!(tx.has_group("base.system")? && tx.has_group("base.user")?);
+        assert!(!tx.has_group("shop.manager")? && !tx.has_group("shop.clerk")?);
+        assert!(tx.may("ir.access", Access::Update)?);
+        assert!(!tx.may("shop.partner", Access::Read)?);
+        assert!(!tx.may_see("shop.partner", "limit")?);
+        Ok(())
+    })
+    .unwrap();
+    assert!(refused(db.run(&Ctx::admin(boss), |_| Ok(()))).starts_with("access:"));
+}
+
+/// An administrator may have put the group into another one, or another one into the group.
+#[test]
+fn groups_within_groups_do_not_lead_around_the_channel() {
+    let mut shop = Shop::new().unwrap();
+    let boss = shop.user("boss", &["shop.manager"]).unwrap();
+    let root = shop.user("root", &["base.system"]).unwrap();
+    shop.run(|tx| {
+        let system = tx.xid("group/base.system")?;
+        let manager = tx.xid("group/shop.manager")?;
+        tx.set(
+            "res.groups",
+            manager,
+            "implied_ids",
+            vec![Cmd::Link(system)],
+        )?;
+        tx.set(
+            "res.groups",
+            system,
+            "implied_ids",
+            vec![Cmd::Link(manager)],
+        )
+    })
+    .unwrap();
+    for user in [boss, root] {
+        shop.db
+            .run(&Ctx::user(user), |tx| {
+                assert!(!tx.has_group("base.system")? && tx.has_group("shop.manager")?);
+                assert!(!tx.may("ir.access", Access::Read)?);
+                Ok(())
+            })
+            .unwrap();
+        shop.db
+            .run(&Ctx::admin(user), |tx| {
+                assert!(tx.has_group("base.system")? && !tx.has_group("shop.manager")?);
+                assert!(!tx.may("shop.partner", Access::Read)?);
+                Ok(())
+            })
+            .unwrap();
+    }
 }

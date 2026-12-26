@@ -10,7 +10,7 @@ pub use address::address_for;
 pub(crate) use follow::{follow, must_follow};
 pub(crate) use screens::screens;
 
-use crate::{PARTNER_MANAGER, SYSTEM, USER, country, refuse};
+use crate::{PARTNER_MANAGER, USER, country, refuse};
 use mbase::Res;
 use mkernel::*;
 
@@ -126,7 +126,6 @@ fn register_partner(b: &mut Builder) -> Res<()> {
         .on_change(&["active"], archive_below)
         .permit(USER, "r", Domain::All)
         .permit(PARTNER_MANAGER, "crud", Domain::All)
-        .permit(SYSTEM, "crud", Domain::All)
         .restrict("crud", in_my_companies_or_shared())
         .done()
 }

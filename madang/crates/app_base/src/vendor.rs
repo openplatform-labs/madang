@@ -4,9 +4,7 @@ mod screens;
 
 pub(crate) use screens::screens;
 
-use crate::{
-    COST, PRODUCT_MANAGER, SYSTEM, company, currency, limit, partner, product, refuse, unit,
-};
+use crate::{COST, PRODUCT_MANAGER, company, currency, limit, partner, product, refuse, unit};
 use mbase::{Date, Dec, Res};
 use mcalc::vendor::{self, Need, Offer};
 use mkernel::*;
@@ -109,13 +107,12 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
         .constraint(&["unit_id", "template_id.unit_id"], check_unit)
         .permit(COST, "r", Domain::All)
         .permit(PRODUCT_MANAGER, "crud", Domain::All)
-        .permit(SYSTEM, "crud", Domain::All)
         .restrict("crud", in_my_companies_or_shared())
         .done()?;
     b.extend(product::TEMPLATE)
         .field(
             "vendor_price_ids",
-            one2many("공급처 가격", MODEL, "template_id").groups(&[COST, SYSTEM]),
+            one2many("공급처 가격", MODEL, "template_id").groups(&[COST]),
         )
         .done()?;
     b.extend(partner::MODEL)

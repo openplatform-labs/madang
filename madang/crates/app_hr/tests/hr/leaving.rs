@@ -142,7 +142,7 @@ fn an_account_with_another_job_stays_open() -> Res<()> {
 
 /// Else the manager of HR could take a company away from those who give out the rights.
 #[test]
-fn an_administrator_with_another_job_is_let_go_by_another_one() -> Res<()> {
+fn an_administrator_with_another_job_keeps_the_companies() -> Res<()> {
     let office = Office::new()?;
     let other = office.second_company()?;
     let root = office.with_account("관리인", office.admin)?;
@@ -153,7 +153,7 @@ fn an_administrator_with_another_job_is_let_go_by_another_one() -> Res<()> {
         tx.create(employee::MODEL, vals)
     })?;
     let refused = refusal(office.leave_today(office.boss, root));
-    assert!(refused.starts_with("시스템 관리자의 퇴사"), "{refused}");
+    assert!(refused.starts_with("시스템 관리자입니다"), "{refused}");
     office.system(|tx| {
         assert_eq!(tx.links("res.users", office.admin, "company_ids")?.len(), 2);
         Ok(())
@@ -162,15 +162,27 @@ fn an_administrator_with_another_job_is_let_go_by_another_one() -> Res<()> {
 
 /// Else the manager of HR could take the program away from those who give out the rights.
 #[test]
-fn an_administrator_is_let_go_by_another_one() -> Res<()> {
+fn an_administrator_is_let_go_once_the_rights_are_gone() -> Res<()> {
     let office = Office::new()?;
     let root = office.with_account("관리인", office.admin)?;
     let refused = refusal(office.leave_today(office.boss, root));
-    assert!(refused.starts_with("시스템 관리자의 퇴사"), "{refused}");
+    assert!(refused.starts_with("시스템 관리자입니다"), "{refused}");
     assert!(office.is_active(office.admin)?);
     office.system(|tx| {
         assert_eq!(tx.text(employee::MODEL, root, "state")?, "working");
+        // Rights as an administrator don't help in the office.
         app_base::user::add_groups(tx, office.boss, &["base.system"])
+    })?;
+    assert!(office.leave_today(office.boss, root).is_err());
+    let first = office.system(|tx| tx.xid("base.admin"))?;
+    office.as_user(first, |tx| {
+        let system = tx.xid("group/base.system")?;
+        tx.set(
+            "res.users",
+            office.admin,
+            "group_ids",
+            vec![Cmd::Unlink(system)],
+        )
     })?;
     office.leave_today(office.boss, root)?;
     assert!(!office.is_active(office.admin)?);

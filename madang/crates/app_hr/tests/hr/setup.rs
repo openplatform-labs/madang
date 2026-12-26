@@ -7,6 +7,8 @@ use mui::testing::{Browser, user};
 /// One who only works here, one who looks after the people, their manager, and an administrator without rights in HR.
 pub struct Office {
     pub app: App,
+    /// The administration of the same office. Only `admin` works there, and only there.
+    pub admin_app: App,
     pub ann: i64,
     pub hr: i64,
     pub boss: i64,
@@ -21,6 +23,7 @@ impl Office {
         let boss = user(&app, "boss", &[MANAGER])?;
         let admin = user(&app, "root", &["base.user", "base.system"])?;
         Ok(Office {
+            admin_app: app.admin(),
             app,
             ann,
             hr,
@@ -30,12 +33,25 @@ impl Office {
     }
 
     pub fn browser(&self, user: i64) -> Res<Browser<'_>> {
+        if self.is_admin(user)? {
+            return Browser::of(&self.admin_app, user);
+        }
         Browser::of(&self.app, user)
+    }
+
+    /// Whether the user is one who sits at the administration in these tests.
+    fn is_admin(&self, user: i64) -> Res<bool> {
+        Ok(user == self.admin || user == self.system(|tx| tx.xid("base.admin"))?)
     }
 
     /// Runs as this user, as a request does.
     pub fn as_user<T, F: Fn(&mut Tx) -> Res<T>>(&self, user: i64, work: F) -> Res<T> {
-        self.app.run(&Ctx::user(user), work)
+        let ctx = if self.is_admin(user)? {
+            Ctx::admin(user)
+        } else {
+            Ctx::user(user)
+        };
+        self.app.run(&ctx, work)
     }
 
     pub fn system<T, F: Fn(&mut Tx) -> Res<T>>(&self, work: F) -> Res<T> {

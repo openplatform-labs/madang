@@ -8,12 +8,15 @@ use std::sync::{Arc, Mutex};
 const COOKIE: &str = "madang_session";
 /// Browsers take a cookie with this prefix only from this very host and only through https. Without it, another site under
 /// the same domain could sign the user in as someone else.
-const HOST_COOKIE: &str = "__Host-madang_session";
+const HOST_PREFIX: &str = "__Host-";
 const TOKEN_BYTES: usize = 32;
 const MAX_PER_USER: usize = 10;
 
 #[derive(Debug, Clone, Copy)]
 pub struct SessionRules {
+    /// The name of the cookie. Two servers on one host need two names, since browsers don't keep the cookies of two ports
+    /// apart: with one name, a login at one server would push out that at the other.
+    pub cookie: &'static str,
     /// Without a request for this long, a session ends.
     pub idle_secs: i64,
     /// However much it is used, a session ends after this.
@@ -25,6 +28,7 @@ pub struct SessionRules {
 impl Default for SessionRules {
     fn default() -> SessionRules {
         SessionRules {
+            cookie: COOKIE,
             idle_secs: 8 * 3600,
             total_secs: 24 * 3600,
             is_https: false,
@@ -75,7 +79,7 @@ impl Sessions {
         let token = to_hex(&random_bytes(TOKEN_BYTES)?);
         let now = self.clock.now();
         let mut table = lock(&self.table);
-        if let Some(old) = request.cookie(self.cookie_name()) {
+        if let Some(old) = request.cookie(&self.cookie_name()) {
             table.by_hash.remove(&sha256(old.as_bytes()));
         }
         table.by_hash.retain(|_, record| self.is_alive(record, now));
@@ -96,7 +100,7 @@ impl Sessions {
 
     /// The live session of `request`, which counts as used now.
     pub fn find(&self, request: &Request) -> Option<Session> {
-        let hash = sha256(request.cookie(self.cookie_name())?.as_bytes());
+        let hash = sha256(request.cookie(&self.cookie_name())?.as_bytes());
         let now = self.clock.now();
         let mut table = lock(&self.table);
         let record = table.by_hash.get_mut(&hash)?;
@@ -155,12 +159,9 @@ impl Sessions {
             && now.secs_since(record.created) < self.rules.total_secs
     }
 
-    fn cookie_name(&self) -> &'static str {
-        if self.rules.is_https {
-            HOST_COOKIE
-        } else {
-            COOKIE
-        }
+    fn cookie_name(&self) -> String {
+        let prefix = if self.rules.is_https { HOST_PREFIX } else { "" };
+        format!("{prefix}{}", self.rules.cookie)
     }
 
     fn cookie(&self, token: &str, max_age: i64) -> String {

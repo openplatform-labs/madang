@@ -1,10 +1,10 @@
-// Somebody starts, gets an account, works, and leaves while the page is still open. The administrator does it at one
-// browser, and the new colleague sits at the other.
+// Somebody starts, gets an account, works, and leaves while the page is still open. The administrator does it at two
+// browsers, one at the office and one at the administration, and the new colleague sits at a third.
 import assert from 'node:assert/strict';
 import {openTeam} from './team.mjs';
 
-const {office, team} = await openTeam('people', ['admin', 'purchase']);
-const {admin, purchase} = team;
+const {office, team} = await openTeam('people', ['admin', 'root', 'purchase']);
+const {admin, root, purchase} = team;
 const newcomer = await office.person('newcomer');
 const NAME = '신입사';
 const PASSWORD = `new-${crypto.randomUUID()}`;
@@ -12,7 +12,7 @@ let employee;
 
 await office.work({
   async 'everybody finds a colleague, without the file of the person'() {
-    await Promise.all([admin.arrive(), purchase.arrive()]);
+    await Promise.all([admin.arrive(), root.arrive(), purchase.arrive()]);
     await purchase.visit('list/hr.employee');
     assert.ok((await purchase.rows()).some(row => row.includes('김영업')));
     assert.ok(!(await purchase.rows()).some(row => row.includes('오배송')), 'who left is still in the list');
@@ -46,11 +46,14 @@ await office.work({
   },
 
   async 'the administrator gives an account and the new colleague logs in'() {
-    await admin.press('run_give_account');
-    await admin.fill({login: 'newcomer', password: PASSWORD});
-    await admin.shot('give-account', {full: false});
-    await admin.run();
-    await admin.reads({user_id: NAME});
+    await admin.visit(`form/hr.employee/${employee}`);
+    assert.equal(await admin.count(admin.at('run_give_account')), 0, 'the office gives out no accounts');
+    await root.visit(`form/hr.employee/${employee}`);
+    await root.press('run_give_account');
+    await root.fill({login: 'newcomer', password: PASSWORD});
+    await root.shot('give-account', {full: false});
+    await root.run();
+    await root.reads({user_id: NAME});
     await newcomer.open('home');
     await newcomer.signIn('newcomer', PASSWORD);
     await newcomer.shown('home');
@@ -107,6 +110,7 @@ await office.work({
     office.checkMessages();
     office.clean();
     admin.quiet();
+    root.quiet();
     purchase.quiet();
   },
 });

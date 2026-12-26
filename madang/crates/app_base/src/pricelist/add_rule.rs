@@ -1,18 +1,18 @@
 //! A rule is made where its price list is read. What the dialog doesn't ask for is on the form of the rule.
 
 use super::{MODEL, RULES};
-use crate::{PRODUCT_MANAGER, SYSTEM, product, refuse};
+use crate::{PRODUCT_MANAGER, product, refuse};
 use mbase::Res;
 use mkernel::*;
 use mui::{Button, DialogView, Icon, Param, Screens};
 
 pub(super) fn register(b: &mut Builder) -> Res<()> {
     b.extend(MODEL)
-        .action(Action::new("add_rule", "규칙 추가", add_rule).groups(&[PRODUCT_MANAGER, SYSTEM]))
+        .action(Action::new("add_rule", "규칙 추가", add_rule).groups(&[PRODUCT_MANAGER]))
         .action(
             Action::new("rules", "규칙 고치기", rules)
                 .visible_when(field("rule_ids").is_set())
-                .groups(&[PRODUCT_MANAGER, SYSTEM])
+                .groups(&[PRODUCT_MANAGER])
                 .read_only(),
         )
         .done()

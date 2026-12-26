@@ -30,6 +30,7 @@ fn with_cookie(set_cookie: &str) -> Request {
 // ---- sessions
 
 const RULES: SessionRules = SessionRules {
+    cookie: "madang_session",
     idle_secs: 100,
     total_secs: 250,
     is_https: false,

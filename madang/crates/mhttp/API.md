@@ -67,7 +67,7 @@ status(&self) -> u16;  body(&self) -> &[u8];  header_value(&self, name: &str) ->
 
 ```rust
 pub struct Session { pub id: u64, pub user: i64 }
-pub struct SessionRules { pub idle_secs: i64, pub total_secs: i64, pub is_https: bool }    // 기본 8시간, 24시간, false
+pub struct SessionRules { pub cookie: &'static str, pub idle_secs: i64, pub total_secs: i64, pub is_https: bool }    // 기본 madang_session, 8시간, 24시간, false
 Sessions::new(Arc<Clock>, SessionRules) -> Sessions
 create(&self, &Request, user: i64) -> Res<(Session, String)>    // 로그인 성공 뒤. 요청에 딸려 온 이전 세션은 끝낸다
 find(&self, &Request) -> Option<Session>                        // 사용 시각도 갱신한다
@@ -78,7 +78,7 @@ is_live(&self, id: u64) -> bool;  clear_cookie(&self) -> String
 
 돌려받은 문자열은 `response.header("Set-Cookie", &cookie)`로 보낸다. 로그아웃은 `revoke`와 `clear_cookie`를 함께 쓴다. 비밀번호를 바꾸거나 사용자를 막으면 `revoke_user`를 부른다.
 `id`는 비밀이 아니고 다시 쓰이지 않으므로 세션별 상태의 키로 쓸 수 있다. 끝난 세션의 상태는 `is_live`로 가려 지운다. 로그인을 다시 하면 `id`가 바뀐다.
-메모리에만 있어서 다시 시작하면 모두 로그아웃된다. 한 사용자는 10개까지다. 브라우저가 https로 접속하면(TLS proxy) `is_https`를 켠다. 그러면 쿠키가 `Secure`이고 이름이 `madang_session` 대신 `__Host-madang_session`이 되어, 같은 도메인의 다른 사이트가 심은 쿠키를 받지 않는다.
+메모리에만 있어서 다시 시작하면 모두 로그아웃된다. 한 사용자는 10개까지다. 브라우저는 쿠키를 포트로 나누지 않으므로, 한 컴퓨터의 서버 둘은 `cookie`를 다르게 준다. 브라우저가 https로 접속하면(TLS proxy) `is_https`를 켠다. 그러면 쿠키가 `Secure`이고 이름이 `madang_session` 대신 `__Host-madang_session`이 되어, 같은 도메인의 다른 사이트가 심은 쿠키를 받지 않는다.
 
 ## 로그인 제한
 

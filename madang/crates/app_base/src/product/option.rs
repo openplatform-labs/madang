@@ -1,7 +1,7 @@
 //! The values that a template offers, and which of them don't go together.
 
 use super::{ATTRIBUTE, EXCLUSION, MODEL, OPTION, TEMPLATE, VALUE, variants};
-use crate::{PRODUCT_MANAGER, SYSTEM, USER, limit, refuse};
+use crate::{PRODUCT_MANAGER, USER, limit, refuse};
 use mbase::{Dec, Res};
 use mkernel::*;
 
@@ -45,7 +45,6 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
             "crud",
             field("template_id").allows(Access::Read),
         )
-        .permit(SYSTEM, "crud", field("template_id").allows(Access::Read))
         .done()?;
     let own_option = |label: &str| {
         many2one(label, OPTION)
@@ -70,7 +69,6 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
             "crud",
             field("template_id").allows(Access::Read),
         )
-        .permit(SYSTEM, "crud", field("template_id").allows(Access::Read))
         .done()?;
     b.extend(TEMPLATE)
         .field("option_ids", one2many("옵션", OPTION, "template_id").copy())

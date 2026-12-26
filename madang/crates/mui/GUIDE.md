@@ -211,6 +211,7 @@ pub const MODULE: Module = Module { models: rental::register, screens: rental_sc
 let (registry, views) = declare(&[BASE, RENTAL, REPAIR])?;   // 잘못된 이름을 모두 모아 한 번에 알린다
 let app = App::new(db, views, Clock::system(), Rules::default());
 let response = app.respond(&request);                        // POST /a2ui
+let admin = app.admin();                                     // 관리 창구. 한 번만 부른다
 ```
 
 `mui::testing`은 메모리 안의 프로그램(2026-12-24 09:00)과 작은 브라우저다. 브라우저는 받은 화면을 기억하고, 없는 화면을
@@ -377,6 +378,8 @@ App::respond            본문 읽기(incoming), 세션, 비밀번호 해시(잠
   쓰지 않는다.
 - `ask.here`의 목록, 보고서, 폼(레코드 포함)을 볼 수 있는지는 `dispatch`가 먼저 확인한다. 못 보는 화면으로 가는 링크는
   `screen::may_visit`로 거른다.
+- `App` 하나가 창구 하나다. `app.admin()`은 자료, 로그인 지연, 해시 제한을 함께 쓰고 세션은 따로 가진다. 시스템 관리자가 아니면 맞는
+  비밀번호로도 틀린 때와 같은 말을 듣는다. 화면은 창구를 몰라도 된다. 권한이 이미 줄어 있다.
 - 요청마다 비밀번호가 그대로인지, 사용자가 보관되지 않았는지 확인한다. 달라졌으면 그 세션은 끝나고 다시 로그인하게 된다.
 - 브라우저가 준 레코드 id는 쓰기 전에 `screen::must_see(tx, 모델, id)`로 확인한다. kernel의 오류는 없는 것과 못 보는 것을
   구분해서 말하기 때문이다.

@@ -1,11 +1,12 @@
 //! Who may do what. Allowed is what a rule of one of the user's groups grants and no rule without a group forbids.
 
-use super::Tx;
 use super::compile::This;
 use super::plan::Plan;
+use super::{Channel, Tx};
 use crate::def::registry::{FieldDef, ModelDef, ModelNo};
 use crate::def::rules::Access;
 use crate::domain::{Domain, field};
+use crate::system::{ADMINS, EVERYBODY};
 use mbase::{Error, Res};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -58,41 +59,49 @@ impl Tx<'_> {
         Ok(can)
     }
 
-    /// Whether the user is in the group, directly or through another group.
+    /// Whether the user is in the group, directly or through another group, and the group counts where the user has
+    /// logged in.
     pub fn has_group(&mut self, code: &str) -> Res<bool> {
-        let uid = self.uid;
-        let groups = self.group_codes(uid)?;
-        Ok(groups.contains(code))
+        Ok(self.my_groups()?.values().any(|mine| mine == code))
+    }
+
+    /// Whether this user may enter the administration, wherever the current one has logged in.
+    pub fn is_admin(&mut self, uid: i64) -> Res<bool> {
+        Ok(self.groups_of(uid)?.values().any(|code| code == ADMINS))
+    }
+
+    /// The groups that count now, by their ids. Every right is decided by these: a group that the channel leaves out gives
+    /// nothing, whatever a screen or a message says. It goes last, since another group may imply it.
+    fn my_groups(&mut self) -> Res<BTreeMap<i64, String>> {
+        let mut groups = self.groups_of(self.uid)?;
+        match self.channel {
+            None => {}
+            Some(Channel::Office) => groups.retain(|_, code| code != ADMINS),
+            Some(Channel::Admin) => groups.retain(|_, code| code == ADMINS || code == EVERYBODY),
+        }
+        Ok(groups)
     }
 
     /// The groups of a user with all that they imply.
-    pub(super) fn group_ids(&mut self, uid: i64) -> Res<BTreeSet<i64>> {
+    fn groups_of(&mut self, uid: i64) -> Res<BTreeMap<i64, String>> {
         let users = self.reg.model("res.users")?;
         let direct = self.reg.def(self.reg.named(users, "group_ids")?)?;
         let implied = self.reg.field("res.groups", "implied_ids")?;
-        let mut found = BTreeSet::new();
+        let code = self.reg.field("res.groups", "code")?;
+        let mut found = BTreeMap::new();
         if !self.has_row(users.no, uid)? {
             return Ok(found);
         }
         let mut open = self.ready(direct, uid)?.ids();
         while let Some(group) = open.pop() {
-            if found.insert(group) {
-                open.extend(self.ready(implied, group)?.ids());
+            if found.contains_key(&group) {
+                continue;
             }
+            let code = self.ready(code, group)?.text().to_string();
+            found.insert(group, code);
+            open.extend(self.ready(implied, group)?.ids());
         }
         Ok(found)
-    }
-
-    fn group_codes(&mut self, uid: i64) -> Res<BTreeSet<String>> {
-        let code = self.reg.field("res.groups", "code")?;
-        let mut codes = BTreeSet::new();
-        for group in self.group_ids(uid)? {
-            let code = self.ready(code, group)?.text();
-            if !code.is_empty() {
-                codes.insert(code.to_string());
-            }
-        }
-        Ok(codes)
     }
 
     pub(super) fn may_no(&mut self, model: ModelNo, access: Access) -> Res<bool> {
@@ -139,9 +148,11 @@ impl Tx<'_> {
         let Some(groups) = def.groups.as_ref().filter(|_| !self.sudo) else {
             return Ok(());
         };
-        let uid = self.uid;
-        let mine = self.group_codes(uid)?;
-        if groups.iter().any(|group| mine.contains(group)) {
+        let mine = self.my_groups()?;
+        if groups
+            .iter()
+            .any(|group| mine.values().any(|code| code == group))
+        {
             return Ok(());
         }
         Err(Error::Access(format!(
@@ -173,13 +184,12 @@ impl Tx<'_> {
     }
 
     fn build_access(&mut self, model: &ModelDef, access: Access) -> Res<Plan> {
-        let uid = self.uid;
-        let groups = self.group_ids(uid)?;
+        let groups = self.my_groups()?;
         let mut granted = Vec::new();
         let mut limits = Vec::new();
         for (group, domain) in self.rules_of(model, access)? {
             match group {
-                Some(group) if groups.contains(&group) => granted.push(domain),
+                Some(group) if groups.contains_key(&group) => granted.push(domain),
                 Some(_) => {}
                 None => limits.push(domain),
             }

@@ -27,9 +27,13 @@ fn figures(browser: &Browser) -> Vec<String> {
 fn a_new_company_is_led_through_what_it_still_lacks() -> Res<()> {
     let app = open(&[MODULE])?;
     let admin = app.run(&Ctx::system(), |tx| tx.xid("base.admin"))?;
+    let door = app.admin();
+    let mut administration = Browser::of(&door, admin)?;
+    administration.visit("home")?;
+    assert_eq!(figures(&administration), ["우리 회사", "사용자"]);
     let mut browser = Browser::of(&app, admin)?;
     browser.visit("home")?;
-    assert_eq!(figures(&browser), ["우리 회사", "사용자", "거래처", "상품"]);
+    assert_eq!(figures(&browser), ["거래처", "상품"]);
     app.run(&Ctx::system(), |tx| {
         let company = tx.xid("base.company")?;
         tx.set("res.company", company, "business_number", "000-81-00014")?;
@@ -38,6 +42,8 @@ fn a_new_company_is_led_through_what_it_still_lacks() -> Res<()> {
     user(&app, "second", &[USER])?;
     browser.visit("home")?;
     assert_eq!(figures(&browser), ["상품"]);
+    administration.visit("home")?;
+    assert!(figures(&administration).is_empty());
     Ok(())
 }
 
@@ -52,7 +58,8 @@ fn a_user_without_a_password_is_pointed_out_with_the_way_to_one() -> Res<()> {
             vals! { "name" => "새 사람", "login" => "fresh" },
         )
     })?;
-    let mut browser = Browser::of(&app, boss)?;
+    let admin = app.admin();
+    let mut browser = Browser::of(&admin, boss)?;
     let is_warned = |browser: &mut Browser, id: i64| -> Res<bool> {
         browser.visit(&format!("form/res.users/{id}"))?;
         let warning = browser.component("main", "warning");
@@ -75,7 +82,8 @@ fn a_group_says_what_it_is_for_who_is_in_it_and_what_it_allows() -> Res<()> {
     let app = shop()?;
     let boss = user(&app, "boss", &[SYSTEM])?;
     user(&app, "minjun", &[PARTNER_MANAGER])?;
-    let mut browser = Browser::of(&app, boss)?;
+    let admin = app.admin();
+    let mut browser = Browser::of(&admin, boss)?;
     let group = |code: &str| find(&app, "res.groups", field("code").eq(code));
     browser.visit(&format!("form/res.groups/{}", group(PARTNER_MANAGER)?))?;
     let page = browser.data("main", "").to_string();
@@ -104,7 +112,8 @@ fn a_note_that_the_administrator_has_written_stays() -> Res<()> {
 fn a_rule_that_limits_does_not_read_like_a_permission() -> Res<()> {
     let app = shop()?;
     let boss = user(&app, "boss", &[SYSTEM])?;
-    let mut browser = Browser::of(&app, boss)?;
+    let admin = app.admin();
+    let mut browser = Browser::of(&admin, boss)?;
     let all = |browser: &Browser, field: &str| -> Vec<String> {
         let rows = browser.data("main", "/rows");
         let count = rows.as_arr().unwrap_or(&[]).len();
@@ -135,7 +144,8 @@ fn a_rule_that_limits_does_not_read_like_a_permission() -> Res<()> {
 fn a_number_rule_shows_the_number_that_comes_next() -> Res<()> {
     let app = shop()?;
     let boss = user(&app, "boss", &[SYSTEM])?;
-    let mut browser = Browser::of(&app, boss)?;
+    let admin = app.admin();
+    let mut browser = Browser::of(&admin, boss)?;
     let rule = find(&app, "ir.sequence", field("code").eq("base.partner"))?;
     let (number, id) = app.run(&Ctx::system(), |tx| {
         let number = tx.text("ir.sequence", rule, "sample")?;

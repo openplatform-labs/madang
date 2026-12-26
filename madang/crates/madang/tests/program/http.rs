@@ -20,7 +20,7 @@ fn with_server<F: Fn(SocketAddr) -> Res<()>>(work: F) -> Res<()> {
     };
     let app = open(modules::ALL)?;
     first_start::prepare(&app, Path::new("/nowhere"), Some(PASSWORD), false)?;
-    let server = Server::bind(serve::settings(&config), Assets::none())?;
+    let server = Server::bind(serve::settings(&config.office), Assets::none())?;
     let address = server.address();
     let stop = StopFlag::new();
     let flag = stop.clone();

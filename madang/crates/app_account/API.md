@@ -160,7 +160,7 @@ s.change_list("account.sale", |list| list.after("ref").column(Column::new("sale_
 | 그룹 | 하는 일 |
 |---|---|
 | `READER` `account.reader` 장부 조회 | 자기 회사의 장부와 보고서를 읽는다 |
-| `USER` `account.user` 회계 | 전표, 송장, 수금과 지급을 적고 전기한다. 거래처를 고친다 |
+| `USER` `account.user` 회계 | 전표, 송장, 수금과 지급을 적고 전기한다. 거래처와 환율을 고친다 |
 | `MANAGER` `account.manager` 회계 관리 | 계정과목, 분개장, 세금, 결제 조건, 회계 설정, 분류의 계정 |
 
 세금과 결제 조건은 `base.user`면 읽는다. 주문을 적는 사람도 쓰기 때문이다. 판매나 구매의 사용자가 송장을 보아야 하면 그 모듈이

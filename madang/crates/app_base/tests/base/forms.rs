@@ -1,12 +1,13 @@
 //! What people do on the forms.
 
 use crate::setup::{find, shop};
-use app_base::{SYSTEM, USER};
+use app_base::{PARTNER_MANAGER, PRODUCT_MANAGER, SYSTEM, USER};
 use mbase::{Json, Res};
 use mkernel::*;
 use mui::place::Place;
 use mui::testing::{Browser, user};
 
+/// What the office fills in.
 const FORMS: &[&str] = &[
     "res.partner",
     "res.partner.tag",
@@ -20,6 +21,10 @@ const FORMS: &[&str] = &[
     "product.pricelist.item",
     "product.supplierinfo",
     "uom.uom",
+];
+
+/// What only the administration fills in.
+const ADMIN_FORMS: &[&str] = &[
     "res.currency",
     "res.currency.rate",
     "res.country",
@@ -32,8 +37,14 @@ const FORMS: &[&str] = &[
 ];
 
 fn boss(app: &mui::App) -> Res<Browser<'_>> {
-    let boss = user(app, "boss", &[SYSTEM])?;
+    let boss = user(app, "boss", &[PARTNER_MANAGER, PRODUCT_MANAGER])?;
     Browser::of(app, boss)
+}
+
+/// At the administration.
+fn root(admin: &mui::App) -> Res<Browser<'_>> {
+    let root = user(admin, "root", &[SYSTEM])?;
+    Browser::of(admin, root)
 }
 
 fn text(browser: &Browser, path: &str) -> String {
@@ -71,9 +82,14 @@ fn has(browser: &Browser, component: &str) -> bool {
 #[test]
 fn every_form_opens_to_read_to_edit_and_empty() -> Res<()> {
     let app = shop()?;
-    let mut browser = boss(&app)?;
-    for model in FORMS {
-        let id = find(&app, model, Domain::All)?;
+    let admin = app.admin();
+    fill_in(&app, boss(&app)?, FORMS, "forms")?;
+    fill_in(&app, root(&admin)?, ADMIN_FORMS, "forms_admin")
+}
+
+fn fill_in(app: &mui::App, mut browser: Browser, forms: &[&str], name: &str) -> Res<()> {
+    for model in forms {
+        let id = find(app, model, Domain::All)?;
         browser.go(&Place::form(model, Some(id)))?;
         assert!(has(&browser, "edit"), "{model}: {}", text(&browser, ""));
         browser.press("main", "edit", "action", &[])?;
@@ -83,7 +99,7 @@ fn every_form_opens_to_read_to_edit_and_empty() -> Res<()> {
             assert!(has(&browser, "save"), "{model}");
         }
     }
-    browser.save(env!("CARGO_TARGET_TMPDIR"), "forms")
+    browser.save(env!("CARGO_TARGET_TMPDIR"), name)
 }
 
 #[test]
@@ -200,7 +216,8 @@ fn a_price_rule_asks_only_for_what_it_needs() -> Res<()> {
 #[test]
 fn a_new_company_asks_for_its_address_once_it_has_a_partner() -> Res<()> {
     let app = shop()?;
-    let mut browser = boss(&app)?;
+    let admin = app.admin();
+    let mut browser = root(&admin)?;
     browser.go(&Place::form("res.company", None))?;
     assert!(!has(&browser, "street"));
     write(&mut browser, "name", "둘째모의상사")?;
@@ -236,7 +253,8 @@ fn people_change_their_own_password() -> Res<()> {
     assert!(browser.has("dialog"));
     answer(&mut browser, "clerkclerk")?;
     assert!(!browser.has("dialog"));
-    let mut boss = boss(&app)?;
+    let admin = app.admin();
+    let mut boss = root(&admin)?;
     boss.go(&Place::form("res.users", Some(clerk)))?;
     assert!(has(&boss, "run_reset_password") && !has(&boss, "run_change_password"));
     Ok(())
@@ -352,7 +370,8 @@ fn a_service_is_not_filed_among_the_goods() -> Res<()> {
 #[test]
 fn a_group_says_what_it_does_when_it_is_chosen() -> Res<()> {
     let app = shop()?;
-    let mut browser = boss(&app)?;
+    let admin = app.admin();
+    let mut browser = root(&admin)?;
     browser.visit("form/res.users/new")?;
     let input = browser.component("main", "group_ids");
     let source = input.as_ref().and_then(|it| it.get("source"));

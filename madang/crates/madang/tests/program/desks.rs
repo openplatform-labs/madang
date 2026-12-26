@@ -11,8 +11,19 @@ use mui::testing::{Browser, open};
 use mui::{App, declare};
 use std::collections::BTreeMap;
 
+/// The administrator once more, at the other channel.
+const ADMINISTRATION: &str = "administration";
+
 const PEOPLE: &[&str] = &[
-    "director", "manager", "sales", "purchase", "stock", "account", "account", "admin",
+    "director",
+    "manager",
+    "sales",
+    "purchase",
+    "stock",
+    "account",
+    "account",
+    "admin",
+    ADMINISTRATION,
 ];
 
 /// Whose latest records they open.
@@ -58,8 +69,14 @@ struct Person<'a> {
 }
 
 impl<'a> Person<'a> {
+    /// `app` is the channel where the person sits.
     fn new(app: &'a App, login: &'static str, seed: u64) -> Res<Person<'a>> {
-        let user = app.run(&Ctx::system(), |tx| demo::user(tx, login))?;
+        let account = if login == ADMINISTRATION {
+            "admin"
+        } else {
+            login
+        };
+        let user = app.run(&Ctx::system(), |tx| demo::user(tx, account))?;
         Ok(Person {
             login,
             app,
@@ -265,11 +282,17 @@ fn day(seed: u64, steps: usize) -> Res<()> {
     let app = open(modules::ALL)?;
     let (_, views) = declare(modules::ALL)?;
     app.run(&Ctx::system(), modules::load_demo)?;
+    let admin = app.admin();
     let mut people = Vec::new();
     for login in PEOPLE {
+        let channel = if *login == ADMINISTRATION {
+            &admin
+        } else {
+            &app
+        };
         let own = seed.saturating_mul(100);
         let place = u64::try_from(people.len()).unwrap_or(0);
-        people.push(Person::new(&app, login, own.saturating_add(place))?);
+        people.push(Person::new(channel, login, own.saturating_add(place))?);
     }
     let mut chance = Chance::new(seed);
     let mut last = Vec::new();

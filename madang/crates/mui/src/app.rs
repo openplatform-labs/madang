@@ -16,7 +16,7 @@ use crate::{dispatch, form, screen, shell};
 use mbase::platform::{lock, log};
 use mbase::{Clock, Error, Json, Res};
 use mhttp::{LoginGuard, Request, Response, Session, SessionRules, Sessions};
-use mkernel::{Builder, Ctx, Db, Registry, Tx};
+use mkernel::{Builder, Channel, Ctx, Db, Registry, Tx};
 use std::sync::{Arc, Mutex};
 
 /// What a crate with models and screens offers. The program lists its modules in the order in which they build on each
@@ -46,6 +46,8 @@ pub fn declare(modules: &[Module]) -> Res<(Registry, Views)> {
 #[derive(Debug, Clone, Copy)]
 pub struct Rules {
     pub sessions: SessionRules,
+    /// Those of the administration.
+    pub admin_sessions: SessionRules,
     /// See `password::ROUNDS`.
     pub hash_rounds: u32,
     /// How many passwords may be checked at the same time.
@@ -56,35 +58,66 @@ impl Default for Rules {
     fn default() -> Rules {
         Rules {
             sessions: SessionRules::default(),
+            // Shorter, since more can be done with one that was left open.
+            admin_sessions: SessionRules {
+                cookie: "madang_admin_session",
+                idle_secs: 30 * 60,
+                total_secs: 8 * 3600,
+                ..SessionRules::default()
+            },
             hash_rounds: ROUNDS,
             max_hashing: 4,
         }
     }
 }
 
-/// Answers `POST /a2ui`. The server has checked the method, the path, the origin and `X-Madang` before.
+/// Answers `POST /a2ui`. The server has checked the method, the path, the origin and `X-Madang` before. This is one channel
+/// of the program: people log in to each on their own, and what they may do there is decided by `Channel`.
 pub struct App {
-    db: Mutex<Db>,
-    views: Views,
+    shared: Arc<Shared>,
+    channel: Channel,
+    views: Arc<Views>,
     sessions: Sessions,
+    desks: Desks,
+}
+
+/// What the channels have in common. Whoever guesses passwords at both is slowed down as if it were one.
+struct Shared {
+    db: Mutex<Db>,
+    clock: Arc<Clock>,
     guard: LoginGuard,
     gate: Gate,
-    desks: Desks,
     rules: Rules,
 }
 
 impl App {
-    /// `clock` is for the sessions. `db` has one of its own.
+    /// The channel of the daily work. `clock` is for the sessions. `db` has one of its own.
     pub fn new(db: Db, views: Views, clock: Clock, rules: Rules) -> App {
         let clock = Arc::new(clock);
         App {
-            db: Mutex::new(db),
-            views,
             sessions: Sessions::new(Arc::clone(&clock), rules.sessions),
-            guard: LoginGuard::new(clock),
-            gate: Gate::new(rules.max_hashing),
+            shared: Arc::new(Shared {
+                db: Mutex::new(db),
+                guard: LoginGuard::new(Arc::clone(&clock)),
+                clock,
+                gate: Gate::new(rules.max_hashing),
+                rules,
+            }),
+            channel: Channel::Office,
+            views: Arc::new(views),
             desks: Desks::default(),
-            rules,
+        }
+    }
+
+    /// The administration of the same data. Call it once: each has sessions of its own.
+    pub fn admin(&self) -> App {
+        let shared = Arc::clone(&self.shared);
+        App {
+            sessions: Sessions::new(Arc::clone(&shared.clock), shared.rules.admin_sessions),
+            shared,
+            channel: Channel::Admin,
+            views: Arc::clone(&self.views),
+            desks: Desks::default(),
         }
     }
 
@@ -108,20 +141,20 @@ impl App {
 
     /// Work on the database that isn't a request, such as seeding and reading a setting.
     pub fn run<T, F: FnOnce(&mut Tx) -> Res<T>>(&self, ctx: &Ctx, work: F) -> Res<T> {
-        lock(&self.db).run(ctx, work)
+        lock(&self.shared.db).run(ctx, work)
     }
 
     /// The text for `res.users.password`. It takes a moment, so don't call it within `run`.
     pub fn hash(&self, password: &str) -> Res<String> {
         check_new(password)?;
-        hash(password, self.rules.hash_rounds)
+        hash(password, self.shared.rules.hash_rounds)
     }
 
     /// A session without a password: the value for the `Cookie` header. For tests.
     pub fn open_session(&self, user: i64) -> Res<String> {
         let request = Request::new(mhttp::Method::Post, "/a2ui", "");
         let (session, cookie) = self.sessions.create(&request, user)?;
-        if let Some(seal) = seal::current(&mut lock(&self.db), user)? {
+        if let Some(seal) = seal::current(&mut lock(&self.shared.db), self.channel, user)? {
             self.desks.of(session.id).seal(&seal);
         }
         Ok(cookie.split(';').next().unwrap_or("").to_string())
@@ -143,11 +176,11 @@ impl App {
         }
         let secrets = self.secrets(request, session.user, desk, incoming);
         // From here to the end nobody else changes anything, so a request that was sent twice acts once.
-        let mut db = lock(&self.db);
+        let mut db = lock(&self.shared.db);
         if let Some(body) = desk.answer(&incoming.rid) {
             return Ok(Response::json(200, body));
         }
-        let seal = seal::current(&mut db, session.user)?;
+        let seal = seal::current(&mut db, self.channel, session.user)?;
         if !seal.is_some_and(|seal| desk.has_seal(&seal)) {
             drop(db);
             self.sessions.revoke(session.id);
@@ -165,7 +198,7 @@ impl App {
         };
         let body = self.answer(&mut db, session, incoming, &secrets)?;
         if !secrets.is_empty()
-            && let Some(seal) = seal::current(&mut db, session.user)?
+            && let Some(seal) = seal::current(&mut db, self.channel, session.user)?
         {
             // Whoever changes the own password stays, and the other sessions of the user end.
             desk.seal(&seal);
@@ -198,7 +231,7 @@ impl App {
                 desk: self.desks.of(session.id),
                 secrets,
             };
-            let ctx = Ctx::user(session.user);
+            let ctx = Ctx::at(self.channel, session.user);
             let reply = match part {
                 Part::Act(act) => run_act(db, &ctx, &ask, act),
                 Part::Call(call) => run_call(db, &ctx, &ask, call),

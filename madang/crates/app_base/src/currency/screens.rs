@@ -11,6 +11,12 @@ pub(crate) fn screens(s: &mut Screens) {
             .facet(Facet::new("archived", "보관됨", field("active").eq(false)))
             .new_button("새 통화"),
     );
+    s.list(
+        ListView::new(RATES, "환율")
+            .stage(COMPANY)
+            .columns(&["date", "currency_id", "units", "value"])
+            .new_button("새 환율"),
+    );
     s.form(
         FormView::new(MODEL)
             .no_links()

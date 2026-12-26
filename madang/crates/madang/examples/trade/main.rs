@@ -43,7 +43,7 @@ fn open(folder: &str) -> Res<App> {
 
 fn serve(config: &Config) -> Res<()> {
     let assets = Assets::load(&config.assets)?;
-    let server = Server::bind(serve::settings(config), assets)?;
+    let server = Server::bind(serve::settings(&config.office), assets)?;
     let app = open(&config.data)?;
     let password = std::env::var("MADANG_ADMIN_PASSWORD").ok();
     first_start::prepare(

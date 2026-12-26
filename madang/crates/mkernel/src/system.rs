@@ -12,6 +12,10 @@ use mbase::{Date, Error, Res, Zone};
 
 /// Who makes what no person makes. It can't log in.
 pub(crate) const SYSTEM_USER: i64 = 1;
+/// The group of the administrators, which counts only in their own channel.
+pub(crate) const ADMINS: &str = "base.system";
+/// The group of all who may log in.
+pub(crate) const EVERYBODY: &str = "base.user";
 
 pub(crate) fn register(b: &mut Builder) {
     b.group("base.user", "내부 사용자", &[]);

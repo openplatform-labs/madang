@@ -12,7 +12,8 @@ use mbase::{Dec, Res};
 use mkernel::*;
 
 pub const MODEL: &str = "res.currency";
-pub(crate) const RATES: &str = "res.currency.rate";
+/// Whoever keeps the books notes them, so that module grants the right.
+pub const RATES: &str = "res.currency.rate";
 
 /// For `Field::reads` of a computation that converts amounts.
 pub const READS: &[&str] = &[MODEL, RATES, "res.company"];

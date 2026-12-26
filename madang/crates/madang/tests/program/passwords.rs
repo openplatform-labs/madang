@@ -73,7 +73,8 @@ fn one_dialog_does_not_answer_for_another() -> Res<()> {
     first_start::prepare(&app, Path::new("/nowhere"), Some(FIRST), false)?;
     let other = user(&app, "other", &["base.user"])?;
     let admin = app.run(&Ctx::system(), |tx| tx.xid("base.admin"))?;
-    let mut browser = log_in(&app, FIRST)?;
+    let door = app.admin();
+    let mut browser = log_in(&door, FIRST)?;
     let mut submits = Vec::new();
     for (id, button) in [(other, "reset_password"), (admin, "change_password")] {
         browser.visit(&format!("form/res.users/{id}"))?;

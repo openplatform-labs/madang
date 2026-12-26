@@ -20,14 +20,18 @@ fn config(args: &[&str], vars: &[(&str, &str)]) -> Config {
 #[test]
 fn without_options_only_this_machine_can_connect() {
     let usual = config(&[], &[]);
-    assert_eq!(usual.bind, IpAddr::V4(Ipv4Addr::LOCALHOST));
+    assert_eq!(usual.office.bind, IpAddr::V4(Ipv4Addr::LOCALHOST));
     assert_eq!(
         (usual.data.as_str(), usual.assets.as_str()),
         ("data", "assets")
     );
     assert!(!usual.stops_with_stdin && !usual.wants_demo);
-    assert!(usual.hosts.is_empty() && usual.port > 1024);
-    assert!(USAGE.contains(&usual.port.to_string()));
+    assert!(usual.office.hosts.is_empty() && usual.office.port > 1024);
+    assert!(USAGE.contains(&usual.office.port.to_string()));
+    let admin = usual.admin.unwrap();
+    assert!(admin.bind.is_loopback() && admin.hosts.is_empty());
+    assert_ne!(admin.port, usual.office.port);
+    assert!(USAGE.contains(&admin.port.to_string()));
 }
 
 #[test]
@@ -38,8 +42,11 @@ fn a_flag_wins_over_its_variable() {
         ("MADANG_HOSTS", "erp.local, ,10.0.0.5"),
     ];
     let from_vars = config(&[], &vars);
-    assert_eq!((from_vars.data.as_str(), from_vars.port), ("/a", 1111));
-    assert_eq!(from_vars.hosts, ["erp.local", "10.0.0.5"]);
+    assert_eq!(
+        (from_vars.data.as_str(), from_vars.office.port),
+        ("/a", 1111)
+    );
+    assert_eq!(from_vars.office.hosts, ["erp.local", "10.0.0.5"]);
     let args = [
         "--port",
         "2222",
@@ -50,8 +57,8 @@ fn a_flag_wins_over_its_variable() {
         "--demo",
     ];
     let both = config(&args, &vars);
-    assert_eq!((both.data.as_str(), both.port), ("/a", 2222));
-    assert_eq!(both.hosts, ["one", "[::1]"]);
+    assert_eq!((both.data.as_str(), both.office.port), ("/a", 2222));
+    assert_eq!(both.office.hosts, ["one", "[::1]"]);
     assert!(both.stops_with_stdin && both.wants_demo);
 }
 
@@ -81,5 +88,45 @@ fn what_makes_no_sense_is_refused_with_a_reason() {
     let reset = with(&["--new-admin-password", "--data", "/a"], &[]);
     assert_eq!(reset.ok(), Some(Wish::NewPassword("/a".to_string())));
     let open = config(&["--bind", "0.0.0.0", "--host", "10.0.0.5"], &[]);
-    assert!(open.bind.is_unspecified());
+    assert!(open.office.bind.is_unspecified());
+}
+
+#[test]
+fn opening_the_office_does_not_open_the_administration() {
+    let vars = [
+        ("MADANG_BIND", "0.0.0.0"),
+        ("MADANG_HOSTS", "erp.local"),
+        ("MADANG_ADMIN_PORT", "7001"),
+    ];
+    let admin = config(&[], &vars).admin.unwrap();
+    assert!(admin.bind.is_loopback() && admin.hosts.is_empty());
+    assert_eq!(admin.port, 7001);
+    let args = [
+        "--admin-bind=0.0.0.0",
+        "--admin-host",
+        "admin.erp.local",
+        "--admin-port",
+        "7002",
+    ];
+    let both = config(&args, &vars);
+    let admin = both.admin.unwrap();
+    assert!(admin.bind.is_unspecified());
+    assert_eq!(admin.hosts, ["admin.erp.local"]);
+    assert_eq!(admin.port, 7002);
+    assert_eq!(both.office.hosts, ["erp.local"]);
+    assert_eq!(config(&["--no-admin"], &vars).admin, None);
+}
+
+#[test]
+fn the_two_channels_need_two_ports() {
+    let same = |args: &[&str]| match with(args, &[]) {
+        Err(Error::Invalid(text)) => text,
+        other => panic!("{other:?}"),
+    };
+    assert!(same(&["--port", "8901"]).contains("--admin-port"));
+    assert!(same(&["--admin-port", "8900"]).contains("--admin-port"));
+    assert!(same(&["--admin-bind", "0.0.0.0"]).contains("--admin-host"));
+    // Each takes a free one.
+    config(&["--port", "0", "--admin-port", "0"], &[]);
+    config(&["--port", "8901", "--no-admin"], &[]);
 }

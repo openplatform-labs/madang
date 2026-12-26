@@ -1,19 +1,20 @@
 //! What the server answers besides the files of the screen, which `mhttp` sends itself. It also checks the host, the
 //! origin and the marks of a POST before a request comes here.
 
-use crate::config::Config;
+use crate::config::Door;
 use mbase::platform::log;
 use mhttp::{Method, Request, Response};
 use mkernel::{Ctx, Domain};
 use mui::App;
 use std::net::SocketAddr;
 
-pub fn settings(config: &Config) -> mhttp::Config {
-    let mut settings = mhttp::Config::new(SocketAddr::new(config.bind, config.port));
-    settings.hosts.extend(config.hosts.iter().cloned());
+pub fn settings(door: &Door) -> mhttp::Config {
+    let mut settings = mhttp::Config::new(SocketAddr::new(door.bind, door.port));
+    settings.hosts.extend(door.hosts.iter().cloned());
     settings
 }
 
+/// `app` is the channel behind the door that the request came in by.
 pub fn answer(app: &App, request: &Request) -> Response {
     match (request.method, request.path.as_str()) {
         (Method::Post, "/a2ui") => app.respond(request),

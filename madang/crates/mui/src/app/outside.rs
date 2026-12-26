@@ -14,7 +14,7 @@ use crate::views::{DialogView, ParamKind};
 use mbase::platform::lock;
 use mbase::{Error, Json, Res};
 use mhttp::{Request, Response, Session};
-use mkernel::{Ctx, field};
+use mkernel::{Channel, Ctx, field};
 
 impl App {
     pub(super) fn outside(&self, request: &Request, incoming: &Incoming) -> Res<Response> {
@@ -77,7 +77,7 @@ impl App {
             desk,
             secrets: &secrets,
         };
-        let reply = lock(&self.db).run(&Ctx::user(user), |tx| {
+        let reply = lock(&self.shared.db).run(&Ctx::at(self.channel, user), |tx| {
             let mut reply = Reply::new();
             login::enter(&ask, tx, &mut reply, login.is_again)?;
             Ok(reply)
@@ -87,12 +87,14 @@ impl App {
     }
 
     /// The user with this password, and the seal for the session. The database is free while the password is checked.
+    /// Somebody who may not enter the administration hears the same as with a wrong password, as late, and it counts as
+    /// one. So nobody can try out there which passwords are right.
     fn known_user(&self, request: &Request, login: &Login) -> Res<(i64, String)> {
         let account = login.login.trim();
         // First the gate, so a full one doesn't count as a wrong password.
-        let _pass = self.gate.enter()?;
-        self.guard.attempt(account, request.peer)?;
-        let known = lock(&self.db).run(&Ctx::system(), |tx| {
+        let _pass = self.shared.gate.enter()?;
+        self.shared.guard.attempt(account, request.peer)?;
+        let known = lock(&self.shared.db).run(&Ctx::system(), |tx| {
             let active = field("active").eq(true);
             let Some(id) = tx.find("res.users", field("login").eq(account).and(active))? else {
                 return Ok(None);
@@ -101,13 +103,14 @@ impl App {
             if id == tx.uid() {
                 return Ok(None);
             }
-            Ok(Some((id, tx.text("res.users", id, "password")?)))
+            let may_enter = self.channel == Channel::Office || tx.is_admin(id)?;
+            Ok(Some((id, tx.text("res.users", id, "password")?, may_enter)))
         })?;
-        let hash = known.as_ref().map(|(_, hash)| hash.as_str());
-        let fits = matches(&login.password, hash, self.rules.hash_rounds)?;
+        let hash = known.as_ref().map(|(_, hash, _)| hash.as_str());
+        let fits = matches(&login.password, hash, self.shared.rules.hash_rounds)?;
         match known {
-            Some((id, hash)) if fits => {
-                self.guard.succeeded(account, request.peer);
+            Some((id, hash, true)) if fits => {
+                self.shared.guard.succeeded(account, request.peer);
                 Ok((id, seal(&hash)))
             }
             _ => Err(Error::Invalid(login::WRONG.to_string())),
@@ -129,19 +132,19 @@ impl App {
                 ParamKind::CurrentPassword => {
                     // Whoever finds an open screen must not guess on.
                     let account = format!("#{user}");
-                    let _pass = self.gate.enter()?;
-                    self.guard.attempt(&account, request.peer)?;
-                    let hash = lock(&self.db)
+                    let _pass = self.shared.gate.enter()?;
+                    self.shared.guard.attempt(&account, request.peer)?;
+                    let hash = lock(&self.shared.db)
                         .run(&Ctx::system(), |tx| tx.text("res.users", user, "password"))?;
-                    if !matches(password, Some(&hash), self.rules.hash_rounds)? {
+                    if !matches(password, Some(&hash), self.shared.rules.hash_rounds)? {
                         return Err(Error::Invalid("지금 비밀번호가 맞지 않습니다.".to_string()));
                     }
-                    self.guard.succeeded(&account, request.peer);
+                    self.shared.guard.succeeded(&account, request.peer);
                 }
                 ParamKind::NewPassword => {
                     check_new(password)?;
-                    let _pass = self.gate.enter()?;
-                    secrets.put(&param.name, hash(password, self.rules.hash_rounds)?);
+                    let _pass = self.shared.gate.enter()?;
+                    secrets.put(&param.name, hash(password, self.shared.rules.hash_rounds)?);
                 }
                 _ => {}
             }
@@ -151,7 +154,7 @@ impl App {
 
     /// What the login screen shows before anybody is known.
     fn company_name(&self) -> Res<String> {
-        lock(&self.db).run(&Ctx::system(), |tx| {
+        lock(&self.shared.db).run(&Ctx::system(), |tx| {
             match tx.find(COMPANY, mkernel::Domain::All)? {
                 Some(id) => tx.label(COMPANY, id),
                 None => Ok(String::new()),

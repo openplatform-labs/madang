@@ -6,7 +6,7 @@ mod seed;
 
 pub(crate) use screens::screens;
 
-use crate::{currency, partner, refuse};
+use crate::{SYSTEM, currency, partner, refuse};
 use mbase::Res;
 use mkernel::*;
 
@@ -68,6 +68,12 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
     }
     company.done()?;
     b.extend(partner::MODEL)
+        .field(
+            "own_company_ids",
+            one2many("나타내는 회사", MODEL, "partner_id"),
+        )
+        // The form of a company writes its address here. All other partners are none of the administrators' business.
+        .permit(SYSTEM, "u", field("own_company_ids").is_set())
         .on_change(&["name"], name_company)
         .on_change(&["active"], keep_active)
         .done()?;
