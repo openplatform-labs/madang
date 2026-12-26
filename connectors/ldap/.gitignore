@@ -1,0 +1,5 @@
+# What belongs to one company, and its secrets
+/madang-ldap.ini
+/password
+/token
+/*.pem

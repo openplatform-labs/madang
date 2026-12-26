@@ -108,10 +108,22 @@ fn old_clients_and_those_who_ask_get_one_answer() {
 }
 
 #[test]
+fn two_tokens_are_refused() {
+    let one = get_with("Authorization: Bearer a\r\n");
+    assert_eq!(read_all(one.as_bytes()).0.len(), 1);
+    let two = get_with("Authorization: Bearer a\r\nauthorization: Bearer b\r\n");
+    assert_eq!(status_of(&two), Some(400));
+}
+
+#[test]
 fn unclear_lengths_are_refused() {
     let cases = [
         ("Content-Length: 2\r\nContent-Length: 2\r\n", 400),
         ("Content-Length: 2\r\ncontent-length: 3\r\n", 400),
+        (
+            "Authorization: Bearer a\r\nauthorization: Bearer b\r\n",
+            400,
+        ),
         ("Content-Length: 2, 2\r\n", 400),
         ("Content-Length: +2\r\n", 400),
         ("Content-Length: -2\r\n", 400),

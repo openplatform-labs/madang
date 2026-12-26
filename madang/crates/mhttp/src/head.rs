@@ -13,6 +13,7 @@ const SINGLE: &[&str] = &[
     "content-type",
     "transfer-encoding",
     "cookie",
+    "authorization",
     "origin",
     "expect",
     "x-madang",

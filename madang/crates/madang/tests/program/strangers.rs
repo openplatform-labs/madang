@@ -110,13 +110,27 @@ fn compare(offices: &[Office; 2], login: &str, way: Way, found: &mut Vec<String>
     let other = offices[1].crawl(login, way)?;
     let other: BTreeMap<String, String> = other.into_iter().collect();
     for (place, one) in one {
-        if let Some(other) = other.get(&place)
-            && one != *other
-        {
-            found.push(format!("{login} {place}: {}", difference(&one, other)));
+        let Some(other) = other.get(&place) else {
+            continue;
+        };
+        let (one, other) = (without_tokens(&one), without_tokens(other));
+        if one != other {
+            found.push(format!("{login} {place}: {}", difference(&one, &other)));
         }
     }
     Ok(())
+}
+
+/// A new token is random, so it is another one each time and tells nothing.
+fn without_tokens(text: &str) -> String {
+    let mut parts = text.split("madang_");
+    let mut kept = parts.next().unwrap_or("").to_string();
+    for part in parts {
+        let (directory, rest) = part.split_once('_').unwrap_or((part, ""));
+        let rest = rest.trim_start_matches(|c: char| c.is_ascii_hexdigit());
+        kept.push_str(&format!("madang_{directory}_{rest}"));
+    }
+    kept
 }
 
 /// Where two texts begin to differ.

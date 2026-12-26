@@ -11,11 +11,13 @@ mod rights;
 mod run;
 mod screens;
 mod seal;
+mod token;
 
 pub(crate) use screens::{admin, screens};
 
 pub use receive::{Kind, begin, finish, preview, take};
 pub use run::End;
+pub use token::{claimed, groups, opens, sends};
 
 use crate::employee;
 use app_base::SYSTEM;
@@ -48,7 +50,7 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
         .field(
             "account_group",
             text("계정 그룹의 ID").required().tracked().help(
-                "이 AD 그룹에 든 사람만 계정을 받습니다. 이름이 아니라 objectGUID를 적습니다.",
+                "이 AD 그룹에 든 사람만 계정을 받습니다. 이름이 아니라 objectGUID(OpenLDAP은 entryUUID)를 적습니다. 연결 프로그램의 groups 명령이 보여 줍니다.",
             ),
         )
         .field(
@@ -100,6 +102,7 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
     run::register(b)?;
     items::register(b)?;
     seal::register(b)?;
+    token::register(b)?;
     link::register(b)
 }
 

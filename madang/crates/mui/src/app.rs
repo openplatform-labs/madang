@@ -138,6 +138,16 @@ impl App {
         }
     }
 
+    /// Which of the two this is.
+    pub fn channel(&self) -> Channel {
+        self.channel
+    }
+
+    /// Slows down whoever guesses. For what the program lets in by other means than a password.
+    pub fn guard(&self) -> &LoginGuard {
+        &self.shared.guard
+    }
+
     fn views(&self) -> &Views {
         match self.channel {
             Channel::Office => &self.channels.office,

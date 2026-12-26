@@ -1,4 +1,4 @@
-//! A made up directory whose first synchronization waits for the administrator, since no program reads a real one yet.
+//! A made up directory whose first synchronization waits for the administrator, as if a program had read a real one.
 
 use super::{PEOPLE, Person};
 use crate::directory::{self, Kind};

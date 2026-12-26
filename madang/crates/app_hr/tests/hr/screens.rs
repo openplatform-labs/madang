@@ -155,3 +155,39 @@ fn a_colleague_gets_the_short_form() -> Res<()> {
     assert!(hr.data("main", "/log").to_string().contains("SECRET-3"));
     Ok(())
 }
+
+/// It is shown once. Afterwards nobody can read it, on no screen and by no field.
+#[test]
+fn a_token_is_seen_once() -> Res<()> {
+    let office = Office::new()?;
+    let directory = crate::ad::connect(&office)?;
+    let place = format!("form/hr.directory/{directory}");
+    let mut root = office.browser(office.admin)?;
+    root.visit(&place)?;
+    assert!(root.component("main", "run_new_token").is_none());
+    root.press("main", "help", "action", &[])?;
+    submit(&mut root, "keep_token")?;
+    root.visit(&place)?;
+    assert!(root.component("main", "help").is_none());
+    run(&mut root, "renew_token")?;
+    let token = text(&root, "dialog", "/answers/token");
+    let start = format!("madang_{directory}_");
+    assert!(token.starts_with(&start) && token.len() > 64, "{token}");
+    root.save(OUT, "hr_token")?;
+    submit(&mut root, "keep_token")?;
+    root.visit(&place)?;
+    let secret = token.trim_start_matches(&start).to_string();
+    let seen = root.data("main", "").to_string();
+    assert!(!seen.contains(&secret), "{seen}");
+    assert!(root.component("main", "run_keep_token").is_none());
+    office.system(|tx| {
+        let hash = tx.text("hr.directory", directory, "token_hash")?;
+        assert!(!hash.is_empty() && hash != secret);
+        Ok(())
+    })?;
+    let read = office.as_user(office.admin, |tx| {
+        tx.text("hr.directory", directory, "token_hash")
+    });
+    assert!(crate::setup::is_denied(read));
+    Ok(())
+}

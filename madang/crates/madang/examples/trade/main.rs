@@ -2,6 +2,8 @@
 //! It shows how the parts of a business module fit together, and `web/test/e2e-trade.mjs` tries it in a browser.
 //! It runs like the program itself: `cargo run --example trade -- --demo --data FOLDER`.
 
+#[path = "../../src/api.rs"]
+mod api;
 mod bill;
 mod check;
 #[path = "../../src/config.rs"]

@@ -1,10 +1,11 @@
 //! What the server answers besides the files of the screen, which `mhttp` sends itself. It also checks the host, the
 //! origin and the marks of a POST before a request comes here.
 
+use crate::api;
 use crate::config::Door;
 use mbase::platform::log;
 use mhttp::{Method, Request, Response};
-use mkernel::{Ctx, Domain};
+use mkernel::{Channel, Ctx, Domain};
 use mui::App;
 use std::net::SocketAddr;
 
@@ -19,6 +20,13 @@ pub fn answer(app: &App, request: &Request) -> Response {
     match (request.method, request.path.as_str()) {
         (Method::Post, "/a2ui") => app.respond(request),
         (Method::Get, "/health") => health(app),
+        // At the other port there is no such address.
+        (Method::Post, path) if app.channel() == Channel::Admin => {
+            match path.strip_prefix("/api") {
+                Some(path) => api::answer(app, path, request),
+                None => Response::text(404, "찾는 주소가 없습니다.\n"),
+            }
+        }
         _ => Response::text(404, "찾는 주소가 없습니다.\n"),
     }
 }

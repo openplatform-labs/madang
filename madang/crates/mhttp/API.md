@@ -44,7 +44,7 @@ Assets::none();  respond(&self, &Request) -> Option<Response>
 - 정적 파일의 GET, HEAD는 서버가 답한다. `/`는 `/index.html`이다. ETag로 304를 돌려준다. 시작할 때 읽으므로 파일을 바꾸면 다시 시작해야 한다. 종류: html css js json map txt svg png ico woff2. 모르는 종류는 경고를 남기고 뺀다.
 - HEAD는 GET으로 바꿔 부르고 본문만 뺀다. GET, HEAD, POST가 아니면 405다.
 - **모든 POST에 `X-Madang: 1`과 `Content-Type: application/json`이 있어야 한다.** 없으면 403, 415다. `Origin`이 있으면 `Host`와 같아야 한다(403). handler가 다시 검사할 필요는 없다.
-- 받지 않는 것: chunked 본문(501), 길이 없는 POST(411), 본문 있는 GET, `Expect`(417), 반복된 `Host`·`Content-Length`·`Content-Type`·`Cookie`·`Origin`, 줄 끝이 CRLF가 아닌 요청, `http://..` 형태의 target, `..`나 `%2F`가 든 경로.
+- 받지 않는 것: chunked 본문(501), 길이 없는 POST(411), 본문 있는 GET, `Expect`(417), 반복된 `Host`·`Content-Length`·`Content-Type`·`Cookie`·`Authorization`·`Origin`, 줄 끝이 CRLF가 아닌 요청, `http://..` 형태의 target, `..`나 `%2F`가 든 경로.
 - 거부 응답은 `text/plain`이고 연결을 닫는다. 본문에 `messages`는 없다.
 
 ## 요청과 응답

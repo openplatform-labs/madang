@@ -1,10 +1,13 @@
-//! A program has no library that a test could use. So `config.rs`, `first_start.rs`, `modules.rs` and `serve.rs` here are
+//! A program has no library that a test could use. So `api.rs`, `config.rs`, `first_start.rs`, `modules.rs` and `serve.rs` here are
 //! links to the files in `src`. What only a running process shows is in `../process.mjs`.
 
+mod api;
 #[cfg(test)]
 mod books;
 #[cfg(test)]
 mod buying;
+#[cfg(test)]
+mod calling;
 #[cfg(test)]
 mod chance;
 mod channels;

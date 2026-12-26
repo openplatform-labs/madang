@@ -1,0 +1,48 @@
+# madang-ldap의 설정. 비밀은 여기에 적지 않고 따로 0600 파일에 둔다. 파일의 위치는 이 파일이 있는 폴더부터 센다.
+
+[madang]
+# 관리 창구의 주소. 다른 컴퓨터이면 https://만 된다.
+url = http://127.0.0.1:8901/
+# 관리 창구의 '사원 동기화' > 연결 > '토큰 만들기'에서 한 번 보이는 글자
+token_file = token
+# https://이고 회사가 만든 인증서이면
+#ca_file = company-ca.pem
+
+[ldap]
+# ad 또는 ldap(OpenLDAP 등)
+kind = ad
+# 인증서에 있는 이름으로 적는다. 여러 줄이면 위에서부터 연결되는 것을 쓴다.
+# ldap://로 적으면 StartTLS로 바꾼 다음에 로그인한다. 암호화하지 않는 방법은 없다.
+url =
+    ldaps://dc1.mosang.example
+    ldaps://dc2.mosang.example
+# 읽기만 하는 전용 계정
+user = madang-reader@mosang.example
+password_file = password
+ca_file = company-ca.pem
+base = DC=mosang,DC=example
+
+# 아래는 모두 없어도 된다.
+
+[people]
+# 사원이 있는 곳. 여러 줄을 적을 수 있다. 없으면 위의 base 전체.
+base = OU=사원,DC=mosang,DC=example
+#filter = (&(objectCategory=person)(objectClass=user))
+# 서비스 계정처럼 뺄 곳
+#exclude = OU=서비스 계정,OU=사원,DC=mosang,DC=example
+# 여기에 있는 사람은 퇴사한 것으로 본다. AD의 '사용 안 함'과 만료는 적지 않아도 본다.
+#inactive_base = OU=퇴사자,DC=mosang,DC=example
+# 이 속성이 이 값이어도 퇴사로 본다. OpenLDAP에는 정해진 것이 없으므로 이 둘 가운데 하나를 정한다.
+#inactive_attribute = employeeType
+#inactive_values = left, retired
+
+[fields]
+# 어느 속성에서 읽는가. 쉼표로 여럿이면 앞에서부터 비지 않은 것을 쓴다. 비워 두면 그 값은 보내지 않는다.
+#name = displayName, cn
+#code = employeeID
+#phone = telephoneNumber
+#company = company
+
+# 회사를 OU로 나눌 때. 이름은 마당의 회사 이름과 같아야 한다.
+#[companies]
+#모의상사 주식회사 = OU=본사,DC=mosang,DC=example

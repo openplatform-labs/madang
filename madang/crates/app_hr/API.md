@@ -6,7 +6,7 @@
 use app_hr::{HR, MANAGER, MODULE, demo, department, directory, employee};
 ```
 
-`MODULE`은 `app_base` 다음에 둔다. 다른 업무 모듈은 이 crate를 모르고, 이 crate도 그들을 모른다. AD/LDAP에서 받은 것을 비교하고 적용하는 일은 `directory`가 한다. AD를 읽어 보내는 프로그램은 아직 없다([설계](../../../docs/EMPLOYEES.md)).
+`MODULE`은 `app_base` 다음에 둔다. 다른 업무 모듈은 이 crate를 모르고, 이 crate도 그들을 모른다. AD/LDAP에서 받은 것을 비교하고 적용하는 일은 `directory`가 한다. AD를 읽어 보내는 프로그램은 [connectors/ldap](../../../connectors/ldap/README.md)이다([설계](../../../docs/EMPLOYEES.md)).
 
 ## 권한
 
@@ -54,7 +54,7 @@ use app_hr::{HR, MANAGER, MODULE, demo, department, directory, employee};
 
 | 모델 | 뜻 |
 |---|---|
-| `MODEL` `hr.directory` | 연결. 계정을 줄 그룹의 ID, 저절로 줄이는 한도 |
+| `MODEL` `hr.directory` | 연결. 계정을 줄 그룹의 ID, 저절로 줄이는 한도, 토큰의 해시. 행동은 `new_token`, `renew_token`, `drop_token` |
 | `RIGHT` `hr.directory.group` | AD 그룹과 마당 그룹. `base.system`이나 그것을 품은 그룹은 넣을 수 없다 |
 | `PERSON` `hr.directory.person` | AD의 사람과 사원. AD에서 온 값을 함께 적어 두고, 손으로 고치면 거절한다 |
 | `RUN` `hr.sync.run` | 한 번의 동기화. 행동은 `approve`, `drop`, `show_items` |
@@ -72,7 +72,16 @@ let end = directory::finish(tx, run, 사람 수, 그룹 수)?;  // Broken, Same,
 - 사람은 `id`, `login`, `active`와 있으면 `name`, `code`, `title`, `email`, `phone`, `department`, `company`, `manager`(상사의 `id`)다. 없는 값은 건드리지 않고, 빈 글은 지운다. 그룹은 `id`와 `members`다.
 - 매번 전체를 보낸다. 두 번 이어서 없는 사람은 퇴사한다.
 - `preview`는 `finish`가 할 일을 글로 주고 아무것도 바꾸지 않는다.
-- 네 함수는 권한을 묻지 않는다. 부르는 쪽이 보낸 이를 확인해야 한다.
+- 이 함수들은 권한을 묻지 않는다. 부르는 쪽이 보낸 이를 확인해야 한다. HTTP에서는 토큰으로 한다:
+
+```rust
+let connection = directory::claimed(token);            // 토큰이 말하는 연결. 맞는지는 아직 모른다
+directory::opens(tx, connection, token)?;              // 맞는가
+directory::groups(tx, connection)?;                    // 읽어야 할 그룹의 ID
+directory::sends(tx, connection, run)?;                // 이 연결이 지금 보내고 있는 동기화인가
+```
+
+- 토큰은 `madang_연결_64글자`이고 만들 때 한 번만 보인다. 새로 만들거나 없애면 보내던 동기화도 버린다.
 - `directory::plan::plan`은 저장소를 모르는 함수라서 자료 없이 시험할 수 있다.
 - 사용자에 `directory_group_ids`(동기화가 준 그룹)와 `closed_by_sync`(동기화가 막음)가 더해진다. 손으로 준 그룹과 손으로 막은 계정은 동기화가 바꾸지 않는다.
 

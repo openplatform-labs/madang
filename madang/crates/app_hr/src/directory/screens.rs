@@ -1,6 +1,6 @@
 use super::items::held;
 use super::run::waiting;
-use super::{ITEM, MODEL, RUN};
+use super::{ITEM, MODEL, RUN, token};
 use crate::{PEOPLE, employee};
 use app_base::{SYSTEM, user};
 use mbase::Res;
@@ -48,6 +48,7 @@ pub(crate) fn admin(s: &mut Screens) {
         ],
     );
     directory(s);
+    token(s);
     run(s);
     items(s);
     others(s);
@@ -61,18 +62,26 @@ fn directory(s: &mut Screens) {
             .groups(&[SYSTEM])
             .columns(&["name", "kind", "last_success"])
             .new_button("새 연결")
-            .empty("AD나 LDAP의 사원을 받으려면 연결을 만드십시오. AD를 읽어 보내는 연결 프로그램은 아직 없습니다."),
+            .empty("AD나 LDAP의 사원을 받으려면 연결을 만드십시오. 그다음 토큰을 만들어 연결 프로그램에 줍니다."),
     );
     s.form(
         FormView::new(MODEL)
             .no_copy()
             .facts(&["last_success"])
+            .hide_when("new_token", field("token_made").is_empty()) // the warning has the button
+            .hide("keep_token")
+            .warning_with(
+                Tone::Info,
+                "토큰이 없어 연결 프로그램이 아직 사원을 보낼 수 없습니다.",
+                field("token_made").is_empty(),
+                "new_token",
+            )
             .section(
                 Section::new("main", "연결")
-                    .note("AD를 읽어 보내는 연결 프로그램은 아직 없습니다. 여기서는 받은 것을 어떻게 다룰지 정합니다.")
+                    .note("AD를 읽는 것은 따로 도는 연결 프로그램입니다. 토큰으로 이 연결에만 사원을 보냅니다. 여기서는 받은 것을 어떻게 다룰지 정합니다.")
                     .fields(&["name", "kind", "company_id"])
                     .item(Item::new("account_group").wide())
-                    .fields(&["last_success"]),
+                    .fields(&["last_success", "token_made"]),
             )
             .section(
                 Section::new("safety", "안전 한도")
@@ -85,6 +94,18 @@ fn directory(s: &mut Screens) {
                     .columns(&["name", "key", "group_id"])
                     .empty("AD 그룹으로 주는 권한이 없습니다. 권한은 사용자 화면에서 줍니다."),
             ),
+    );
+}
+
+/// The only time that a token is seen.
+fn token(s: &mut Screens) {
+    s.button(MODEL, "new_token", Button::new().icon(Icon::Lock));
+    s.button(MODEL, "drop_token", Button::new().danger());
+    s.dialog(
+        DialogView::new(token::DIALOG, "새 토큰", MODEL)
+            .note("지금 한 번만 보입니다. 모두 복사해서 연결 프로그램의 토큰 파일에 넣으십시오. 잃어버리면 새로 만듭니다.")
+            .param(Param::multiline("token", "토큰"))
+            .run("keep_token", "적어 두었습니다"),
     );
 }
 

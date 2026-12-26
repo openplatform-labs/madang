@@ -39,16 +39,21 @@ pub fn begin(tx: &mut Tx, directory: i64) -> Res<i64> {
         if !tx.exists(MODEL, directory)? {
             return Err(refuse("그런 연결이 없습니다."));
         }
-        let lost = field("directory_id")
-            .eq(directory)
-            .and(field("state").eq("receiving"));
-        let lost = tx.search(RUN, lost)?;
-        tx.delete(RUN, &lost)?;
+        forget_unfinished(tx, directory)?;
         let now = tx.now();
         let name = now.korean_in(tx.zone());
         let vals = vals! { "name" => name, "directory_id" => directory, "started" => now };
         tx.create(RUN, vals)
     })
+}
+
+/// What was never sent to its end, of this directory. Its parts go with it.
+pub(super) fn forget_unfinished(tx: &mut Tx, directory: i64) -> Res<()> {
+    let lost = field("directory_id")
+        .eq(directory)
+        .and(field("state").eq("receiving"));
+    let lost = tx.search(RUN, lost)?;
+    tx.delete(RUN, &lost)
 }
 
 /// Keeps a part. The numbers start anywhere, but each kind has its own.

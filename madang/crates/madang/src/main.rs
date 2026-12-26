@@ -1,5 +1,6 @@
 //! The program: it puts the modules together, opens the data and answers browsers. README.md says how to run it.
 
+mod api;
 mod config;
 mod first_start;
 mod modules;
