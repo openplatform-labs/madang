@@ -1418,3 +1418,88 @@ fn manager_has_an_inline_approval_button_when_approval_is_due() -> Res<()> {
     assert!(page.component("main", "run_review_approval").is_none());
     Ok(())
 }
+
+#[test]
+fn case_40_confirmed_quantity_and_price_increases_are_rejected() -> Res<()> {
+    let f = fixture()?;
+    let (id, saved) = approve_fixture(&f)?;
+    confirm_preserving(&f, id, &saved, &[10])?;
+    for changes in [vals! { "quantity" => 11 }, vals! { "unit_price" => 11 }] {
+        let before = snapshot(&f.app)?;
+        let result = edit_line(&f, id, changes, 110);
+        refused(&f.app, &before, result, false, "승인 한도")?;
+    }
+    let before = snapshot(&f.app)?;
+    let saved = f.app.run(&Ctx::user(f.seller), |tx| {
+        let line = first(&tx.links(ORDER, id, "line_ids")?, "품목")?;
+        let seen = tx.int(ORDER, id, "write_seq")?;
+        tx.save(
+            ORDER,
+            Some(id),
+            seen,
+            vals! { "line_ids" => vec![Cmd::Update(line, vals! { "unit_price" => 11 })] },
+        )
+    });
+    refused(&f.app, &before, saved, false, "승인 한도")?;
+    edit_line(&f, id, vals! { "quantity" => 9 }, 90)?;
+    edit_line(&f, id, vals! { "quantity" => 10 }, 100)
+}
+
+#[test]
+fn case_41_manager_can_authorize_a_higher_limit_for_a_confirmed_order() -> Res<()> {
+    let f = fixture()?;
+    let (id, saved) = approve_fixture(&f)?;
+    confirm_preserving(&f, id, &saved, &[10])?;
+    let before = snapshot(&f.app)?;
+    let result = f
+        .app
+        .run(&Ctx::user(f.seller), |tx| press(tx, id, "review_limit"));
+    refused(&f.app, &before, result, true, "권한")?;
+
+    let mut stale = order_form(&f.app, f.manager, id)?;
+    stale.press("main", "run_review_limit", "action", &[])?;
+    assert!(stale.has("dialog"));
+    edit_line(&f, id, vals! { "quantity" => 9 }, 90)?;
+    let before = snapshot(&f.app)?;
+    stale.put("dialog", "/answers/new_limit", mbase::Json::from("110"));
+    stale.press("dialog", "run_approve_limit", "action", &[])?;
+    assert!(
+        stale
+            .data("dialog", "/notice")
+            .to_string()
+            .contains("바뀌었습니다")
+    );
+    unchanged(&f.app, &before)?;
+    edit_line(&f, id, vals! { "quantity" => 10 }, 100)?;
+
+    let mut current = order_form(&f.app, f.manager, id)?;
+    current.press("main", "run_review_limit", "action", &[])?;
+    current.put("dialog", "/answers/new_limit", mbase::Json::from("110"));
+    current.press("dialog", "run_approve_limit", "action", &[])?;
+    assert!(
+        !current.has("dialog"),
+        "{:?}",
+        current.data("dialog", "/notice")
+    );
+    f.app.run(&Ctx::user(f.manager), |tx| {
+        assert_eq!(read_approval(tx, id)?.total, Dec::from(110));
+        assert_eq!(tx.dec(ORDER, id, "total")?, Dec::from(100));
+        Ok(())
+    })?;
+    edit_line(&f, id, vals! { "unit_price" => 11 }, 110)?;
+    let before = snapshot(&f.app)?;
+    let result = edit_line(&f, id, vals! { "unit_price" => 12 }, 120);
+    refused(&f.app, &before, result, false, "승인 한도")
+}
+
+#[test]
+fn case_42_confirmed_order_without_an_approval_can_still_be_edited() -> Res<()> {
+    let f = fixture()?;
+    let id = quote(&f, f.u, false)?;
+    f.app
+        .run(&Ctx::user(f.seller), |tx| order::confirm(tx, id))?;
+    f.app.run(&Ctx::system(), |tx| {
+        tx.write(PARTNER, &[f.u], vals! { REQUIRED => true })
+    })?;
+    edit_line(&f, id, vals! { "quantity" => 11 }, 110)
+}

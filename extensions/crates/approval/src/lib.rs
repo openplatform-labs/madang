@@ -18,6 +18,9 @@ pub const APPROVE: &str = "approve";
 pub const REVIEW_APPROVAL: &str = "review_approval";
 
 const DIALOG: &str = "approval.review";
+const LIMIT_DIALOG: &str = "approval.review_limit";
+const REVIEW_LIMIT: &str = "review_limit";
+const APPROVE_LIMIT: &str = "approve_limit";
 const CURRENCY: &str = "res.currency";
 const NEEDS_APPROVAL: &str = "needs_approval";
 const REQUIRED_FOR_ORDER: &str = "commercial_id.approval_required";
@@ -27,6 +30,8 @@ const STALE_REVIEW: &str =
     "견적이 바뀌었습니다. 견적을 다시 열어 거래처, 통화와 합계를 확인한 뒤 승인하십시오.";
 const NEED_APPROVAL: &str =
     "승인이 필요합니다. 영업 관리자에게 현재 견적의 승인을 요청한 뒤 주문을 확정하십시오.";
+const OVER_LIMIT: &str =
+    "승인 한도를 넘습니다. 영업 관리자에게 주문의 새 한도 승인을 요청하십시오.";
 
 pub const MODULE: Module = Module {
     models: register,
@@ -38,6 +43,10 @@ fn register(builder: &mut Builder) -> Res<()> {
     let can_review = field("state")
         .is_in(["draft", "sent"])
         .and(field(REQUIRED_FOR_ORDER).eq(true));
+    let can_raise_limit = field("state")
+        .eq("confirmed")
+        .and(field(REQUIRED_FOR_ORDER).eq(true))
+        .and(field(APPROVED_BY).is_set());
     builder
         .extend(PARTNER)
         .field(REQUIRED, boolean("승인 필요").tracked())
@@ -104,7 +113,18 @@ fn register(builder: &mut Builder) -> Res<()> {
                 .visible_when(can_review)
                 .groups(MANAGERS),
         )
+        .action(
+            Action::new(REVIEW_LIMIT, "승인 한도 올리기", review_limit)
+                .visible_when(can_raise_limit.clone())
+                .groups(MANAGERS),
+        )
+        .action(
+            Action::new(APPROVE_LIMIT, "새 한도 승인", approve_limit)
+                .visible_when(can_raise_limit)
+                .groups(MANAGERS),
+        )
         .on_change(&["state"], check_transition)
+        .constraint(&["total"], check_confirmed_total)
         .done()
 }
 
@@ -116,6 +136,7 @@ fn screens(s: &mut Screens) {
     });
     s.change_form(ORDER, |form| {
         form.hide(APPROVE)
+            .hide(APPROVE_LIMIT)
             .after("confirm")
             .next_when(REVIEW_APPROVAL, field(NEEDS_APPROVAL).eq(true))
             .after("more")
@@ -132,21 +153,33 @@ fn screens(s: &mut Screens) {
             )
     });
     s.dialog(
+        DialogView::new(LIMIT_DIALOG, "확정 주문의 승인 한도 올리기", ORDER)
+            .note("현재 주문과 다른 금액을 허용하려면 같은 통화로 새 상한을 입력하십시오.")
+            .param(review_table("현재 주문"))
+            .param(Param::number("new_limit", "새 승인 한도", 6))
+            .prefill(show_review)
+            .run(APPROVE_LIMIT, "새 한도 승인"),
+    );
+    s.dialog(
         DialogView::new(DIALOG, "승인할 견적을 확인하십시오", ORDER)
             .note("아래 거래처, 통화와 합계를 확인한 뒤 승인하십시오.")
-            .param(Param::table(
-                "quote_review",
-                "승인할 내용",
-                vec![
-                    Param::text("customer", "고객").readonly(),
-                    Param::text("representative", "대표 거래처").readonly(),
-                    Param::text("currency", "통화").readonly(),
-                    Param::text("total", "합계").readonly(),
-                ],
-            ))
+            .param(review_table("승인할 내용"))
             .prefill(show_review)
             .run(APPROVE, "이 견적 승인"),
     );
+}
+
+fn review_table(title: &str) -> Param {
+    Param::table(
+        "quote_review",
+        title,
+        vec![
+            Param::text("customer", "고객").readonly(),
+            Param::text("representative", "대표 거래처").readonly(),
+            Param::text("currency", "통화").readonly(),
+            Param::text("total", "합계").readonly(),
+        ],
+    )
 }
 
 #[derive(PartialEq)]
@@ -199,16 +232,25 @@ fn one(ids: &[i64]) -> Res<i64> {
 }
 
 fn review(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
+    review_dialog(tx, ids, DIALOG)
+}
+
+fn review_limit(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
+    review_dialog(tx, ids, LIMIT_DIALOG)
+}
+
+fn review_dialog(tx: &mut Tx, ids: &[i64], dialog: &str) -> Res<Outcome> {
     let quote = Quote::read(tx, one(ids)?)?;
     // The dialog keeps these arguments. Its display table is separate and is never used to approve.
     let args = vals! {
         "reviewed_order" => quote.id, "reviewed_customer" => quote.customer,
         "reviewed_representative" => quote.representative, "reviewed_currency" => quote.currency,
         "reviewed_total" => quote.total,
+        "reviewed_limit" => tx.dec(ORDER, quote.id, APPROVED_TOTAL)?,
         "reviewed_total_text" => format::text(tx, ORDER, quote.id, "total")?,
     };
     Ok(Outcome::Dialog {
-        name: DIALOG.to_string(),
+        name: dialog.to_string(),
         args,
     })
 }
@@ -229,16 +271,52 @@ fn approve(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
     if reviewed != current {
         return Err(Error::Invalid(STALE_REVIEW.to_string()));
     }
+    save_approval(tx, &current, current.total)?;
+    Ok(Outcome::Notice("견적을 승인했습니다.".to_string()))
+}
+
+fn approve_limit(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
+    let reviewed = Quote::from_args(args)?;
+    let current = Quote::read(tx, one(ids)?)?;
+    let limit = tx.dec(ORDER, current.id, APPROVED_TOTAL)?;
+    if reviewed != current || args.dec("reviewed_limit")? != limit {
+        return Err(Error::Invalid(
+            "주문이나 승인 한도가 바뀌었습니다. 다시 열어 확인하십시오.".to_string(),
+        ));
+    }
+    let new_limit = args.dec("new_limit")?;
+    if new_limit <= limit || new_limit < current.total {
+        return Err(Error::Invalid(
+            "현재 주문 합계 이상이고 기존 승인 한도보다 큰 금액을 입력하십시오.".to_string(),
+        ));
+    }
+    save_approval(tx, &current, new_limit)?;
+    Ok(Outcome::Notice("새 승인 한도를 기록했습니다.".to_string()))
+}
+
+fn save_approval(tx: &mut Tx, quote: &Quote, total: Dec) -> Res<()> {
     tx.write(
         ORDER,
-        ids,
+        &[quote.id],
         vals! {
             APPROVED_BY => tx.uid(), APPROVED_AT => tx.now(),
-            APPROVED_PARTNER => reviewed.representative, APPROVED_CURRENCY => reviewed.currency,
-            APPROVED_TOTAL => reviewed.total,
+            APPROVED_PARTNER => quote.representative, APPROVED_CURRENCY => quote.currency,
+            APPROVED_TOTAL => total,
         },
-    )?;
-    Ok(Outcome::Notice("견적을 승인했습니다.".to_string()))
+    )
+}
+
+fn check_confirmed_total(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    for id in ids {
+        if tx.text(ORDER, *id, "state")? == "confirmed"
+            && tx.flag(ORDER, *id, REQUIRED_FOR_ORDER)?
+            && tx.link(ORDER, *id, APPROVED_BY)?.is_some()
+            && tx.dec(ORDER, *id, "total")? > tx.dec(ORDER, *id, APPROVED_TOTAL)?
+        {
+            return Err(Error::Invalid(OVER_LIMIT.to_string()));
+        }
+    }
+    Ok(())
 }
 
 fn check_transition(tx: &mut Tx, ids: &[i64]) -> Res<()> {
