@@ -467,7 +467,7 @@ pub(super) fn close(tx: &mut Tx) -> Res<()> {
         for (title, name) in [
             ("늘어난 권한", "gains"),
             ("바뀐 조건", "terms"),
-            ("지키기, 버튼, 반응", "rules"),
+            ("달라진 규칙과 필드", "rules"),
             ("달라진 자료", "effects"),
             ("직접 고칠 것", "by_hand"),
         ] {

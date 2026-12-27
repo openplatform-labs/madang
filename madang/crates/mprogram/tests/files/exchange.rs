@@ -211,6 +211,56 @@ fn a_new_version_says_what_changes_and_takes_the_place_of_the_old_one() {
 }
 
 #[test]
+fn nothing_that_is_other_goes_unsaid() {
+    let (place, _) = Place::with_samples("unsaid");
+    let (new, test) = place.offer(&version(
+        "1.1.0",
+        &[
+            ("\"번호\" readonly no_copy", "\"번호\" no_copy"),
+            ("no_copy tracked default", "no_copy default"),
+            (
+                "\"받는 곳\" required on_delete refuse",
+                "\"받는 곳\" on_delete with",
+            ),
+            (TOTAL, TWICE),
+            ("  order \"id desc\"", "  order \"id\""),
+        ],
+    ));
+    assert_eq!(test, "passed", "{}", place.told(new, "trouble"));
+    has(
+        &place.told(new, "gains"),
+        &[
+            "없어진 제한: samples.gift의 'name': 사람이 직접 적지 못함",
+            "'state': 고친 것이 이력에 남음",
+            "'partner_id': 비워 두지 못함",
+            "'partner_id': 쓰는 동안 가리키는 문서를 지우지 못함",
+            "'partner_id': 가리키는 문서를 지워도 이 문서는 지워지지 않음",
+        ],
+    );
+    has(
+        &place.told(new, "rules"),
+        &[
+            "바뀜: 필드 samples.gift.total_quantity\n  전: field total_quantity",
+            "바뀜: 모델 samples.gift\n  전: order id desc\n  후: order id",
+        ],
+    );
+    // The same lines in another order.
+    let send = [
+        "    require count(this.line_ids) > 0 else \"보낼 품목을 적으십시오.\"\n",
+        "    require this.account_id != empty else \"판촉비 계정을 정한 뒤 보내십시오.\"\n",
+    ];
+    let turned = format!("{}{}", send[1], send[0]);
+    let (new, _) = place.offer(&version("1.2.0", &[(&send.concat(), &turned)]));
+    has(
+        &place.told(new, "rules"),
+        &[
+            "바뀜: 버튼 samples.gift 'send'\n  전: button send",
+            "\n  후: button send",
+        ],
+    );
+}
+
+#[test]
 fn what_the_records_refuse_is_seen_before_anybody_stops() {
     let (place, id) = Place::with_samples("refuse");
     let gift = place.gift();
@@ -349,10 +399,7 @@ fn more_than_was_seen_takes_all_back_and_keeps_the_work() {
     }
     line(&place);
     let (new, _) = place.offer(&version("1.1.0", &[(TOTAL, TWICE)]));
-    has(
-        &place.told(new, "effects"),
-        &["1건을 다시 셈했습니다", "2 → 4"],
-    );
+    has(&place.told(new, "effects"), &["1건을 다시 셈했습니다. #"]);
     place.press(new, "exchange").unwrap();
     line(&place);
     let undo = manage::settle(place.app(), &place.folder).unwrap().unwrap();
@@ -462,7 +509,10 @@ fn what_was_wrong_before_is_not_the_fault_of_the_new_version() {
     has(&place.told(new, "effects"), &["있던 1건이 지키기에"]);
     has(
         &place.told(new, "rules"),
-        &["새로 생김: 지키기 samples.gift"],
+        &[
+            "새로 생김: 지키기 samples.gift",
+            "후:   require this.done_date",
+        ],
     );
     place.press(new, "exchange").unwrap();
     place.again();

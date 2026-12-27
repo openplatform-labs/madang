@@ -87,7 +87,7 @@ fn models(b: &mut Builder) -> Res<()> {
         .field("gains", multiline("늘어난 권한").readonly())
         .field("terms", multiline("바뀐 조건").readonly())
         .field("losses", multiline("줄어든 권한").readonly())
-        .field("rules", multiline("지키기, 버튼, 반응").readonly())
+        .field("rules", multiline("달라진 규칙과 필드").readonly())
         .field("effects", multiline("달라지는 자료").readonly())
         .field("by_hand", multiline("직접 고칠 것").readonly())
         // What the try was of, and how many records it has counted.

@@ -259,7 +259,7 @@ fn what_is_required_or_alone_has_to_be_so_already() {
 #[test]
 fn a_formula_counts_for_old_records_too() {
     let (mut db, news) = update("formula", &[(TOTAL, &format!("{TOTAL} + 100"))]);
-    has(&news, &["견본의 '모두'", "3건", "2.5 → 102.5", "3 → 103"]);
+    has(&news, &["견본의 '모두'", "3건", "#1, #2, #3"]);
     let total = |text: &str| Value::Dec(Dec::parse(text).unwrap());
     let sums = ["102.5", "103", "104.123456"].map(total);
     assert_eq!(all(&mut db, "total_quantity"), sums);
@@ -267,7 +267,7 @@ fn a_formula_counts_for_old_records_too() {
     let date = "  field done_date date \"보낸 날\" = this.other_date\n  field other_date date \"다른 날\"\n";
     let unset = ("    set this.done_date = today\n", "");
     let (mut db, news) = update("now-formula", &[(DATE, date), unset]);
-    has(&news, &["견본의 '보낸 날'", "3건", "1970-01-01 → "]);
+    has(&news, &["견본의 '보낸 날'", "3건"]);
     assert_eq!(all(&mut db, "done_date"), vec![Value::Null; 3]);
 
     // Not a word of a new one.
@@ -570,17 +570,12 @@ fn a_right_that_went_to_another_group_and_is_off_does_not_come_on() {
 }
 
 #[test]
-fn the_log_has_no_values_and_a_secret_one_is_not_shown() {
+fn nobody_is_told_the_values() {
     let twice = format!("{TOTAL} * 2");
     let folder = used("quiet", |_| Ok(()));
     let db = open(&folder, Some(&version(&[(TOTAL, &twice)]))).unwrap();
     let note = db.news().iter().find(|note| note.count == 3).unwrap();
     assert!(!note.text.contains("2.5"), "{}", note.text);
-    assert!(note.to_string().contains("2.5 → 5"), "{note}");
-    drop(db);
-    let secret = format!("{TOTAL} * 2\n    only_for samples.manager");
-    let folder = used("quiet-secret", |_| Ok(()));
-    let db = open(&folder, Some(&version(&[(TOTAL, &secret)]))).unwrap();
     let text = told(&db);
     assert!(text.contains("3건") && text.contains("#1"), "{text}");
     assert!(!text.contains("2.5"), "{text}");

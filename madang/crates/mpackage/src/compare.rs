@@ -23,7 +23,7 @@ pub struct Differences {
     /// Conditions that are others now, with what they were.
     pub terms: Vec<String>,
     pub losses: Vec<String>,
-    /// Guards, buttons and reactions that are gone, others, or new.
+    /// Guards, buttons and reactions that are gone, others, or new, and whatever else is other about a field or a model.
     pub rules: Vec<String>,
     /// What people read differently on old documents.
     pub labels: Vec<String>,
@@ -87,7 +87,7 @@ pub fn compare(old: (&Package, &str), new: (&Package, &str)) -> Differences {
         }
     }
     // The other way round: whoever takes a limit away gives something.
-    for (text, limit, was) in both(&old.limits(), &new.limits()) {
+    for (text, limit, was) in both(&old.limits(&new), &new.limits(&old)) {
         match (was, limit) {
             (None, Some(limit)) => found
                 .losses
@@ -317,7 +317,7 @@ impl Side<'_> {
         }
     }
 
-    fn limits(&self) -> Rights {
+    fn limits(&self, other: &Side<'_>) -> Rights {
         let mut found = Rights::default();
         for model in &self.package.models {
             for (letters, test) in &model.only {
@@ -336,13 +336,23 @@ impl Side<'_> {
                     let text = format!("{}의 '{}'은(는) 정한 그룹만 봄", model.name, field.name);
                     found.put(text, "", "");
                 }
+                // A field that only one version has is no limit less.
+                if other.has(model, field) {
+                    held(model, field, &mut found);
+                }
             }
         }
         found
     }
 
+    fn has(&self, model: &ModelDecl, field: &FieldDecl) -> bool {
+        let known = self.package.models.iter().find(|it| it.name == model.name);
+        known.is_some_and(|it| field_of(it, &field.name).is_some())
+    }
+
     /// Guards, buttons, reactions and what may not be there twice, by their first line without its conditions.
-    fn rules(&self) -> BTreeMap<String, Vec<String>> {
+    /// Of what both versions have, fields and models too, so that nothing that is other goes unsaid.
+    fn rules(&self, other: &Side<'_>) -> BTreeMap<String, Vec<String>> {
         let mut found: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for rule in &self.package.rules {
             let name = match &rule.what {
@@ -358,19 +368,32 @@ impl Side<'_> {
                 let name = format!("겹침 금지 {} ({})", model.name, fields.join(", "));
                 found.entry(name).or_default().push(text.clone());
             }
+            for field in model.fields.iter().filter(|it| other.has(model, it)) {
+                let name = format!("필드 {}.{}", model.name, field.name);
+                found.insert(name, self.block(field.line));
+            }
+            if other.package.models.iter().any(|it| it.name == model.name) {
+                let shown = [("title", &model.title), ("order", &model.order)];
+                let shown = shown.iter().filter(|(_, what)| !what.is_empty());
+                let shown = shown.map(|(word, what)| format!("{word} {what}"));
+                found.insert(format!("모델 {}", model.name), shown.collect());
+            }
         }
         found
     }
 }
 
 fn rules(old: &Side<'_>, new: &Side<'_>) -> Vec<String> {
-    let (old, new) = (old.rules(), new.rules());
+    let (old, new) = (old.rules(new), new.rules(old));
     let mut found = Vec::new();
     for (name, before) in &old {
         match new.get(name) {
             None => found.push(format!("없어짐: {name}\n{}", marked("  전: ", before, &[]))),
             Some(now) if now != before => {
-                let (gone, come) = (marked("  전: ", before, now), marked("  후: ", now, before));
+                let is_plain = is_plain(before, now);
+                let but = |other| if is_plain { other } else { &[][..] };
+                let gone = marked("  전: ", before, but(now.as_slice()));
+                let come = marked("  후: ", now, but(before.as_slice()));
                 let mut text = format!("바뀜: {name}");
                 for part in [gone, come] {
                     if !part.is_empty() {
@@ -382,15 +405,61 @@ fn rules(old: &Side<'_>, new: &Side<'_>) -> Vec<String> {
             Some(_) => {}
         }
     }
-    for name in new.keys().filter(|name| !old.contains_key(*name)) {
+    for (name, now) in new.iter().filter(|(name, _)| !old.contains_key(*name)) {
         let note = if name.starts_with("반응") {
             ". 바꾼 뒤에 일어난 일에만 돕니다. 지난 문서에는 돌리지 않습니다."
         } else {
             ""
         };
-        found.push(format!("새로 생김: {name}{note}"));
+        found.push(format!(
+            "새로 생김: {name}{note}\n{}",
+            marked("  후: ", now, &[])
+        ));
     }
     found
+}
+
+/// What keeps people from writing or deleting.
+fn held(model: &ModelDecl, field: &FieldDecl, found: &mut Rights) {
+    let mut put = |what: &str| {
+        let text = format!("{}의 '{}': {what}", model.name, field.name);
+        found.put(text, "", "");
+    };
+    if field.formula.is_some() || field.marks.contains("readonly") {
+        put("사람이 직접 적지 못함");
+    }
+    if field.marks.contains("required") {
+        put("비워 두지 못함");
+    }
+    if field.marks.contains("tracked") {
+        put("고친 것이 이력에 남음");
+    }
+    if matches!(field.kind, KindDecl::Link(_)) {
+        if field.on_delete == "refuse" {
+            put("쓰는 동안 가리키는 문서를 지우지 못함");
+        }
+        if field.on_delete != "with" {
+            put("가리키는 문서를 지워도 이 문서는 지워지지 않음");
+        }
+    }
+}
+
+/// Whether the lines that only one of them has say it all. They don't if the others stand in another order, or if one of
+/// them has lines below it that belong to something else now.
+fn is_plain(old: &[String], new: &[String]) -> bool {
+    let depth = |line: &String| line.len().saturating_sub(line.trim_start().len());
+    let leads = |lines: &[String], other: &[String]| {
+        let below = lines.iter().skip(1);
+        let mut pairs = lines.iter().zip(below);
+        pairs.any(|(line, next)| {
+            depth(line) > 0 && !other.contains(line) && depth(next) > depth(line)
+        })
+    };
+    let same = |lines: &[String], other: &[String]| -> Vec<String> {
+        let shared = lines.iter().filter(|line| other.contains(line));
+        shared.cloned().collect()
+    };
+    same(old, new) == same(new, old) && !leads(old, new) && !leads(new, old)
 }
 
 /// The lines that the other one doesn't have.

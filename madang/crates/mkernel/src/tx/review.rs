@@ -13,7 +13,7 @@ use mbase::{Error, Res};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-/// How many changed values the log shows for each field.
+/// How many of the records with a changed value are named for each field.
 const SHOWN: usize = 5;
 
 /// What this start has to look at.
@@ -32,7 +32,7 @@ pub struct Note {
     /// What the count is of, the same in every start. Empty if nothing is counted.
     pub key: String,
     pub count: usize,
-    /// Some of the changed values. They are not for the log, which more people may read.
+    /// The numbers of some of the records.
     pub some: Vec<String>,
 }
 
@@ -241,13 +241,8 @@ impl Tx<'_> {
             let (count, some) = told.entry(field).or_default();
             *count = count.saturating_add(1);
             if some.len() < SHOWN {
-                // Whoever changes modules need not be one of those who may see it.
-                some.push(if def.groups.is_some() {
-                    format!("#{id}")
-                } else {
-                    let (old, new) = (self.shown(def, &old)?, self.shown(def, &new)?);
-                    format!("#{id} {old} → {new}")
-                });
+                // Not the values: whoever changes modules need not be one of those who may see them.
+                some.push(format!("#{id}"));
             }
         }
         for (field, (count, some)) in told {
