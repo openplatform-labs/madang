@@ -8,7 +8,7 @@ use crate::read::{
 };
 use crate::run::run;
 use mbase::Res;
-use mkernel::script::{Duty, Expr, Script};
+use mkernel::script::{Duty, Expr, Script, Source};
 use mkernel::*;
 
 /// The name of a record that is called like another one.
@@ -140,6 +140,9 @@ fn add<'b>(
 pub fn declare(package: &Package, reg: &Registry, b: &mut Builder, faults: &mut Faults) -> Res<()> {
     let maker = Maker { package, reg };
     groups(package, b);
+    if !package.sum.is_empty() {
+        b.source(source(package));
+    }
     for model in &package.models {
         let mut fields = Vec::new();
         for field in &model.fields {
@@ -161,17 +164,10 @@ pub fn declare(package: &Package, reg: &Registry, b: &mut Builder, faults: &mut 
         }
         for allow in &model.allows {
             for (letters, domain) in faults.keep(maker.allow(model, allow)).unwrap_or_default() {
-                let letters = if package.is_off {
-                    letters.replace(['c', 'u', 'd'], "")
-                } else {
-                    letters
-                };
-                if !letters.is_empty() {
-                    builder = builder.permit(&allow.group, &letters, domain);
-                }
+                builder = builder.permit(&allow.group, &letters, domain);
             }
         }
-        // An administrator may have given rights of his own.
+        // The rights stay as they are declared: one that an administrator has switched off must be the same afterwards.
         if package.is_off && model.is_new {
             builder = builder.restrict("cud", Domain::Nothing);
         }
@@ -194,6 +190,24 @@ pub fn declare(package: &Package, reg: &Registry, b: &mut Builder, faults: &mut 
         }
     }
     Ok(())
+}
+
+fn source(package: &Package) -> Source {
+    let mut source = Source {
+        name: package.head.name.clone(),
+        sum: package.sum.clone(),
+        ..Source::default()
+    };
+    for model in &package.models {
+        if model.is_new {
+            source.models.push(model.name.clone());
+            continue;
+        }
+        for field in &model.fields {
+            source.fields.push((model.name.clone(), field.name.clone()));
+        }
+    }
+    source
 }
 
 struct Maker<'p> {

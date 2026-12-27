@@ -37,6 +37,7 @@ pub(crate) fn build(builder: Builder) -> Res<Registry> {
             sequences: builder.sequences,
             seeds: builder.seeds,
             scripts: builder.scripts,
+            sources: builder.sources,
             offers: builder.offers,
             secrets: builder.secrets,
             court: builder.court,

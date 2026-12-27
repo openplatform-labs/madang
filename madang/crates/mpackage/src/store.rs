@@ -145,6 +145,7 @@ pub fn load(base: &Base<'_>, folder: &Path, wanted: &[(String, String)]) -> Res<
             _ => IN_USE,
         };
         package.is_off = state == STOPPED;
+        package.sum = file.sha256.clone();
         let fresh = approval(&package, &file.sha256, state);
         if known.is_none() {
             new.push(file.name.clone());

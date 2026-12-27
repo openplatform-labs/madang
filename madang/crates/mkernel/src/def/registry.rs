@@ -5,7 +5,7 @@ use super::field::{DefaultSpec, OnDelete};
 use super::kind::Kind;
 use super::offer::Offer;
 use super::rules::{GroupSpec, RuleSpec, Sequence};
-use super::script::{Batch, Court, Script, Start};
+use super::script::{Batch, Court, Script, Source, Start};
 use super::spec::{BatchFn, InverseFn, RecordFn};
 use crate::domain::Domain;
 use mbase::{Error, Res};
@@ -34,6 +34,7 @@ pub struct Registry {
     pub(crate) sequences: Vec<Sequence>,
     pub(crate) seeds: Vec<Start>,
     pub(crate) scripts: Vec<Script>,
+    pub(crate) sources: Vec<Source>,
     pub(crate) offers: BTreeMap<String, Offer>,
     /// See `Builder::secret`. By model and field.
     pub(crate) secrets: BTreeSet<(String, String)>,

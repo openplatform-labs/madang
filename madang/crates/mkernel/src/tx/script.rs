@@ -21,6 +21,9 @@ pub(super) struct Spent {
     steps: usize,
     calls: usize,
     bytes: usize,
+    /// Whether the limits count for the program itself too.
+    is_measured: bool,
+    is_over: bool,
 }
 
 impl Tx<'_> {
@@ -87,8 +90,27 @@ impl Tx<'_> {
         self.spare(self.spent.bytes, MOST_BYTES)
     }
 
-    fn spare(&self, spent: usize, most: usize) -> Res<()> {
-        if spent > most && self.channel.is_some() {
+    /// Runs `work` with fresh limits that hold for the program itself too.
+    pub(super) fn within_limits<T, F: FnOnce(&mut Self) -> Res<T>>(&mut self, work: F) -> Res<T> {
+        let fresh = Spent {
+            is_measured: true,
+            ..Spent::default()
+        };
+        let before = std::mem::replace(&mut self.spent, fresh);
+        let result = work(self);
+        let is_over = self.spent.is_over;
+        self.spent = Spent { is_over, ..before };
+        result
+    }
+
+    /// Whether the last `within_limits` came to its limit.
+    pub(super) fn is_over(&self) -> bool {
+        self.spent.is_over
+    }
+
+    fn spare(&mut self, spent: usize, most: usize) -> Res<()> {
+        if spent > most && (self.channel.is_some() || self.spent.is_measured) {
+            self.spent.is_over = true;
             return Err(Error::Invalid(
                 "모듈의 규칙이 한 번에 할 수 있는 일의 한도를 넘었습니다. 문서를 나누어 처리하십시오.".to_string(),
             ));

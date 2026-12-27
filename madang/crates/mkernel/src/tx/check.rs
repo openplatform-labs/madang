@@ -90,7 +90,7 @@ impl Tx<'_> {
         self.check_required(model, &links, &[id])
     }
 
-    fn check_unique(&mut self, model: &ModelDef, place: usize, ids: &[i64]) -> Res<()> {
+    pub(super) fn check_unique(&mut self, model: &ModelDef, place: usize, ids: &[i64]) -> Res<()> {
         let Some(unique) = model.uniques.get(place) else {
             return Ok(());
         };

@@ -21,4 +21,6 @@ mod rules;
 #[cfg(test)]
 mod store;
 #[cfg(test)]
+mod updates;
+#[cfg(test)]
 mod work;

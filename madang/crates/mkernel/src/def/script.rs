@@ -10,6 +10,18 @@ use crate::value::Value;
 use mbase::Res;
 use std::fmt;
 
+/// A file with a module, for the kernel to see whether it is still the one of the last start.
+#[derive(Debug, Clone, Default)]
+pub struct Source {
+    pub name: String,
+    /// Its SHA-256.
+    pub sum: String,
+    /// The models that it makes.
+    pub models: Vec<String>,
+    /// The fields that it adds to others, by model.
+    pub fields: Vec<(String, String)>,
+}
+
 /// Gets the records and the arguments of an action, as far as there are some.
 pub type ScriptFn = fn(&mut Tx, &Script, &[i64], &Vals) -> Res<Given>;
 

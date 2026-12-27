@@ -1,4 +1,4 @@
-use crate::def::registry::Registry;
+use crate::def::registry::{FieldNo, Registry};
 use crate::disk::{Fault, Files};
 use crate::store::Store;
 use crate::system;
@@ -16,6 +16,7 @@ pub struct Db {
     /// Set while a transaction runs. If it is still set when the next one starts, the last one was cut off or couldn't be
     /// taken back, and the records in memory can't be trusted.
     running: bool,
+    news: Vec<String>,
 }
 
 impl Db {
@@ -29,11 +30,9 @@ impl Db {
             clock,
             files: None,
             running: false,
+            news: Vec::new(),
         };
-        db.run(&Ctx::system(), |tx| {
-            tx.fill_added(&loaded.added)?;
-            system::sync(tx)
-        })?;
+        db.bring_up(&loaded.added)?;
         // Until here nothing was written, so a program that can't start leaves the files as they were.
         let is_new = loaded.outdated || db.store.commits != known;
         db.files = Some(files);
@@ -52,9 +51,33 @@ impl Db {
             clock,
             files: None,
             running: false,
+            news: Vec::new(),
         };
-        db.run(&Ctx::system(), system::sync)?;
+        db.bring_up(&[])?;
         Ok(db)
+    }
+
+    /// Brings the records in line with the program.
+    fn bring_up(&mut self, added: &[FieldNo]) -> Res<()> {
+        let mut news = Vec::new();
+        self.run(&Ctx::system(), |tx| {
+            let review = tx.changed_sources()?;
+            let later = tx.fill_added(added)?;
+            system::sync(tx, &mut news)?;
+            tx.note_sources()?;
+            tx.review(&review, later, &mut news)
+        })?;
+        for line in &news {
+            platform::log("warning", line);
+        }
+        self.news = news;
+        Ok(())
+    }
+
+    /// What the administrator should know of this start: what a new version of a module has changed in the records and in
+    /// the rights, and what is left to do by hand.
+    pub fn news(&self) -> &[String] {
+        self.news.as_slice()
     }
 
     pub fn registry(&self) -> &Arc<Registry> {

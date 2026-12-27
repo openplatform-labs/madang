@@ -1,5 +1,7 @@
 //! The models that the platform itself needs. `app_base` adds to them what an office needs.
 
+mod rights;
+
 use crate::def::builder::Builder;
 use crate::def::field::{
     boolean, choice, datetime, integer, many2many, many2one, multiline, one2many, text,
@@ -7,7 +9,7 @@ use crate::def::field::{
 use crate::def::rules::{Access, numbered};
 use crate::domain::{Domain, field, my_companies, my_company};
 use crate::tx::Tx;
-use crate::{Value, vals};
+use crate::vals;
 use mbase::{Date, Error, Res, Zone};
 
 /// Who makes what no person makes. It can't log in.
@@ -89,6 +91,8 @@ fn register_access(b: &mut Builder) {
             "declared",
             boolean("프로그램에서 정한 권한").readonly().no_copy(),
         )
+        // Which condition the program had for it, see `rights`.
+        .field("terms", text("조건").readonly().no_copy())
         .title("key")
         .order("model, key")
         .unique(&["key"], "이미 있는 키입니다.")
@@ -225,7 +229,7 @@ fn check_sequence(tx: &mut Tx, ids: &[i64]) -> Res<()> {
 }
 
 /// Brings the records of the platform in line with what the modules declare. Changes nothing if they are already.
-pub(crate) fn sync(tx: &mut Tx) -> Res<()> {
+pub(crate) fn sync(tx: &mut Tx, news: &mut Vec<String>) -> Res<()> {
     let company = tx.seed("base.company", "res.company", vals! { "name" => "내 회사" })?;
     let system = tx.seed(
         "base.system_user",
@@ -240,8 +244,8 @@ pub(crate) fn sync(tx: &mut Tx) -> Res<()> {
     if system != SYSTEM_USER {
         return Err(Error::Bug("the first user is not the system".to_string()));
     }
-    sync_groups(tx)?;
-    sync_rules(tx)?;
+    rights::sync_groups(tx, news)?;
+    rights::sync_rules(tx, news)?;
     for sequence in &tx.registry().sequences {
         tx.seed(
             &format!("sequence/{}", sequence.code),
@@ -257,68 +261,6 @@ pub(crate) fn sync(tx: &mut Tx) -> Res<()> {
     }
     for seed in &tx.registry().seeds {
         tx.call_start(*seed)?;
-    }
-    Ok(())
-}
-
-fn group_key(code: &str) -> String {
-    format!("group/{code}")
-}
-
-/// Groups that an administrator has added to a declared one stay.
-fn sync_groups(tx: &mut Tx) -> Res<()> {
-    for group in &tx.registry().groups {
-        let (code, name) = (group.code.as_str(), group.label.as_str());
-        let id = tx.seed(
-            &group_key(code),
-            "res.groups",
-            vals! { "code" => code, "name" => name },
-        )?;
-        let mut implied = tx.links("res.groups", id, "implied_ids")?;
-        for code in &group.implies {
-            implied.push(tx.xid(&group_key(code))?);
-        }
-        tx.write(
-            "res.groups",
-            &[id],
-            vals! { "name" => name, "implied_ids" => implied },
-        )?;
-    }
-    Ok(())
-}
-
-/// An administrator may switch a declared rule off, and that stays too.
-fn sync_rules(tx: &mut Tx) -> Res<()> {
-    let every = Domain::Or(vec![field("active").eq(true), field("active").eq(false)]);
-    let mut known = std::collections::BTreeMap::new();
-    for rule in tx.search("ir.access", every)? {
-        known.insert(tx.text("ir.access", rule, "key")?, rule);
-    }
-    for (key, rule) in &tx.registry().rules {
-        let mut vals = vals! {
-            "key" => key.as_str(),
-            "model" => rule.model.as_str(),
-            "declared" => true,
-        };
-        let group = match &rule.group {
-            Some(group) => Value::Int(tx.xid(&group_key(group))?),
-            None => Value::Null,
-        };
-        vals.put("group_id", group);
-        for access in Access::ALL {
-            vals.put(access.column(), rule.letters.contains(access.letter()));
-        }
-        match known.remove(key) {
-            Some(id) => tx.write("ir.access", &[id], vals)?,
-            None => {
-                tx.create("ir.access", vals)?;
-            }
-        }
-    }
-    for (_, id) in known {
-        if tx.flag("ir.access", id, "declared")? {
-            tx.delete("ir.access", &[id])?;
-        }
     }
     Ok(())
 }

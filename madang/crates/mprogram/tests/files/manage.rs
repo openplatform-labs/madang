@@ -584,3 +584,27 @@ fn nothing_starts_on_a_module_that_rests() {
     let refused = store::load(&base, &place.folder, &wanted).err().unwrap();
     assert!(refused.user_message().contains("samples이(가) 중지되어"));
 }
+
+#[test]
+fn a_right_that_is_off_is_still_off_after_a_rest() {
+    let (mut place, id) = Place::with_samples("off-rest");
+    let own = |place: &Place| {
+        place.see(|tx| {
+            let every = field("active").eq(true).or(field("active").eq(false));
+            let own = field("key").starts_with("samples.gift/samples.user/");
+            let mut found = Vec::new();
+            for id in tx.search("ir.access", every.and(own))? {
+                found.push((id, tx.flag("ir.access", id, "active")?));
+            }
+            Ok(found)
+        })
+    };
+    let first = own(&place);
+    assert_eq!(first.len(), 1);
+    place.see(|tx| tx.write("ir.access", &[first[0].0], vals! { "active" => false }));
+    for action in ["stop", "start"] {
+        place.press(id, action).unwrap();
+        place.again();
+        assert_eq!(own(&place), [(first[0].0, false)], "{action}");
+    }
+}

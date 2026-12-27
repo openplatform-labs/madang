@@ -3,7 +3,7 @@ use super::field::Field;
 use super::offer::{Arg, Offer};
 use super::registry::Registry;
 use super::rules::{GroupSpec, RuleSpec, Sequence};
-use super::script::{Batch, Court, Judge, Script, Start};
+use super::script::{Batch, Court, Judge, Script, Source, Start};
 use super::spec::{BatchFn, ComputeSpec, ModelSpec, RecordFn, SeedFn, UniqueSpec};
 use crate::domain::Domain;
 use mbase::Res;
@@ -20,6 +20,7 @@ pub struct Builder {
     pub(crate) sequences: Vec<Sequence>,
     pub(crate) seeds: Vec<Start>,
     pub(crate) scripts: Vec<Script>,
+    pub(crate) sources: Vec<Source>,
     pub(crate) offers: BTreeMap<String, Offer>,
     pub(crate) secrets: BTreeSet<(String, String)>,
     pub(crate) court: Court,
@@ -109,6 +110,11 @@ impl Builder {
     pub fn script(&mut self, script: Script) -> usize {
         self.scripts.push(script);
         self.scripts.len().saturating_sub(1)
+    }
+
+    /// Says which file a module came from, and what it declares there.
+    pub fn source(&mut self, source: Source) {
+        self.sources.push(source);
     }
 
     /// Lets actions ask whether files of modules would fit.

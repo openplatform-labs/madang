@@ -61,6 +61,8 @@ pub struct Package {
     pub about: String,
     /// The administrator has switched the module off. Its documents can be read, and what guards them goes on.
     pub is_off: bool,
+    /// The SHA-256 of the file. Empty where nobody keeps data by it.
+    pub sum: String,
 }
 
 impl Package {

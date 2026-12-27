@@ -1,8 +1,10 @@
 //! The end of a transaction, and what `Db` needs besides.
 
+use super::review::Later;
 use super::{Mode, Tx};
 use crate::def::field::DefaultSpec;
-use crate::def::registry::{CheckRule, FieldDef, FieldNo};
+use crate::def::registry::{CheckRule, FieldDef, FieldNo, Run};
+use crate::def::script::Batch;
 use crate::disk::{Change, Commit};
 use crate::store::Undo;
 use mbase::{Error, Res};
@@ -61,11 +63,19 @@ impl Tx<'_> {
     }
 
     /// Gives old records values for fields that are new in the program.
-    pub(crate) fn fill_added(&mut self, fields: &[FieldNo]) -> Res<()> {
+    /// Gives back what scripts have to fill: they may name records that this start only makes.
+    pub(crate) fn fill_added(&mut self, fields: &[FieldNo]) -> Res<Later> {
+        let mut later = Vec::new();
         for field in fields {
             let def = self.reg.def(*field)?;
             let ids: Vec<i64> = self.store.table(def.model)?.rows.ids();
             self.require(def, &ids);
+            let is_scripted =
+                matches!(def.default, Some(DefaultSpec::Script(_))) || self.is_scripted(def)?;
+            if is_scripted {
+                later.push((*field, ids));
+                continue;
+            }
             if def.compute.is_some() {
                 self.mark(*field, &ids)?;
                 continue;
@@ -76,16 +86,24 @@ impl Tx<'_> {
                     super::create::whole(def, values)
                 }
                 Some(DefaultSpec::From(run)) => run(self)?,
-                Some(DefaultSpec::Script(no)) => self.call_default(*no)?,
                 // Old documents have no number of this kind.
-                Some(DefaultSpec::Number(_)) | None => continue,
+                Some(DefaultSpec::Number(_) | DefaultSpec::Script(_)) | None => continue,
             };
             let value = def.kind.accept(value)?;
             for id in ids {
                 self.put(def, id, value.clone())?;
             }
         }
-        Ok(())
+        self.drop_reactions();
+        Ok(later)
+    }
+
+    fn is_scripted(&self, def: &FieldDef) -> Res<bool> {
+        let Some(compute) = def.compute else {
+            return Ok(false);
+        };
+        let run = &self.reg.compute_def(compute)?.run;
+        Ok(matches!(run, Run::Function(Batch::Script(_))))
     }
 
     /// Without this, the records from before would keep an empty field that has to have a value.
