@@ -10,7 +10,7 @@ mod screens;
 mod settle;
 mod tell;
 
-use mbase::Res;
+use mbase::{Error, Res};
 use mkernel::*;
 use mui::{App, Module};
 
@@ -129,6 +129,17 @@ fn planned(tx: &mut Tx) -> Res<Vec<Planned>> {
 /// Refuses the next start as it is planned if it couldn't succeed.
 fn try_out(tx: &mut Tx) -> Res<()> {
     let planned = planned(tx)?;
+    let mut off = Vec::new();
+    for one in planned.iter().filter(|it| it.is_off) {
+        off.push(acts::package(&one.text)?);
+    }
+    for one in planned.iter().filter(|it| !it.is_off) {
+        let package = acts::package(&one.text)?;
+        if let Some(other) = off.iter().find(|other| package.needs(other)) {
+            let text = format!("{}: {}", one.name, crate::store::rests(&other.head.name));
+            return Err(Error::Invalid(text));
+        }
+    }
     let files: Vec<(String, bool)> = planned.into_iter().map(|it| (it.text, it.is_off)).collect();
     tx.registry().would_fit(&files)
 }

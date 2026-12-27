@@ -1,5 +1,6 @@
 //! The files in the data folder, and which of them the administrator has allowed. Nothing here touches the ledger.
 
+use crate::backup;
 use crate::bundle;
 use crate::declare::{self, Base};
 use crate::fault::{Fault, Faults, lines, refuse};
@@ -94,7 +95,7 @@ pub fn load(base: &Base<'_>, folder: &Path, wanted: &[(String, String)]) -> Res<
         }
     }
     let (mut packages, mut faults, mut news) = (Vec::new(), Vec::new(), Vec::new());
-    let mut seen = Vec::new();
+    let (mut seen, mut new) = (Vec::new(), Vec::new());
     for approval in &approvals.now {
         if !files.iter().any(|file| file.name == approval.name) {
             faults.push(whole(&approval.name, "허락한 모듈의 파일이 없습니다."));
@@ -145,6 +146,9 @@ pub fn load(base: &Base<'_>, folder: &Path, wanted: &[(String, String)]) -> Res<
         };
         package.is_off = state == STOPPED;
         let fresh = approval(&package, &file.sha256, state);
+        if known.is_none() {
+            new.push(file.name.clone());
+        }
         if wish.is_some() {
             approvals.now.retain(|approval| approval.name != file.name);
             approvals.now.push(fresh);
@@ -167,6 +171,13 @@ pub fn load(base: &Base<'_>, folder: &Path, wanted: &[(String, String)]) -> Res<
         faults.extend(own.list);
         packages.push(package);
     }
+    for package in packages.iter().filter(|it| new.contains(&it.head.name)) {
+        for other in packages.iter().filter(|it| it.is_off) {
+            if package.needs(other) {
+                faults.push(whole(&package.head.name, &rests(&other.head.name)));
+            }
+        }
+    }
     check(faults)?;
     let (registry, channels) = declare_all(base, packages)?;
     Ok(Loaded {
@@ -176,6 +187,11 @@ pub fn load(base: &Base<'_>, folder: &Path, wanted: &[(String, String)]) -> Res<
         files: seen,
         news,
     })
+}
+
+/// Said of a module that builds on one that is stopped.
+pub(crate) fn rests(name: &str) -> String {
+    format!("이 모듈이 기대는 {name}이(가) 중지되어 있습니다. 그것을 먼저 켜십시오.")
 }
 
 fn approval(package: &Package, sha256: &str, state: &str) -> Approval {
@@ -395,6 +411,9 @@ pub struct Undo {
     approvals: Option<String>,
     /// By the name with its ending.
     files: Vec<(String, Option<String>)>,
+    /// The copy that the ledger goes back to, if it has changed too.
+    ledger: Option<PathBuf>,
+    failed: Option<String>,
 }
 
 /// Changes the files for the next start. The permission of a new file comes after it, and that of one that goes ends before
@@ -405,6 +424,8 @@ pub fn change(folder: &Path, changes: &[(String, Change)]) -> Res<Undo> {
     let mut undo = Undo {
         approvals: before.clone(),
         files: Vec::new(),
+        ledger: None,
+        failed: None,
     };
     for (name, _) in changes {
         for file in both(name) {
@@ -466,9 +487,45 @@ fn write(folder: &Path, changes: &[(String, Change)], before: Option<String>) ->
 }
 
 impl Undo {
+    pub(crate) fn with_ledger(self, copy: PathBuf) -> Undo {
+        Undo {
+            ledger: Some(copy),
+            ..self
+        }
+    }
+
+    /// The files are as they were already, but not the ledger.
+    pub(crate) fn of_ledger(copy: PathBuf, why: String) -> Undo {
+        Undo {
+            approvals: None,
+            files: Vec::new(),
+            ledger: Some(copy),
+            failed: Some(why),
+        }
+    }
+
+    /// Why there is no point in starting before this is restored.
+    pub fn has_failed(&self) -> Option<String> {
+        self.failed.clone()
+    }
+
+    /// Nobody may have the ledger open. It comes last: without their files, the modules in it couldn't start.
     pub fn restore(&self, folder: &Path) -> Res<()> {
+        if self.failed.is_none() {
+            self.restore_files(folder)?;
+        }
+        match &self.ledger {
+            Some(copy) => backup::put_back(folder, copy.as_path()),
+            None => Ok(()),
+        }
+    }
+
+    fn restore_files(&self, folder: &Path) -> Res<()> {
         for (name, text) in &self.files {
-            if let Some(text) = text {
+            // Where nothing was changed yet, perhaps nothing can be.
+            if let Some(text) = text
+                && text_of(path_of(folder, name).as_path())?.as_ref() != Some(text)
+            {
                 put(folder, name, text)?;
             }
         }
@@ -511,7 +568,7 @@ fn put(folder: &Path, file: &str, text: &str) -> Res<()> {
     replace(files.as_path(), file, text)
 }
 
-fn take_away(path: &Path) -> Res<()> {
+pub(crate) fn take_away(path: &Path) -> Res<()> {
     match fs::remove_file(path) {
         Err(error) if error.kind() != ErrorKind::NotFound => return Err(Error::from(error)),
         _ => {}

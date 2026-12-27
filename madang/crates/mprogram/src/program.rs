@@ -128,6 +128,14 @@ impl Program {
             }
             // The data folder is free once nobody has the ledger any more.
             drop(app);
+            if let Some(before) = &undo
+                && let Some(why) = before.has_failed()
+            {
+                log("error", "going back to the modules from before");
+                before.restore(folder)?;
+                failed = Some(why);
+                undo = None;
+            }
         }
     }
 

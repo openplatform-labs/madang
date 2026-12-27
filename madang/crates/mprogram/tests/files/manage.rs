@@ -1,10 +1,11 @@
 //! The page of the modules: what the administrator asks for there, and what the next start makes of it.
 use crate::common::{GIFT, SAMPLES, changed};
+use mbase::crypto::{sha256, to_hex};
 use mbase::{Clock, DateTime, Json, Res};
 use mkernel::{Ctx, Db, Domain, Outcome, Tx, Vals, field, vals};
 use mpackage::declare::Base;
 use mpackage::manage::{self, MODEL};
-use mpackage::store::{self, FOLDER};
+use mpackage::store::{self, FOLDER, Undo};
 use mprogram::{first_start, standard};
 use mui::testing::{Browser, HASH_ROUNDS, user};
 use mui::{App, Rules};
@@ -61,6 +62,23 @@ impl Place {
         if undo.is_some() {
             self.start(None).unwrap();
         }
+    }
+
+    /// As the program does it if the start after the wishes fails.
+    fn go_back(&mut self, undo: &Undo, why: &str) {
+        self.app = None;
+        undo.restore(&self.folder).unwrap();
+        self.start(Some(why)).unwrap();
+    }
+
+    /// The groups of the samples, and how many of them this user has.
+    fn rights(&self, user: i64) -> (Vec<i64>, usize) {
+        self.see(|tx| {
+            let groups = tx.search("res.groups", field("code").starts_with("samples."))?;
+            let has = tx.links("res.users", user, "group_ids")?;
+            let own = groups.iter().filter(|group| has.contains(group)).count();
+            Ok((groups, own))
+        })
     }
 
     fn app(&self) -> &App {
@@ -455,4 +473,114 @@ fn the_form_sends_the_text_of_a_file_only_once() {
         .see(|tx| tx.find(MODEL, field("state").eq("waiting")))
         .unwrap();
     assert_eq!(place.told(id, "text"), SAMPLES);
+}
+
+/// Builds on the samples.
+fn child() -> String {
+    let about = SAMPLES.split("\nabout\n").nth(1).unwrap();
+    [
+        "module child \"견본 다음\"",
+        "  maker madang",
+        "  version 1.0.0",
+        "  language 1",
+        "  platform 1",
+        "  summary \"견본에 기댄다\"",
+        "  needs app_base, madang/samples 1.0",
+        "",
+        "group child.user \"견본 다음\" includes base.user",
+        "",
+        "model child.thing \"것\"",
+        "  field name text \"이름\"",
+        "  allow child.user read",
+        "",
+        "about",
+        about,
+    ]
+    .join("\n")
+}
+
+#[test]
+fn a_deletion_that_fails_brings_back_who_had_the_module() {
+    let (mut place, id) = Place::with_samples("undeleted");
+    let clerk = user(place.app(), "clerk", &["samples.user"]).unwrap();
+    let before = place.rights(clerk);
+    assert!(before.1 > 0);
+    place.press(id, "remove").unwrap();
+    let undo = manage::settle(place.app(), &place.folder).unwrap().unwrap();
+    assert_eq!(undo.has_failed(), None);
+    assert!(!place.file().exists() && place.rights(clerk).0.is_empty());
+    // The new start comes as far as the ledger, and writes into it.
+    place.start(None).unwrap();
+    place.see(|tx| tx.create("res.partner", vals! { "name" => "그 사이" }));
+    place.app().checkpoint().unwrap();
+    place.see(|tx| tx.create("res.partner", vals! { "name" => "그 뒤" }));
+    place.go_back(&undo, "시험");
+    assert_eq!(place.rights(clerk), before);
+    assert_eq!(place.told(id, "state"), "on");
+    assert_eq!(place.told(id, "trouble"), "시험");
+    assert_eq!(place.told(id, "wish"), "");
+    let since = field("name").is_in(["그 사이", "그 뒤"]);
+    assert_eq!(place.see(|tx| tx.count("res.partner", since)), 0);
+    // All is well after one more start, and with documents of the module.
+    place.gift();
+    place.start(None).unwrap();
+    assert_eq!(place.rights(clerk), before);
+}
+
+#[test]
+fn a_deletion_that_can_not_change_the_files_brings_the_ledger_back() {
+    let (mut place, id) = Place::with_samples("unmoved");
+    let clerk = user(place.app(), "clerk", &["samples.user"]).unwrap();
+    let before = place.rights(clerk);
+    place.press(id, "remove").unwrap();
+    // Nobody can read a folder as a file.
+    let stone = place.folder.join(FOLDER).join("samples.madang");
+    fs::create_dir(&stone).unwrap();
+    let undo = manage::settle(place.app(), &place.folder).unwrap().unwrap();
+    let why = undo.has_failed().unwrap();
+    fs::remove_dir(&stone).unwrap();
+    assert!(place.file().exists());
+    place.go_back(&undo, &why);
+    assert_eq!(place.rights(clerk), before);
+    assert_eq!(place.told(id, "state"), "on");
+    assert_eq!(place.told(id, "wish"), "");
+    assert_eq!(place.told(id, "trouble"), why);
+}
+
+#[test]
+fn nothing_starts_on_a_module_that_rests() {
+    let (mut place, samples) = Place::with_samples("rests");
+    place.press(samples, "stop").unwrap();
+    place.again();
+    let id = place.upload(&child()).unwrap();
+    assert!(refusal(place.press(id, "install")).contains("samples이(가) 중지되어"));
+    assert_eq!(place.told(id, "wish"), "");
+    // Both together are fine, but not if only the first one is taken back.
+    place.press(samples, "start").unwrap();
+    place.press(id, "install").unwrap();
+    assert!(refusal(place.press(samples, "keep")).contains("중지되어"));
+    place.again();
+    assert_eq!(place.told(id, "state"), "on");
+    assert!(refusal(place.press(samples, "stop")).contains("기대는 모듈이 쓰는 중"));
+    for one in [id, samples] {
+        place.press(one, "stop").unwrap();
+    }
+    place.again();
+    assert!(refusal(place.press(id, "start")).contains("중지되어"));
+
+    // The same from the command line.
+    let (mut place, samples) = Place::with_samples("rests-command");
+    place.press(samples, "stop").unwrap();
+    place.again();
+    place.app = None;
+    let text = child();
+    fs::write(place.folder.join(FOLDER).join("child.mod"), &text).unwrap();
+    let names = standard::names_of(standard::MODULES).unwrap();
+    let base = Base {
+        modules: standard::MODULES,
+        names: &names,
+    };
+    let wanted = [("child".to_string(), to_hex(&sha256(text.as_bytes())))];
+    let refused = store::load(&base, &place.folder, &wanted).err().unwrap();
+    assert!(refused.user_message().contains("samples이(가) 중지되어"));
 }

@@ -69,6 +69,12 @@ impl Package {
         let mut rules = self.rules.iter();
         rules.any(|rule| matches!(rule.what, RuleKind::React(..)))
     }
+
+    /// Whether it builds on this other one.
+    pub fn needs(&self, other: &Package) -> bool {
+        let name = format!("{}/{}", other.head.maker, other.head.name);
+        self.head.needs.iter().any(|(needed, _)| *needed == name)
+    }
 }
 
 #[derive(Debug, Clone, Default)]

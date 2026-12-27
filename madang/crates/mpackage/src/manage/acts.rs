@@ -180,15 +180,6 @@ fn install(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
 
 fn start(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
     let id = one(ids)?;
-    let package = of_record(tx, id)?;
-    for other in planned(tx)? {
-        if other.is_off && needs(&package, &self::package(&other.text)?) {
-            return Err(refuse(&format!(
-                "이 모듈이 기대는 {}이(가) 중지되어 있습니다. 그것을 먼저 켜십시오.",
-                other.name
-            )));
-        }
-    }
     wish(tx, id, START, "다시 켜기로 했습니다.")
 }
 
@@ -248,18 +239,13 @@ fn of_record(tx: &mut Tx, id: i64) -> Res<Package> {
     package(&tx.text(MODEL, id, "text")?)
 }
 
-fn needs(user: &Package, used: &Package) -> bool {
-    let name = format!("{}/{}", used.head.maker, used.head.name);
-    user.head.needs.iter().any(|(needed, _)| *needed == name)
-}
-
 /// The names of the modules that build on this one.
 fn users_of(tx: &mut Tx, id: i64, package: &Package, only_in_use: bool) -> Res<Vec<String>> {
     let mut found = Vec::new();
     for other in planned(tx)? {
         if other.id != id
             && !(only_in_use && other.is_off)
-            && needs(&self::package(&other.text)?, package)
+            && self::package(&other.text)?.needs(package)
         {
             found.push(other.name);
         }

@@ -4,7 +4,7 @@
 // With platform/tools/rattle-program.sh in place of the program, its data is on another machine and isn't looked at.
 import assert from 'node:assert/strict';
 import {createHash, randomUUID} from 'node:crypto';
-import {existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
+import {chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {launch} from '../platform/web/test/cdp.mjs';
 import {hands} from '../platform/web/test/real/hands.mjs';
@@ -128,6 +128,41 @@ async function stop() {
   await server.ended;
 }
 
+/** Gives the administrator the rights of the module. Returns the page of the user. */
+async function makeManager(person) {
+  await person.visit('list/res.users');
+  const id = await person.page.js(`[...document.querySelectorAll('m-data-table tr[data-id]')].find(r => r.textContent.includes('admin'))?.dataset.id`);
+  await person.visit(`form/res.users/${id}`);
+  await person.press('edit');
+  await person.fill({group_ids: '제조 관리자'});
+  await person.save();
+  return `form/res.users/${await person.saved('res.users')}`;
+}
+
+/** The folder of the files can't be changed, so the deletion fails after the ledger has lost the module's groups. */
+async function removeInVain() {
+  const files = join(place, 'modules');
+  let user;
+  await boss(async person => {
+    user = await makeManager(person);
+    await person.visit(page);
+    await person.press('run_remove');
+    await confirm(person);
+    chmodSync(files, 0o500);
+    await restart(person);
+  });
+  chmodSync(files, 0o700);
+  assert.match(server.log, /going back to the modules from before/);
+  await boss(async person => {
+    await person.visit(page);
+    await person.reads({state: '사용 중'});
+    assert.match(await person.text('body'), /지우기: 하지 못했습니다/);
+    await person.shot('not-gone');
+    await person.visit(user);
+    assert.match(await person.text('body'), /제조 관리자/);
+  });
+}
+
 await run({
   async 'it is put in from the page and works'() {
     place = join(work, 'used');
@@ -136,13 +171,7 @@ await run({
       await person.visit(page);
       await person.reads({state: '사용 중'});
       await person.shot('in-use');
-      await person.visit('list/res.users');
-      const id = await person.page.js(`[...document.querySelectorAll('m-data-table tr[data-id]')].find(r => r.textContent.includes('admin'))?.dataset.id`);
-      await person.visit(`form/res.users/${id}`);
-      await person.press('edit');
-      await person.fill({group_ids: '제조 관리자'});
-      await person.save();
-      await person.saved('res.users');
+      await makeManager(person);
     });
     await boss(async person => {
       await person.visit(`list/${BOM}`);
@@ -219,6 +248,7 @@ await run({
   async 'without data it goes'() {
     place = join(work, 'empty');
     await install(place);
+    if (isHere) await removeInVain();
     await boss(async person => {
       await person.visit(page);
       await person.press('run_remove');
@@ -226,7 +256,7 @@ await run({
       await restart(person);
     });
     if (isHere) assert.ok(!existsSync(join(place, 'modules', NAME)));
-    if (isHere) assert.equal(readdirSync(join(place, 'backups')).length, 1);
+    if (isHere) assert.equal(readdirSync(join(place, 'backups')).length, 2);
     await boss(async person => {
       await person.visit(`list/${MODEL}`);
       assert.doesNotMatch((await person.rows()).join(), /manufacturing|제조/);
