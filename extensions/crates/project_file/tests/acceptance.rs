@@ -1,11 +1,14 @@
 use mbase::{Dec, Error, Json, Res};
 use mkernel::*;
 use mpackage::declare::{self, Base};
+use mpackage::pack;
 use mprogram::standard;
 use mui::App;
 use mui::testing::{Browser, open_with, user};
+use std::fs;
+use std::path::Path;
 
-const SOURCE: &str = include_str!("../../../packages/project.mod");
+const BUNDLE: &str = include_str!("../../../packages/project.madang");
 const PROJECT: &str = "project.project";
 const TASK: &str = "project.task";
 const TIME: &str = "project.time";
@@ -44,7 +47,7 @@ fn fixture() -> Res<Fixture> {
         modules: standard::MODULES,
         names: &names,
     };
-    let (registry, channels) = declare::load(&base, &[SOURCE.to_string()]).map_err(|faults| {
+    let (registry, channels) = declare::load(&base, &[BUNDLE.to_string()]).map_err(|faults| {
         let lines: Vec<String> = faults.iter().map(|fault| fault.to_string()).collect();
         Error::Bug(lines.join("\n"))
     })?;
@@ -1168,5 +1171,26 @@ fn case_09_no_readable_link_leads_to_a_hidden_document() -> Res<()> {
         })?;
         assert!(count > 0);
     }
+    Ok(())
+}
+
+#[test]
+fn project_bundle_matches_its_folder() -> Res<()> {
+    let names = standard::names_of(standard::MODULES)?;
+    let base = Base {
+        modules: standard::MODULES,
+        names: &names,
+    };
+    let folder = Path::new("../../packages/project");
+    let scratch = Path::new("../../target/tmp");
+    fs::create_dir_all(scratch)?;
+    let output = scratch.join(format!("project-bundle-{}.madang", std::process::id()));
+    pack::pack(&base, folder, &[], &output)?;
+    let rebuilt = fs::read_to_string(&output);
+    fs::remove_file(&output)?;
+    assert!(
+        rebuilt?.as_bytes() == BUNDLE.as_bytes(),
+        "project 폴더의 내용이 바뀌었습니다. project.madang을 다시 묶으십시오."
+    );
     Ok(())
 }

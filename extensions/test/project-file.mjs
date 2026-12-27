@@ -1,4 +1,4 @@
-// The plain program with projects and tasks as a file: the nine points of project/ACCEPTANCE.md, as people meet them.
+// The plain program with projects and tasks as a bundle: the nine points of project/ACCEPTANCE.md, as people meet them.
 // From extensions/: node test/project-file.mjs platform/target/release/madang platform/assets [hundred]
 import assert from 'node:assert/strict';
 import {createHash, randomUUID} from 'node:crypto';
@@ -12,7 +12,7 @@ mkdirSync(target, {recursive: true});
 process.env.TMPDIR = target;
 const {start, work, run} = await import('../platform/crates/madang/tests/running.mjs');
 
-const FILE = resolve('packages/project.mod');
+const FILE = resolve('packages/project.madang');
 const PROJECT = 'project.project';
 const TASK = 'project.task';
 const TIME = 'project.time';
@@ -129,7 +129,7 @@ const isLong = process.argv[4] === 'hundred';
 const checks = {
   async 'the module is allowed, and five people get their parts'() {
     mkdirSync(join(data, 'modules'), {recursive: true});
-    copyFileSync(FILE, join(data, 'modules', 'project.mod'));
+    copyFileSync(FILE, join(data, 'modules', 'project.madang'));
     server = start(['--data', data, '--demo', '--approve-module', `project:${sum(FILE)}`], {MADANG_ADMIN_PASSWORD: password});
     const office = await server.ready;
     const root = await person('admin', server.admin);

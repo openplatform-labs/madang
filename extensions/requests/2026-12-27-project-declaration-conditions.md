@@ -14,7 +14,7 @@
 
 ## 다시 해 보기
 
-복사한 [프로젝트 모듈](../packages/project.mod)의 프로젝트 모델에서 책임자의 읽기 조건에 `or task_ids.assignee_id == me`를 붙여 얼린 파일로 읽는다. `task_ids.assignee_id: assignee_id 앞은 연결이 아닙니다.`가 나온다. 대신 `or any(each t in task_ids: t.assignee_id == me)`를 붙이면 `조건으로 쓸 수 없습니다.`가 나온다.
+복사한 [프로젝트 모듈](../packages/project/models/project.mod)의 프로젝트 모델에서 책임자의 읽기 조건에 `or task_ids.assignee_id == me`를 붙여 얼린 파일로 읽는다. `task_ids.assignee_id: assignee_id 앞은 연결이 아닙니다.`가 나온다. 대신 `or any(each t in task_ids: t.assignee_id == me)`를 붙이면 `조건으로 쓸 수 없습니다.`가 나온다.
 
 ## 필요한 것 중 가장 작은 것
 
