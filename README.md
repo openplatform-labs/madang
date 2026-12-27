@@ -99,6 +99,7 @@ cargo build --release -p madang && node web/test/e2e-flow.mjs   # 문의에서 �
 | [docs/ADMIN.md](docs/ADMIN.md) | 관리 창구: 다른 포트, 로그인, 권한, 화면, 다른 프로그램이 부르는 관리 API |
 | [docs/PLATFORM.md](docs/PLATFORM.md) | 확장 전략: 무엇을 어디서 더하고, 무엇을 하지 않으며, 어떤 차례로 확인하는가 |
 | [docs/PACKAGES.md](docs/PACKAGES.md) | 파일 모듈 설계: 다시 빌드하지 않고 모듈을 넣는 실험, 모듈 관리, GitHub 저장소를 쓰는 스토어. 관리 창구에서 파일을 올려 넣고, 중지하고, 지울 수 있다. 스토어는 아직 없다 |
+| [docs/BUNDLES.md](docs/BUNDLES.md) | 모듈을 폴더로 만들고 묶음 하나로 나눠 주기. 설계만 있다 |
 | [docs/MODULE_LANGUAGE.md](docs/MODULE_LANGUAGE.md) | 모듈 파일 쓰기: 선언, 규칙, A2UI 자기소개. 이 언어로 제조와 프로젝트를 만들었다 |
 | [extensions/README.md](extensions/README.md) | 마당을 고치지 않고 밖에서 모듈을 만들어 붙이기. 작은 예제가 있다 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MODULES.md](docs/MODULES.md) | 설계와 업무 모듈의 약속 |
