@@ -357,27 +357,102 @@ fn the_page_shows_the_file_its_rights_and_its_own_words() {
 }
 
 #[test]
-fn a_bundle_from_the_folder_is_managed_but_not_yet_uploaded() {
-    let mut place = Place::new("bundle");
+fn a_bundle_comes_in_from_the_page_or_the_folder() {
     let text = crate::bundle::whole();
-    assert!(refusal(place.upload(&text)).contains("아직"));
-    let folder = place.folder.join(FOLDER);
-    fs::create_dir_all(&folder).unwrap();
-    let file = folder.join("samples.madang");
-    fs::write(&file, &text).unwrap();
-    place.start(None).unwrap();
-    let id = place.id("samples");
-    assert_eq!(place.told(id, "state"), "waiting");
-    for (action, state) in [("install", "on"), ("stop", "off"), ("start", "on")] {
-        place.press(id, action).unwrap();
+    for is_uploaded in [true, false] {
+        let mut place = Place::new(&format!("bundle-{is_uploaded}"));
+        let folder = place.folder.join(FOLDER);
+        let file = folder.join("samples.madang");
+        let id = if is_uploaded {
+            place.upload(&text).unwrap()
+        } else {
+            fs::create_dir_all(&folder).unwrap();
+            fs::write(&file, &text).unwrap();
+            place.start(None).unwrap();
+            place.id("samples")
+        };
+        assert_eq!(place.told(id, "state"), "waiting");
+        assert_eq!(file.exists(), !is_uploaded);
+        let files = place.told(id, "files");
+        let files: Vec<&str> = files.lines().collect();
+        assert_eq!(files.len(), 5);
+        assert!(
+            files[1].starts_with("models/gift.mod (2,290바이트)"),
+            "{files:?}"
+        );
+        assert!(files[3].starts_with("rules/gift.mod ("), "{files:?}");
+        for (action, state) in [("install", "on"), ("stop", "off"), ("start", "on")] {
+            place.press(id, action).unwrap();
+            place.again();
+            assert_eq!(place.told(id, "state"), state);
+        }
+        assert_eq!(fs::read_to_string(&file).unwrap(), text);
+        // The same module as a single file would be another version of it.
+        assert!(refusal(place.upload(SAMPLES)).contains("이미 있는"));
+        place.press(id, "remove").unwrap();
         place.again();
-        assert_eq!(place.told(id, "state"), state);
+        assert_eq!(place.told(id, "state"), "gone");
+        assert!(!file.exists());
     }
-    assert_eq!(fs::read_to_string(&file).unwrap(), text);
-    place.press(id, "stop").unwrap();
+    let mut place = Place::new("bundle-broken");
+    let broken = text.replacen("\nend\n", "\nEND\n", 1);
+    assert!(refusal(place.upload(&broken)).contains("묶음이 깨졌습니다"));
+    let wrong = text.replacen("this.state = \"done\"", "this.stata = \"done\"", 1);
+    assert_eq!(wrong.len(), text.len());
+    assert!(refusal(place.upload(&wrong)).contains("rules/gift.mod"));
+    // A single file has no list, and a bundle takes the place of one that still waits.
+    let single = place.upload(SAMPLES).unwrap();
+    assert_eq!(place.told(single, "files"), "");
+    let id = place.upload(&text).unwrap();
+    assert_eq!(place.told(single, "state"), "gone");
+    place.press(id, "install").unwrap();
     place.again();
-    place.press(id, "remove").unwrap();
-    place.again();
-    assert_eq!(place.told(id, "state"), "gone");
-    assert!(!file.exists());
+    let names: Vec<_> = fs::read_dir(place.folder.join(FOLDER))
+        .unwrap()
+        .map(|it| it.unwrap().file_name())
+        .collect();
+    assert_eq!(names, ["samples.madang"]);
+}
+
+#[test]
+fn the_form_sends_the_text_of_a_file_only_once() {
+    let place = Place::new("once");
+    let app = place.app().admin();
+    let mut root = Browser::of(&app, place.root()).unwrap();
+    root.visit(&format!("form/{MODEL}/new")).unwrap();
+    let choose = |root: &mut Browser, text: &str| {
+        root.put("main", "/draft/text", Json::from(text));
+        root.press("main", "text", "onChange", &[]).unwrap();
+        let state = root.data("main", "/form/state").to_string();
+        assert!(!state.contains("견본"), "{state}");
+        assert!(state.len() < 2_000, "{}", state.len());
+        assert_eq!(
+            root.data("main", "/draft/text").as_str().unwrap_or(""),
+            text
+        );
+    };
+    // Another file, none, and the first again: the last one counts, also if nothing has told of it.
+    let other = changed("version 1.0.0", "version 1.0.1");
+    choose(&mut root, SAMPLES);
+    choose(&mut root, &other);
+    choose(&mut root, "");
+    root.press("main", "save", "action", &[]).unwrap();
+    assert!(
+        place
+            .see(|tx| tx.find(MODEL, field("name").eq("samples")))
+            .is_none()
+    );
+    choose(&mut root, &other);
+    choose(&mut root, &other);
+    root.press("main", "save", "action", &[]).unwrap();
+    assert_eq!(place.told(place.id("samples"), "text"), other);
+
+    root.visit(&format!("form/{MODEL}/new")).unwrap();
+    choose(&mut root, &other);
+    root.put("main", "/draft/text", Json::from(SAMPLES));
+    root.press("main", "save", "action", &[]).unwrap();
+    let id = place
+        .see(|tx| tx.find(MODEL, field("state").eq("waiting")))
+        .unwrap();
+    assert_eq!(place.told(id, "text"), SAMPLES);
 }

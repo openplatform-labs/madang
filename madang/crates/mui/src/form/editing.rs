@@ -89,6 +89,11 @@ pub fn page(
     ui.put(paths::dirty(), is_dirty);
     let mut surface = ui.surface(SurfaceId::Main, Column::new(all)).sends_data();
     let components = Json::Arr(surface.components.clone()).to_string();
+    let entries = filled.sheet.entries().into_iter();
+    let files: Vec<String> = entries
+        .filter(|entry| entry.is_input && entry.item.input == Some(InputKind::File))
+        .map(|entry| entry.item.path.clone())
+        .collect();
     let state = &mut filled.kept;
     state.look = to_hex(&sha256(components.as_bytes()));
     state.shown = shown;
@@ -97,7 +102,7 @@ pub fn page(
     assign(
         &mut surface.data,
         paths::form_state().path(),
-        state.sealed(tx)?,
+        state.without_files(&files).sealed(tx)?,
     );
     let list = header::home_list(ask, tx, place)?;
     Ok(Page {

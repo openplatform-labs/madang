@@ -8,7 +8,7 @@ use mkernel::{Access, FieldDef, Kind, Tx, Value};
 use std::collections::BTreeMap;
 
 /// The request has room for the text, the marks before its line breaks, and what else is on the form.
-const MOST_OF_A_FILE: usize = 256 * 1024;
+const MOST_OF_A_FILE: usize = 512 * 1024;
 
 /// The names of records that were looked up before. Lines name the same few again and again.
 #[derive(Debug, Default)]
@@ -138,7 +138,7 @@ pub fn read_file(sent: &Json) -> Res<Value> {
     let text = sent.as_str().ok_or_else(unfit)?;
     if text.len() > MOST_OF_A_FILE {
         return Err(Error::Invalid(
-            "파일은 256 KiB까지 올릴 수 있습니다.".to_string(),
+            "파일은 512 KiB까지 올릴 수 있습니다.".to_string(),
         ));
     }
     Ok(match text {

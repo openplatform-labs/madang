@@ -5,13 +5,16 @@
 use super::wire::{self, malformed};
 use crate::paths;
 use crate::place::FormPlace;
-use mbase::crypto::{from_hex, hmac_sha256, random_bytes, same_bytes, to_hex};
+use mbase::crypto::{from_hex, hmac_sha256, random_bytes, same_bytes, sha256, to_hex};
 use mbase::{Error, Json, Res};
-use mkernel::{Tx, Vals};
+use mkernel::{Tx, Vals, Value};
 
 /// The key of the seals, in the settings of the installation.
 const KEY: &str = "mui.form_key";
 const KEY_BYTES: usize = 32;
+/// What stands for the text of a file.
+const SUM: &str = "sha256";
+const EDITED: &str = "edited";
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Kept {
@@ -87,6 +90,47 @@ impl Kept {
 
     pub fn is_closed(&self, path: &str) -> bool {
         self.closed.iter().any(|closed| closed == path)
+    }
+
+    /// The text of a file can be nearly as large as a request, so the state has only its sum. The text itself comes back
+    /// from the input. `files` are the paths of such inputs.
+    pub fn without_files(&self, files: &[String]) -> Kept {
+        let mut kept = self.clone();
+        let Json::Obj(shown) = &mut kept.shown else {
+            return kept;
+        };
+        for (path, value) in shown {
+            if !files.contains(path) || self.is_closed(path) {
+                continue;
+            }
+            if let Json::Str(text) = value {
+                let was_edited = kept.edits.take(path).is_some();
+                *value = Json::obj(vec![
+                    (SUM, Json::from(to_hex(&sha256(text.as_bytes())))),
+                    (EDITED, Json::Bool(was_edited)),
+                ]);
+            }
+        }
+        kept
+    }
+
+    /// Undoes `without_files` where `sent`, what the browser has at `/draft`, still is the same text. Any other is a change.
+    pub fn take_files(&mut self, sent: &Json) {
+        let Json::Obj(shown) = &mut self.shown else {
+            return;
+        };
+        for (path, value) in shown {
+            let (Ok(sum), Some(Json::Str(text))) = (value.str(SUM), sent.get(path)) else {
+                continue;
+            };
+            if to_hex(&sha256(text.as_bytes())) != sum {
+                continue;
+            }
+            if value.bool(EDITED).unwrap_or(false) {
+                self.edits.put(path, Value::Text(text.clone()));
+            }
+            *value = Json::from(text.as_str());
+        }
     }
 
     pub fn sealed(&self, tx: &mut Tx) -> Res<Json> {

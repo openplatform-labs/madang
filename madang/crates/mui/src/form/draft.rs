@@ -72,6 +72,7 @@ pub fn filled<'r, 'a: 'r>(
     }
     let sheet = Sheet::new(tx, view)?;
     let sent = ask.main.get("draft").ok_or_else(malformed)?;
+    kept.take_files(sent);
     let mut changes = change::read(tx, &sheet, &mut kept, sent)?;
     let mut paths = sheet.paths(tx)?;
     for path in also {

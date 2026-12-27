@@ -379,4 +379,4 @@ samples/
 madang --bundle-module samples --output samples.madang
 ```
 
-넣을 때와 같은 검사를 하고, 틀리면 묶음을 만들지 않는다. 기대는 파일 모듈은 `--with-module 파일`로 준다. 만든 파일은 이름을 `이름.madang`으로 해서 자료 폴더의 `modules`에 두고 허락한다. 관리 화면에서 올리는 것은 아직 안 된다.
+넣을 때와 같은 검사를 하고, 틀리면 묶음을 만들지 않는다. 기대는 파일 모듈은 `--with-module 파일`로 준다. 만든 파일은 관리 창구의 "모듈"에서 올린다. 화면 없이 넣으려면 이름을 `이름.madang`으로 해서 자료 폴더의 `modules`에 두고 허락한다.

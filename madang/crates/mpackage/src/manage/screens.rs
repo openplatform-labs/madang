@@ -100,6 +100,12 @@ pub(super) fn admin(s: &mut Screens) {
                 .item(Item::new("about").page()),
         )
         .section(
+            Section::new("files", "들어 있는 파일")
+                .note("여러 파일로 만든 모듈입니다. 적힌 차례대로 읽습니다.")
+                .when(field("files").is_set())
+                .item(Item::new("files").wide()),
+        )
+        .section(
             Section::new("proof", "파일")
                 .when(field("sha256").is_set())
                 .item(Item::new("sha256").wide())

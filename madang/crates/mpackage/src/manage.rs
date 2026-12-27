@@ -57,7 +57,7 @@ pub const MODULE: Module = Module {
 fn models(b: &mut Builder) -> Res<()> {
     b.model(MODEL, "모듈")
         .field("text", multiline("모듈 파일").help(
-            "모듈의 파일(.mod) 하나를 고르십시오. 저장하면 마당이 읽고 검사합니다. 허락하기 전에는 쓰지 않습니다.",
+            "모듈의 파일(.mod나 .madang) 하나를 고르십시오. 저장하면 마당이 읽고 검사합니다. 허락하기 전에는 쓰지 않습니다.",
         ))
         .field("name", text("코드").readonly().indexed())
         .field("label", text("이름").readonly())
@@ -66,6 +66,7 @@ fn models(b: &mut Builder) -> Res<()> {
         .field("summary", text("하는 일").readonly())
         .field("permissions", multiline("권한").readonly())
         .field("about", multiline("소개").readonly())
+        .field("files", multiline("들어 있는 파일").readonly())
         .field("sha256", text("파일의 SHA-256").readonly())
         .field("state", choice("상태", &STATES).readonly().default(NEW))
         .field("wish", choice("다시 시작하면", &WISHES).readonly())

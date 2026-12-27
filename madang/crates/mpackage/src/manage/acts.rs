@@ -8,7 +8,7 @@ use crate::fault::{Faults, lines};
 use crate::read::{Package, read};
 use crate::store::{IN_USE, STOPPED, permissions};
 use mbase::crypto::{sha256, to_hex};
-use mbase::{Error, Res};
+use mbase::{Dec, Error, Res};
 
 pub(super) fn register(b: &mut Builder) -> Res<()> {
     let is_calm = || field("wish").is_empty();
@@ -70,11 +70,6 @@ fn take(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         if text.is_empty() {
             return Err(refuse("모듈 파일을 고르십시오."));
         }
-        if bundle::is_bundle(&text) {
-            return Err(refuse(
-                "묶음(.madang)은 아직 이 화면에서 올리지 못합니다. 자료 폴더의 modules에 넣고 다시 시작하십시오.",
-            ));
-        }
         let package = package(&text)?;
         let name = package.head.name.as_str();
         let same = field("name").eq(name).and(field("id").ne(*id));
@@ -122,8 +117,25 @@ pub(super) fn told(package: &Package, text: &str) -> Vals {
         "summary" => head.summary.as_str(),
         "permissions" => permissions(package).join("\n"),
         "about" => package.about.as_str(),
+        "files" => contents(package, text),
         "sha256" => to_hex(&sha256(text.as_bytes())),
     }
+}
+
+/// The files of a bundle with their sizes, in the order in which they are read. Empty for a single file.
+fn contents(package: &Package, text: &str) -> String {
+    if !bundle::is_bundle(text) {
+        return String::new();
+    }
+    let pieces = bundle::open(text).unwrap_or_default();
+    let mut lines = Vec::new();
+    for path in &package.head.files {
+        if let Some(piece) = pieces.iter().find(|piece| piece.path == *path) {
+            let size = Dec::from(i32::try_from(piece.text.len()).unwrap_or_default()).grouped(0);
+            lines.push(format!("{path} ({size}바이트)"));
+        }
+    }
+    lines.join("\n")
 }
 
 /// The record stays, so that the history of it does.

@@ -7,7 +7,7 @@ import {notes, requiredMark} from '../kit/parts.js';
 const NATIVE = {date: 'date', datetime: 'datetime-local', email: 'email', tel: 'tel', password: 'password', currentPassword: 'password'};
 const AUTOCOMPLETE = {password: 'new-password', currentPassword: 'current-password'};
 
-const MOST = 256 * 1024;
+const MOST = 512 * 1024;
 
 export class InputField extends MElement {
   static tagName = 'm-input-field';
@@ -61,7 +61,7 @@ export class InputField extends MElement {
       this.choose(text);
     } catch (error) {
       this.choose('');
-      this._problem = error instanceof RangeError ? '파일은 256 KiB까지 올릴 수 있습니다.' : '글로 된 파일이 아닙니다.';
+      this._problem = error instanceof RangeError ? '파일은 512 KiB까지 올릴 수 있습니다.' : '글로 된 파일이 아닙니다.';
     }
   }
 

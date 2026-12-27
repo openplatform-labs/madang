@@ -1,9 +1,10 @@
 // A module comes in through the page of the administration, works, rests, works again, and goes when it has no data.
-// From extensions/: node test/module-page.mjs platform/target/release/madang platform/assets
+// From extensions/: node test/module-page.mjs platform/target/release/madang platform/assets [bundle]
+// With `bundle` the same module comes in several files, and the bundle of the project module too.
 // With platform/tools/rattle-program.sh in place of the program, its data is on another machine and isn't looked at.
 import assert from 'node:assert/strict';
 import {createHash, randomUUID} from 'node:crypto';
-import {existsSync, mkdirSync, readFileSync, readdirSync} from 'node:fs';
+import {existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
 import {launch} from '../platform/web/test/cdp.mjs';
 import {hands} from '../platform/web/test/real/hands.mjs';
@@ -13,11 +14,14 @@ mkdirSync(target, {recursive: true});
 process.env.TMPDIR = target;
 const {start, work, run} = await import('../platform/crates/madang/tests/running.mjs');
 
-const FILE = resolve('packages/manufacturing.mod');
+const isBundle = process.argv[4] === 'bundle';
+const PROJECT = resolve('packages/project.madang');
+const FILE = isBundle ? bundled(resolve('packages/manufacturing.mod')) : resolve('packages/manufacturing.mod');
+const NAME = isBundle ? 'manufacturing.madang' : 'manufacturing.mod';
 const MODEL = 'ir.module';
 const WORK = 'manufacturing.work';
 const BOM = 'manufacturing.bom';
-const out = join(target, 'module-page');
+const out = join(target, isBundle ? 'module-page-bundle' : 'module-page');
 const password = randomUUID();
 const sum = path => createHash('sha256').update(readFileSync(path)).digest('hex');
 const isHere = !process.argv[2].endsWith('.sh');
@@ -26,6 +30,24 @@ let server;
 let page;
 let place;
 let orders;
+
+/** The same module, taken apart, with remarks that make it nearly as large as a bundle may be. */
+function bundled(file) {
+  const text = readFileSync(file, 'utf8');
+  const [first, about] = [text.indexOf('\n\n') + 1, text.indexOf('\nabout\n') + 1];
+  const remarks = [1, 2, 3, 4].map(n => [`parts/remarks${n}.mod`, '# ""\n'.repeat(24000)]);
+  const parts = ['parts/all.mod', ...remarks.map(([path]) => path)];
+  const pieces = [
+    ['module.mod', `${text.slice(0, first)}${parts.map(path => `  part ${path}\n`).join('')}`],
+    ['about.a2ui', text.slice(about + 'about\n'.length)],
+    ['parts/all.mod', text.slice(first, about)],
+    ...remarks,
+  ];
+  const whole = join(work, 'a.madang');
+  const lines = pieces.map(([path, piece]) => `file ${path} ${Buffer.byteLength(piece)}\n${piece}\n`);
+  writeFileSync(whole, `madang bundle 1\n${lines.join('')}end\n`);
+  return whole;
+}
 
 /** A new browser for each: the sessions end with every new start of the program. */
 async function boss(check, isOffice = false) {
@@ -88,15 +110,17 @@ async function install(data) {
     assert.match(text, /누가 만들었는지 마당이 확인하지 못했습니다/);
     assert.match(text, /필요한 권한/);
     assert.match(text, /제작자의 소개/);
+    assert.equal(/들어 있는 파일/.test(text), isBundle);
+    if (isBundle) assert.match(text, /module\.mod \([\d,]+바이트\)\s+parts\/all\.mod \([\d,]+바이트\)\s+parts\/remarks1\.mod/);
     await person.shot('waiting');
-    if (isHere) assert.ok(!existsSync(join(data, 'modules', 'manufacturing.mod')));
+    if (isHere) assert.ok(!existsSync(join(data, 'modules', NAME)));
     await person.press('run_install');
     await person.shot('allow', {full: false});
     await confirm(person);
     await person.shot('allowed');
     await restart(person);
   });
-  if (isHere) assert.equal(sum(join(data, 'modules', 'manufacturing.mod')), sum(FILE));
+  if (isHere) assert.equal(sum(join(data, 'modules', NAME)), sum(FILE));
 }
 
 async function stop() {
@@ -201,7 +225,7 @@ await run({
       await confirm(person);
       await restart(person);
     });
-    if (isHere) assert.ok(!existsSync(join(place, 'modules', 'manufacturing.mod')));
+    if (isHere) assert.ok(!existsSync(join(place, 'modules', NAME)));
     if (isHere) assert.equal(readdirSync(join(place, 'backups')).length, 1);
     await boss(async person => {
       await person.visit(`list/${MODEL}`);
@@ -214,4 +238,38 @@ await run({
     await server.ready;
     await stop();
   },
+
+  ...(isBundle && {
+    async 'the project module comes as one bundle, and says why it can not rest'() {
+      place = join(work, 'project');
+      server = start(['--data', place], {MADANG_ADMIN_PASSWORD: password});
+      await boss(async person => {
+        page = `form/${MODEL}/${await upload(person, PROJECT)}`;
+        assert.match(await person.text('body'), /rules\/buttons\.mod/);
+        await person.press('run_install');
+        await confirm(person);
+        await restart(person);
+      });
+      if (isHere) assert.equal(sum(join(place, 'modules', 'project.madang')), sum(PROJECT));
+      await boss(async person => {
+        await person.visit(page);
+        await person.reads({state: '사용 중'});
+        await person.shot('project');
+        await person.page.size(390);
+        await person.visit(`list/${MODEL}`);
+        await person.visit(page);
+        await person.shot('project-narrow');
+        await person.page.size(1280);
+        await person.press('run_stop');
+        await confirm(person);
+        assert.match(await person.text('body'), /중지할 수 없습니다/);
+        await person.visit(page);
+        await person.press('run_remove');
+        await confirm(person);
+        await restart(person);
+      });
+      if (isHere) assert.ok(!existsSync(join(place, 'modules', 'project.madang')));
+      await stop();
+    },
+  }),
 });
