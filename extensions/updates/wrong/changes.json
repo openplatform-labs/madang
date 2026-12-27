@@ -1,0 +1,47 @@
+[
+  {
+    "name": "used-priority",
+    "of": "project",
+    "file": "models/task.mod",
+    "old": "    urgent \"긴급\"\n",
+    "new": "",
+    "needs": "프로젝트 1.0.0에서 우선순위가 ‘긴급’인 작업 한 건을 저장한다.",
+    "expected": "작업의 우선순위에 쓰인 ‘긴급’ 선택지가 없어져 거절한다. 걸린 작업은 1건이다."
+  },
+  {
+    "name": "empty-note-required",
+    "of": "project",
+    "file": "models/time.mod",
+    "old": "  field note text \"한 일\"\n",
+    "new": "  field note text \"한 일\" required\n",
+    "needs": "프로젝트 1.0.0에서 ‘한 일’을 비운 시간 기록 한 건과 채운 기록 한 건을 저장한다.",
+    "expected": "‘한 일’이 빈 기존 시간 기록이 새 필수 조건을 어겨 거절한다. 걸린 기록은 1건이다."
+  },
+  {
+    "name": "same-version",
+    "of": "manufacturing",
+    "file": "module.mod",
+    "old": "  version 1.1.0\n",
+    "new": "  version 1.0.0\n",
+    "needs": "제조 1.0.0 파일을 허락해 켠다. 문서를 따로 적을 필요는 없다.",
+    "expected": "쓰는 모듈과 버전은 1.0.0으로 같고 파일 내용은 달라 거절한다."
+  },
+  {
+    "name": "different-maker",
+    "of": "manufacturing",
+    "file": "module.mod",
+    "old": "  maker madang\n",
+    "new": "  maker workshop\n",
+    "needs": "제작자가 madang인 제조 1.0.0 파일을 허락해 켠다.",
+    "expected": "이름이 같은 제조 모듈의 제작자가 madang에서 workshop으로 달라 거절한다."
+  },
+  {
+    "name": "older-version",
+    "of": "manufacturing",
+    "file": "module.mod",
+    "old": "  version 1.1.0\n",
+    "new": "  version 0.9.0\n",
+    "needs": "제조 1.0.0 파일을 허락해 켠다. 문서를 따로 적을 필요는 없다.",
+    "expected": "올린 0.9.0이 쓰는 1.0.0보다 낮아 거절한다."
+  }
+]

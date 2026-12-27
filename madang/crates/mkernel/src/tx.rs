@@ -42,6 +42,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub use draft::{Draft, DraftLine};
 pub use groups::Group;
 pub use history::{LogChange, LogEntry};
+pub use review::Note;
 pub use savepoint::Savepoint;
 pub use search::Query;
 

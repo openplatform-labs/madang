@@ -14,13 +14,13 @@ use std::path::PathBuf;
 
 const NOW: i64 = 1_798_070_400;
 
-struct Place {
-    folder: PathBuf,
+pub(crate) struct Place {
+    pub folder: PathBuf,
     app: Option<App>,
 }
 
 impl Place {
-    fn new(name: &str) -> Place {
+    pub(crate) fn new(name: &str) -> Place {
         let folder = PathBuf::from(format!("{}/manage-{name}", env!("CARGO_TARGET_TMPDIR")));
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(&folder).unwrap();
@@ -31,7 +31,7 @@ impl Place {
     }
 
     /// As the program does it.
-    fn start(&mut self, failed: Option<&str>) -> Res<()> {
+    pub(crate) fn start(&mut self, failed: Option<&str>) -> Res<()> {
         self.app = None;
         let names = standard::names_of(standard::MODULES)?;
         let base = Base {
@@ -42,11 +42,13 @@ impl Place {
         loaded.approvals.save(&self.folder)?;
         let clock = || DateTime::from_secs(NOW).map(Clock::fixed);
         let db = Db::open(&self.folder, loaded.registry, clock()?)?;
+        let news = db.news().to_vec();
         let rules = Rules {
             hash_rounds: HASH_ROUNDS,
             ..Rules::default()
         };
         let app = App::new(db, loaded.channels, clock()?, rules);
+        manage::agree(&app, &news)?;
         first_start::prepare(&app, &self.folder, Some("a long password"), None)?;
         let own = standard::builtins(standard::MODULES)?;
         app.run(&Ctx::system(), |tx| {
@@ -57,22 +59,23 @@ impl Place {
     }
 
     /// Carries the wishes out and starts again.
-    fn again(&mut self) {
+    pub(crate) fn again(&mut self) {
         let undo = manage::settle(self.app(), &self.folder).unwrap();
         if undo.is_some() {
             self.start(None).unwrap();
+            manage::changed(&self.folder).unwrap();
         }
     }
 
     /// As the program does it if the start after the wishes fails.
-    fn go_back(&mut self, undo: &Undo, why: &str) {
+    pub(crate) fn go_back(&mut self, undo: &Undo, why: &str) {
         self.app = None;
         undo.restore(&self.folder).unwrap();
         self.start(Some(why)).unwrap();
     }
 
     /// The groups of the samples, and how many of them this user has.
-    fn rights(&self, user: i64) -> (Vec<i64>, usize) {
+    pub(crate) fn rights(&self, user: i64) -> (Vec<i64>, usize) {
         self.see(|tx| {
             let groups = tx.search("res.groups", field("code").starts_with("samples."))?;
             let has = tx.links("res.users", user, "group_ids")?;
@@ -81,40 +84,52 @@ impl Place {
         })
     }
 
-    fn app(&self) -> &App {
+    pub(crate) fn app(&self) -> &App {
         self.app.as_ref().unwrap()
     }
 
-    fn see<T, F: FnOnce(&mut Tx) -> Res<T>>(&self, look: F) -> T {
+    pub(crate) fn see<T, F: FnOnce(&mut Tx) -> Res<T>>(&self, look: F) -> T {
         self.app().run(&Ctx::system(), look).unwrap()
     }
 
-    fn root(&self) -> i64 {
+    pub(crate) fn root(&self) -> i64 {
         self.see(|tx| Ok(tx.find("res.users", field("login").eq("root"))?.unwrap()))
     }
 
-    fn upload(&self, text: &str) -> Res<i64> {
+    pub(crate) fn upload(&self, text: &str) -> Res<i64> {
         self.app().run(&Ctx::admin(self.root()), |tx| {
             tx.create(MODEL, vals! { "text" => text })
         })
     }
 
-    fn id(&self, name: &str) -> i64 {
+    pub(crate) fn id(&self, name: &str) -> i64 {
         self.see(|tx| Ok(tx.find(MODEL, field("name").eq(name))?.unwrap()))
     }
 
-    fn press(&self, id: i64, action: &str) -> Res<Outcome> {
+    pub(crate) fn press(&self, id: i64, action: &str) -> Res<Outcome> {
         self.app().run(&Ctx::admin(self.root()), |tx| {
             tx.run_action(MODEL, action, &[id], &Vals::new())
         })
     }
 
-    fn told(&self, id: i64, path: &str) -> String {
-        self.see(|tx| tx.text(MODEL, id, path))
+    pub(crate) fn told(&self, id: i64, path: &str) -> String {
+        self.told_of(MODEL, id, path)
+    }
+
+    pub(crate) fn told_of(&self, model: &str, id: i64, path: &str) -> String {
+        self.see(|tx| match tx.registry().field(model, path)?.kind {
+            mkernel::Kind::One { .. } => tx.link_label(model, id, path),
+            _ => tx.text(model, id, path),
+        })
+    }
+
+    /// As if the program had ended.
+    pub(crate) fn close(&mut self) {
+        self.app = None;
     }
 
     /// With the samples in use.
-    fn with_samples(name: &str) -> (Place, i64) {
+    pub(crate) fn with_samples(name: &str) -> (Place, i64) {
         let mut place = Place::new(name);
         let id = place.upload(SAMPLES).unwrap();
         place.press(id, "install").unwrap();
@@ -123,19 +138,19 @@ impl Place {
         (place, id)
     }
 
-    fn gift(&self) -> i64 {
+    pub(crate) fn gift(&self) -> i64 {
         self.see(|tx| {
             let partner = tx.create("res.partner", vals! { "name" => "견본 손님" })?;
             tx.create(GIFT, vals! { "partner_id" => partner })
         })
     }
 
-    fn file(&self) -> PathBuf {
+    pub(crate) fn file(&self) -> PathBuf {
         self.folder.join(FOLDER).join("samples.mod")
     }
 }
 
-fn refusal<T: std::fmt::Debug>(result: Res<T>) -> String {
+pub(crate) fn refusal<T: std::fmt::Debug>(result: Res<T>) -> String {
     result.unwrap_err().user_message()
 }
 
@@ -269,7 +284,7 @@ fn a_file_that_does_not_fit_does_not_get_in() {
     place.press(next, "drop").unwrap();
     assert_eq!(place.told(next, "state"), "gone");
     let (place, _) = Place::with_samples("twice");
-    assert!(refusal(place.upload(SAMPLES)).contains("이미 있는 모듈"));
+    assert!(refusal(place.upload(SAMPLES)).contains("이미 쓰는 파일"));
 }
 
 #[test]
@@ -406,7 +421,7 @@ fn a_bundle_comes_in_from_the_page_or_the_folder() {
         }
         assert_eq!(fs::read_to_string(&file).unwrap(), text);
         // The same module as a single file would be another version of it.
-        assert!(refusal(place.upload(SAMPLES)).contains("이미 있는"));
+        assert!(refusal(place.upload(SAMPLES)).contains("버전은 1.0.0(으)로 같은데"));
         place.press(id, "remove").unwrap();
         place.again();
         assert_eq!(place.told(id, "state"), "gone");

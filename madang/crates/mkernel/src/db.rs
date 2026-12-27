@@ -1,7 +1,8 @@
 use crate::def::registry::{FieldNo, Registry};
-use crate::disk::{Fault, Files};
+use crate::disk::{Fault, Files, Twin};
 use crate::store::Store;
 use crate::system;
+use crate::tx::Note;
 use crate::tx::{Ctx, Tx};
 use mbase::{Clock, Error, Res, platform};
 use std::path::Path;
@@ -16,7 +17,7 @@ pub struct Db {
     /// Set while a transaction runs. If it is still set when the next one starts, the last one was cut off or couldn't be
     /// taken back, and the records in memory can't be trusted.
     running: bool,
-    news: Vec<String>,
+    news: Vec<Note>,
 }
 
 impl Db {
@@ -67,17 +68,20 @@ impl Db {
             tx.note_sources()?;
             tx.review(&review, later, &mut news)
         })?;
-        for line in &news {
-            platform::log("warning", line);
-        }
         self.news = news;
         Ok(())
     }
 
     /// What the administrator should know of this start: what a new version of a module has changed in the records and in
     /// the rights, and what is left to do by hand.
-    pub fn news(&self) -> &[String] {
+    pub fn news(&self) -> &[Note] {
         self.news.as_slice()
+    }
+
+    /// All records as they are now, to be tried with other models in `dir`. This one goes on.
+    pub fn twin(&self, dir: &Path) -> Res<Twin> {
+        self.check_whole()?;
+        Twin::new(dir, &self.reg, &self.store)
     }
 
     pub fn registry(&self) -> &Arc<Registry> {

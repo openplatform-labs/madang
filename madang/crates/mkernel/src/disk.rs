@@ -19,6 +19,7 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
+pub use checkpoint::Twin;
 pub use device::Fault;
 pub(crate) use wal::{Change, Commit};
 

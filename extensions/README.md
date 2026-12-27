@@ -30,6 +30,7 @@ target/release/example --data /tmp/example --assets platform/assets --demo --por
 | `packages/manufacturing.mod`, `crates/manufacturing_file` | 같은 제조를 [파일 하나](packages/manufacturing.mod)로 쓴 것과 그 시험. crate에는 시험만 있고, `test/manufacturing-file.mjs`는 표준 실행 파일에 파일을 넣어 브라우저에서 완료해 본다. [검토](packages/manufacturing.review.md) |
 | `project/ACCEPTANCE.md`, `packages/project.madang`, `crates/project_file` | [프로젝트와 작업](packages/project/): 플랫폼을 얼린 뒤에 정한 업무를 문서만 보고 파일로 만든 것. 폴더로 나누어 쓰고 [묶음](packages/project.madang)으로 넣는다. 폴더를 고치면 [다시 묶는다](../docs/MODULE_LANGUAGE.md#9-폴더로-나누기). `test/project-file.mjs`가 표준 실행 파일에서 아홉 가지를 브라우저로 본다. [검토](packages/project.review.md) |
 | `test/module-page.mjs` | 관리 창구에서 제조 파일을 올려 허락하고, 쓰고, 중지하고, 다시 켜고, 지워 본다. 끝에 `bundle`을 붙이면 제조를 묶음으로 올리고, 프로젝트의 묶음도 본다 |
+| `updates/`, `test/update-page.mjs` | [제조와 프로젝트의 다음 버전](updates/ACCEPTANCE.md)과 일부러 틀린 버전 다섯. 시험은 쓰는 중인 1.0.0을 관리 창구에서 바꾸고, 바꾸는 도중에 40번 죽여 본다 |
 | `check.sh` | 이 컴퓨터에서 할 수 있는 검사 모두 |
 
 ## 새 모듈

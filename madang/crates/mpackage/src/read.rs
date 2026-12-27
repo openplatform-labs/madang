@@ -5,7 +5,7 @@ mod model;
 mod rule;
 mod screen;
 
-pub use head::reaches;
+pub use head::{is_newer, reaches};
 
 use crate::bundle::{self, Piece};
 use crate::fault::{Faults, Got, before, fault};
@@ -341,6 +341,26 @@ pub fn read(text: &str, faults: &mut Faults) -> Package {
         Err(text) => faults.add(0, &text),
     }
     package
+}
+
+/// The declarations as they are written, counted like those of `read`. For a text without faults.
+pub fn lines_of(text: &str) -> Vec<Line> {
+    let mut nobody = Faults::default();
+    if !bundle::is_bundle(text) {
+        return text::tree(text, 0, false, &mut nobody).lines;
+    }
+    let pieces = bundle::open(text).unwrap_or_default();
+    let head = pieces.iter().find(|piece| piece.path == bundle::HEAD);
+    let head = head.map_or("", |piece| piece.text.as_str());
+    let own = parts(head, &mut Package::default(), &mut nobody);
+    let mut lines = Vec::new();
+    for (place, path) in own.iter().enumerate() {
+        if let Some(piece) = pieces.iter().find(|piece| piece.path == *path) {
+            let first = before(place.saturating_add(1));
+            lines.extend(text::tree(&piece.text, first, false, &mut nobody).lines);
+        }
+    }
+    lines
 }
 
 fn of_pieces(pieces: &[Piece], package: &mut Package, faults: &mut Faults) {

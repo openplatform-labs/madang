@@ -4,6 +4,7 @@ pub mod about;
 mod backup;
 pub mod bundle;
 pub mod check;
+pub mod compare;
 pub mod declare;
 pub mod fault;
 pub mod manage;

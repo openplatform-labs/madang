@@ -24,7 +24,7 @@ fn with_server<F: Fn(SocketAddr) -> Res<()>>(work: F) -> Res<()> {
     let address = server.address();
     let stop = StopFlag::new();
     let flag = stop.clone();
-    let answer = move |request: Request| serve::answer(&app, &request, &StopFlag::new());
+    let answer = move |request: Request| serve::answer(&app, &request, &StopFlag::new(), None);
     let running = spawn_named("server", 1024 * 1024, move || {
         let ended = server.run(Box::new(answer), &flag);
         ended.expect("it stops when asked");

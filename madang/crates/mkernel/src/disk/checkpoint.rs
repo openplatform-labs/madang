@@ -7,11 +7,12 @@
 use super::device::Device;
 use super::schema::Schema;
 use super::{LOG, NEXT_LOG, SNAPSHOT, snapshot};
+use crate::def::registry::Registry;
 use crate::store::{Rows, Store};
 use mbase::Res;
 use std::fs::{self, File};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::Sender;
+use std::sync::mpsc::{Sender, channel};
 
 /// All records at one moment. The store goes on with the same pages of rows, and copies those that it changes.
 pub(crate) struct Checkpoint {
@@ -68,5 +69,25 @@ impl Checkpoint {
         self.device
             .rename(next.as_path(), dir.join(LOG).as_path())?;
         Ok(size)
+    }
+}
+
+/// The records at one moment, for another folder. It takes no time worth speaking of to make one, and `write` needs nothing
+/// of the database any more.
+pub struct Twin(Checkpoint);
+
+impl Twin {
+    pub(crate) fn new(dir: &Path, reg: &Registry, store: &Store) -> Res<Twin> {
+        let (schema, device) = (Schema::of(reg)?, Device::default());
+        let (done, _) = channel();
+        Ok(Twin(Checkpoint::new(dir, &device, schema, store, done)))
+    }
+
+    /// Nothing else may be in the folder. `Db::open` can open it then.
+    pub fn write(&self) -> Res<()> {
+        let dir = self.0.dir.as_path();
+        fs::create_dir_all(dir)?;
+        snapshot::write(dir.join(SNAPSHOT).as_path(), &self.0.device, &self.0)?;
+        Ok(())
     }
 }

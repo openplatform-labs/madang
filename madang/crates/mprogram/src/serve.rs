@@ -9,6 +9,7 @@ use mkernel::{Channel, Ctx, Domain};
 use mpackage::manage;
 use mui::App;
 use std::net::SocketAddr;
+use std::sync::mpsc::Sender;
 
 pub fn settings(door: &Door) -> mhttp::Config {
     let mut settings = mhttp::Config::new(SocketAddr::new(door.bind, door.port));
@@ -18,7 +19,13 @@ pub fn settings(door: &Door) -> mhttp::Config {
 
 /// `app` is the channel behind the door that the request came in by.
 /// Whoever changes the modules there may ask for a new start, and `round` ends for it.
-pub fn answer(app: &App, request: &Request, round: &StopFlag) -> Response {
+/// `trial` gets a word when somebody waits for the try of a new version.
+pub fn answer(
+    app: &App,
+    request: &Request,
+    round: &StopFlag,
+    trial: Option<&Sender<()>>,
+) -> Response {
     match (request.method, request.path.as_str()) {
         (Method::Post, "/a2ui") => {
             let response = app.respond(request);
@@ -27,6 +34,12 @@ pub fn answer(app: &App, request: &Request, round: &StopFlag) -> Response {
                     Ok(true) => round.stop(),
                     Ok(false) => {}
                     Err(error) => log("error", &format!("modules: {error}")),
+                }
+                match (trial, manage::wants_trial(app)) {
+                    // Nobody listens any more when the program ends.
+                    (Some(trial), Ok(true)) => drop(trial.send(())),
+                    (_, Err(error)) => log("error", &format!("modules: {error}")),
+                    _ => {}
                 }
             }
             response

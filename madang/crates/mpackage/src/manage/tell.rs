@@ -42,6 +42,7 @@ pub fn tell(tx: &mut Tx, own: &[Builtin], files: &[Seen], failed: Option<&str>) 
             put_away(tx, id, "지웠습니다.")?;
         }
     }
+    update::close(tx)?;
     if let Some(why) = failed {
         for id in tx.search(MODEL, field("wish").is_set())? {
             fail(tx, id, &Error::Invalid(why.to_string()))?;
@@ -55,9 +56,13 @@ pub(super) fn fail(tx: &mut Tx, id: i64, error: &Error) -> Res<()> {
     let why = error.user_message();
     let wish = tx.text(MODEL, id, "wish")?;
     let mut vals = vals! { "wish" => Value::Null, "trouble" => why.as_str() };
-    if wish == INSTALL {
+    if wish == INSTALL || wish == EXCHANGE {
         vals.put("allowed_by", Value::Null);
         vals.put("allowed_at", Value::Null);
+    }
+    if wish == EXCHANGE {
+        // It needs another try before anybody can allow it again.
+        vals.put("test", Value::Null);
     }
     tx.write(MODEL, &[id], vals)?;
     let mut labels = WISHES.iter();
@@ -67,7 +72,7 @@ pub(super) fn fail(tx: &mut Tx, id: i64, error: &Error) -> Res<()> {
 }
 
 fn known(tx: &mut Tx, name: &str) -> Res<Option<i64>> {
-    tx.find(MODEL, field("name").eq(name))
+    update::current(tx, name)
 }
 
 fn save(tx: &mut Tx, name: &str, vals: Vals) -> Res<i64> {
@@ -141,6 +146,14 @@ fn in_place(tx: &mut Tx, file: &Seen, state: &str) -> Res<()> {
         vals.put("trouble", "");
     }
     let id = save(tx, &file.name, vals)?;
+    let is_new = field("state")
+        .eq(UPDATE)
+        .and(field("name").eq(file.name.as_str()));
+    let is_new = is_new.and(field("sha256").eq(file.sha256.as_str()));
+    if tx.count(MODEL, is_new)? > 0 {
+        // `update` tells of it.
+        return Ok(());
+    }
     let words = match (before.0.as_str(), state) {
         (old, new) if old == new && before.2 == file.sha256 => return Ok(()),
         (STOPPED, IN_USE) => "다시 켰습니다.",

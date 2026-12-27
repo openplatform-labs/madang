@@ -13,6 +13,8 @@ mod bundle;
 #[cfg(test)]
 mod common;
 #[cfg(test)]
+mod exchange;
+#[cfg(test)]
 mod load;
 #[cfg(test)]
 mod manage;
@@ -20,7 +22,6 @@ mod manage;
 mod rules;
 #[cfg(test)]
 mod store;
-#[cfg(test)]
 mod updates;
 #[cfg(test)]
 mod work;

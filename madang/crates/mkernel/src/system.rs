@@ -8,7 +8,7 @@ use crate::def::field::{
 };
 use crate::def::rules::{Access, numbered};
 use crate::domain::{Domain, field, my_companies, my_company};
-use crate::tx::Tx;
+use crate::tx::{Note, Tx};
 use crate::vals;
 use mbase::{Date, Error, Res, Zone};
 
@@ -229,7 +229,7 @@ fn check_sequence(tx: &mut Tx, ids: &[i64]) -> Res<()> {
 }
 
 /// Brings the records of the platform in line with what the modules declare. Changes nothing if they are already.
-pub(crate) fn sync(tx: &mut Tx, news: &mut Vec<String>) -> Res<()> {
+pub(crate) fn sync(tx: &mut Tx, news: &mut Vec<Note>) -> Res<()> {
     let company = tx.seed("base.company", "res.company", vals! { "name" => "내 회사" })?;
     let system = tx.seed(
         "base.system_user",

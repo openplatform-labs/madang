@@ -53,6 +53,11 @@ fn open(folder: &Path, text: Option<&str>) -> Res<Db> {
     db
 }
 
+fn told(db: &Db) -> String {
+    let news: Vec<String> = db.news().iter().map(|note| note.to_string()).collect();
+    news.join("\n")
+}
+
 fn run<T, F: FnOnce(&mut Tx) -> Res<T>>(db: &mut Db, work: F) -> T {
     db.run(&Ctx::system(), work).unwrap()
 }
@@ -114,7 +119,7 @@ fn refused(name: &str, changes: Changes<'_>) -> String {
     let folder = used(name, |_| Ok(()));
     let before = bytes(&folder);
     let error = open(&folder, Some(&version(changes))).err();
-    let error = error.expect("it has started").to_string();
+    let error = error.unwrap().to_string();
     assert!(bytes(&folder) == before, "{name} has changed the files");
     fs::write(folder.join(FOLDER).join("samples.mod"), SAMPLES).unwrap();
     let mut db = open(&folder, None).unwrap();
@@ -126,7 +131,7 @@ fn refused(name: &str, changes: Changes<'_>) -> String {
 /// Whoever starts it once more hears nothing new, and the kernel finds nothing wrong with the records.
 fn started(folder: &Path, changes: Changes<'_>) -> (Db, String) {
     let db = open(folder, Some(&version(changes))).unwrap();
-    let news = db.news().join("\n");
+    let news = told(&db);
     drop(db);
     let before = bytes(folder);
     let mut db = open(folder, None).unwrap();
@@ -528,7 +533,7 @@ fn the_first_start_that_takes_notes_refuses_nothing() {
         ("  track state except cancelled\n", "  track state\n"),
     ];
     let db = open(&folder, Some(&version(gone))).unwrap();
-    has(&db.news().join("\n"), &["'cancelled'", "1건"]);
+    has(&told(&db), &["'cancelled'", "1건"]);
 }
 
 /// All of them together are far more than one transaction of a user may do.
@@ -544,4 +549,39 @@ fn many_old_records_do_not_count_together() {
     let sum = format!("{TOTAL} + 1 + 1 + 1 + 1");
     let news = started(&folder, &[(TOTAL, &sum)]).1;
     has(&news, &["3003건을 다시 셈했습니다"]);
+}
+
+#[test]
+fn a_right_that_went_to_another_group_and_is_off_does_not_come_on() {
+    let folder = used("rights-moved", |tx| {
+        let every = Domain::Or(vec![field("active").eq(true), field("active").eq(false)]);
+        let is_it = field("key").starts_with("samples.gift/samples.user/");
+        let rule = tx.find("ir.access", every.and(is_it))?.unwrap();
+        let other = tx.find("res.groups", field("code").eq("purchase.user"))?;
+        let vals = vals! { "group_id" => other.unwrap(), "active" => false };
+        tx.write("ir.access", &[rule], vals)
+    });
+    let (mut db, _) = started(&folder, &[]);
+    let rules = rules(&mut db);
+    let own = rules
+        .iter()
+        .filter(|(key, _)| key.starts_with("samples.gift/samples.user/"));
+    assert_eq!(own.map(|it| it.1).collect::<Vec<bool>>(), [false]);
+}
+
+#[test]
+fn the_log_has_no_values_and_a_secret_one_is_not_shown() {
+    let twice = format!("{TOTAL} * 2");
+    let folder = used("quiet", |_| Ok(()));
+    let db = open(&folder, Some(&version(&[(TOTAL, &twice)]))).unwrap();
+    let note = db.news().iter().find(|note| note.count == 3).unwrap();
+    assert!(!note.text.contains("2.5"), "{}", note.text);
+    assert!(note.to_string().contains("2.5 → 5"), "{note}");
+    drop(db);
+    let secret = format!("{TOTAL} * 2\n    only_for samples.manager");
+    let folder = used("quiet-secret", |_| Ok(()));
+    let db = open(&folder, Some(&version(&[(TOTAL, &secret)]))).unwrap();
+    let text = told(&db);
+    assert!(text.contains("3건") && text.contains("#1"), "{text}");
+    assert!(!text.contains("2.5"), "{text}");
 }

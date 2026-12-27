@@ -3,11 +3,12 @@
 use super::acts::{must_be_empty, package};
 use super::left::sweep;
 use super::tell::fail;
+use super::update::plan;
 use super::*;
 use crate::backup;
 use crate::store::{self, Change, Undo};
 use mbase::platform::log;
-use mbase::{Res, Zone};
+use mbase::{Error, Res, Zone};
 use std::path::Path;
 
 struct Wish {
@@ -22,10 +23,13 @@ struct Wish {
 pub fn settle(app: &App, folder: &Path) -> Res<Option<Undo>> {
     let mut wishes = app.run(&Ctx::system(), wishes)?;
     let mut granted = Vec::new();
+    // The new versions come last: what they were tried with has to be what the others leave.
+    wishes.sort_by_key(|wish| wish.what != EXCHANGE);
     while let Some(wish) = wishes.pop() {
         // Somebody may have made a document since.
         let result = app.run(&Ctx::system(), |tx| match wish.what.as_str() {
             REMOVE => must_be_empty(tx, &package(&wish.text)?),
+            EXCHANGE => must_be_as_seen(tx, wish.id),
             _ => Ok(()),
         });
         match result {
@@ -51,6 +55,15 @@ pub fn settle(app: &App, folder: &Path) -> Res<Option<Undo>> {
     }
 }
 
+fn must_be_as_seen(tx: &mut Tx, id: i64) -> Res<()> {
+    if tx.text(MODEL, id, "seen")? == plan(tx, false)? {
+        return Ok(());
+    }
+    Err(Error::Invalid(
+        "허락한 뒤에 모듈의 구성이 바뀌었습니다. 다시 확인하고 허락하십시오.".to_string(),
+    ))
+}
+
 fn wishes(tx: &mut Tx) -> Res<Vec<Wish>> {
     let mut found = Vec::new();
     for id in tx.search(MODEL, field("wish").is_set())? {
@@ -73,12 +86,14 @@ fn grant(app: &App, folder: &Path, wishes: &[Wish]) -> Res<Undo> {
             STOP => Change::Stop,
             START => Change::Start,
             REMOVE => Change::Remove,
+            EXCHANGE => Change::Update(wish.text.clone()),
             _ => continue,
         };
         log("info", &format!("module {}: {}", wish.name, wish.what));
         changes.push((wish.name.clone(), change));
     }
-    if gone.is_empty() {
+    let is_simple = |wish: &Wish| [INSTALL, STOP, START].contains(&wish.what.as_str());
+    if wishes.iter().all(is_simple) {
         return store::change(folder, &changes);
     }
     app.checkpoint()?;
@@ -87,6 +102,7 @@ fn grant(app: &App, folder: &Path, wishes: &[Wish]) -> Res<Undo> {
         "info",
         &format!("copied all data to {}", copy.as_path().display()),
     );
+    backup::mark(folder, copy.as_path())?;
     app.run(&Ctx::system(), |tx| {
         for wish in &gone {
             sweep(tx, &package(&wish.text)?)?;

@@ -13,13 +13,17 @@ use mpackage::store::{self, Loaded, Undo};
 use mui::{App, Elsewhere, Module, Rules};
 use std::env::{self, VarError};
 use std::io::{self, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::mpsc::{Sender, channel};
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::JoinHandle;
 
 /// For the thread that only passes requests on to the workers, as the main thread does for the office.
 const FRONT_STACK_BYTES: usize = 1024 * 1024;
+/// Opens a ledger and runs scripts, as the main thread does.
+const TRIAL_STACK_BYTES: usize = 8 * 1024 * 1024;
+const CUT_OFF: &str = "바꾸는 도중에 마당이 꺼졌습니다. 모듈과 자료를 바꾸기 전으로 되돌렸습니다.";
 
 /// Fills an empty installation with something to try.
 pub type Demo = fn(&mut Tx) -> Res<()>;
@@ -81,6 +85,13 @@ impl Program {
         let mut is_first = true;
         let mut undo: Option<Undo> = None;
         let mut failed: Option<String> = None;
+        if manage::recover(folder)? {
+            log(
+                "error",
+                "the last start was cut off, went back to the modules and the data from before",
+            );
+            failed = Some(CUT_OFF.to_string());
+        }
         loop {
             let started = match self.start(&config, failed.as_deref()) {
                 Ok(started) => started,
@@ -115,8 +126,10 @@ impl Program {
                 undo = manage::settle(&app, folder)?;
             }
             if undo.is_none() {
+                // From here on people work with what is there now.
+                manage::changed(folder)?;
                 let round = stop.below();
-                started.run(&config, &round)?;
+                started.run(self, &config, &round)?;
                 if stop.is_stopped() || !manage::wants_restart(&app)? {
                     log("info", "stopped");
                     return Ok(());
@@ -166,7 +179,13 @@ impl Program {
                 return Err(error);
             }
         };
+        let news = db.news().to_vec();
+        for note in &news {
+            log("warning", &note.text);
+        }
+        manage::forget_trial(folder)?;
         let app = App::new(db, channels, Clock::system(), Rules::default());
+        manage::agree(&app, &news)?;
         let password = variable("MADANG_ADMIN_PASSWORD")?;
         first_start::prepare(
             &app,
@@ -203,6 +222,7 @@ impl Program {
                 folder.display()
             )));
         }
+        manage::recover(folder)?;
         let loaded = self.load(folder, &[])?;
         let db = Db::open(folder, loaded.registry, Clock::system())?;
         let app = App::new(db, loaded.channels, Clock::system(), Rules::default());
@@ -219,15 +239,19 @@ struct Started {
 
 impl Started {
     /// Answers until `stop`.
-    fn run(self, config: &Config, stop: &StopFlag) -> Res<()> {
+    fn run(self, program: &Program, config: &Config, stop: &StopFlag) -> Res<()> {
         let app = self.app;
         warn_if_open(&config.office, "");
-        let mut admin_thread = None;
+        let (mut admin_thread, mut trial) = (None, None);
         let (tell, told) = channel();
         if let (Some(server), Some(door)) = (self.admin, &config.admin) {
             warn_if_open(door, "the administration: ");
             let address = server.address();
-            admin_thread = Some(start_admin(server, app.admin(), stop, tell)?);
+            let admin = Arc::new(app.admin());
+            let (ask, asked) = channel();
+            // It may still be at it when the program is stopped, and nobody else may have the ledger after that.
+            trial = Some(start_trial(program, config, Arc::clone(&admin), asked)?);
+            admin_thread = Some(start_admin(server, admin, stop, tell, ask)?);
             log("info", &format!("administration at http://{address}/"));
         }
         log(
@@ -235,7 +259,7 @@ impl Started {
             &format!("ready at http://{}/", self.office.address()),
         );
         let round = stop.clone();
-        let answer = move |request: Request| serve::answer(&app, &request, &round);
+        let answer = move |request: Request| serve::answer(&app, &request, &round, None);
         let ended = self.office.run(Box::new(answer), stop);
         // If this one has failed, the other must not go on alone.
         stop.stop();
@@ -243,6 +267,11 @@ impl Started {
             && thread.join().is_err()
         {
             return Err(Error::Bug("the administration has failed".to_string()));
+        }
+        if let Some(thread) = trial
+            && thread.join().is_err()
+        {
+            log("error", "the try of a new version has failed");
         }
         ended?;
         match told.try_recv() {
@@ -272,20 +301,56 @@ fn warn_if_open(door: &Door, which: &str) {
 /// is still there.
 fn start_admin(
     server: Server,
-    app: App,
+    app: Arc<App>,
     stop: &StopFlag,
     tell: Sender<Error>,
+    ask: Sender<()>,
 ) -> Res<JoinHandle<()>> {
     let stop = stop.clone();
     let thread = spawn_named("admin", FRONT_STACK_BYTES, move || {
         let round = stop.clone();
-        let answer = move |request: Request| serve::answer(&app, &request, &round);
+        let answer = move |request: Request| serve::answer(&app, &request, &round, Some(&ask));
         if let Err(error) = server.run(Box::new(answer), &stop) {
             let _ = tell.send(error);
         }
         stop.stop();
     })?;
     Ok(thread)
+}
+
+/// Tries new versions of modules, one after the other, until nobody can ask any more.
+fn start_trial(
+    program: &Program,
+    config: &Config,
+    app: Arc<App>,
+    asked: Receiver<()>,
+) -> Res<JoinHandle<()>> {
+    let modules = program.modules.clone();
+    let folder = PathBuf::from(&config.data);
+    let thread = spawn_named("trial", TRIAL_STACK_BYTES, move || {
+        let mut is_first = true;
+        // Whoever asked before the last start was cut off still waits.
+        while is_first || asked.recv().is_ok() {
+            is_first = false;
+            if !matches!(manage::wants_trial(&app), Ok(true)) {
+                continue;
+            }
+            let done = try_out(&app, &modules, folder.as_path());
+            if let Err(error) = done {
+                log("error", &format!("modules: {error}"));
+            }
+        }
+    })?;
+    Ok(thread)
+}
+
+fn try_out(app: &App, modules: &[Module], folder: &Path) -> Res<()> {
+    let names = standard::names_of(modules)?;
+    let base = Base {
+        modules,
+        names: &names,
+    };
+    manage::try_new_versions(app, &base, folder)
 }
 
 fn arguments() -> Res<Vec<String>> {

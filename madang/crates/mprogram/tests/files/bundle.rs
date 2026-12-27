@@ -19,7 +19,7 @@ const SUM: &str = "93a516a388dedf61f2fc8187d0abbb23eaf1e2f3224883afd8a29e02af54a
 const PARTS: [&str; 3] = ["models/gift.mod", "screens/gift.mod", "rules/gift.mod"];
 
 /// The module of the guide, taken apart.
-fn pieces() -> Vec<Piece> {
+pub fn pieces() -> Vec<Piece> {
     let (head, rest) = SAMPLES.split_once("\n\n").unwrap();
     let cut = |text: &'static str, at: &str| text.split_at(text.find(at).unwrap());
     let (models, rest) = cut(rest, "menu stock");

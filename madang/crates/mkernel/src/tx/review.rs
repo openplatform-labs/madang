@@ -11,6 +11,7 @@ use crate::store::Undo;
 use crate::value::Value;
 use mbase::{Error, Res};
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 
 /// How many changed values the log shows for each field.
 const SHOWN: usize = 5;
@@ -22,6 +23,36 @@ pub(crate) struct Review {
     changed: Vec<Source>,
     /// Those of them that the ledger knows. What is wrong with the records of the others is not the fault of a new version.
     known: BTreeSet<String>,
+}
+
+/// One thing that the administrator should know of a start.
+#[derive(Debug, Clone, Default)]
+pub struct Note {
+    pub text: String,
+    /// What the count is of, the same in every start. Empty if nothing is counted.
+    pub key: String,
+    pub count: usize,
+    /// Some of the changed values. They are not for the log, which more people may read.
+    pub some: Vec<String>,
+}
+
+impl From<String> for Note {
+    fn from(text: String) -> Note {
+        Note {
+            text,
+            ..Note::default()
+        }
+    }
+}
+
+impl fmt::Display for Note {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.text)?;
+        if !self.some.is_empty() {
+            write!(f, " {}", self.some.join(", "))?;
+        }
+        Ok(())
+    }
 }
 
 /// New fields that scripts fill, with the records from before.
@@ -88,7 +119,7 @@ impl Tx<'_> {
         &mut self,
         review: &Review,
         later: Later,
-        news: &mut Vec<String>,
+        news: &mut Vec<Note>,
     ) -> Res<()> {
         let waiting = std::mem::take(&mut self.work.checks);
         let mut added = BTreeSet::new();
@@ -115,7 +146,7 @@ impl Tx<'_> {
             let head = "새 버전의 모듈이 있던 자료와 맞지 않아 시작하지 않습니다.";
             return Err(Error::Invalid(format!("{head}\n{}", bad.join("\n"))));
         }
-        news.extend(bad);
+        news.extend(bad.into_iter().map(Note::from));
         Ok(())
     }
 
@@ -174,7 +205,7 @@ impl Tx<'_> {
         review: &Review,
         added: &BTreeSet<FieldNo>,
         bad: &mut Vec<String>,
-        news: &mut Vec<String>,
+        news: &mut Vec<Note>,
     ) -> Res<()> {
         let start = self.undo.len();
         for def in &self.reg.fields {
@@ -210,14 +241,23 @@ impl Tx<'_> {
             let (count, some) = told.entry(field).or_default();
             *count = count.saturating_add(1);
             if some.len() < SHOWN {
-                let (old, new) = (self.shown(def, &old)?, self.shown(def, &new)?);
-                some.push(format!("#{id} {old} → {new}"));
+                // Whoever changes modules need not be one of those who may see it.
+                some.push(if def.groups.is_some() {
+                    format!("#{id}")
+                } else {
+                    let (old, new) = (self.shown(def, &old)?, self.shown(def, &new)?);
+                    format!("#{id} {old} → {new}")
+                });
             }
         }
         for (field, (count, some)) in told {
             let what = self.called(self.reg.def(field)?)?;
-            let some = some.join(", ");
-            news.push(format!("{what}: {count}건을 다시 셈했습니다. {some}"));
+            news.push(Note {
+                text: format!("{what}: {count}건을 다시 셈했습니다."),
+                key: format!("computed {what}"),
+                count,
+                some,
+            });
         }
         Ok(())
     }
@@ -227,7 +267,7 @@ impl Tx<'_> {
         &mut self,
         review: &Review,
         bad: &mut Vec<String>,
-        news: &mut Vec<String>,
+        news: &mut Vec<Note>,
     ) -> Res<()> {
         if review.changed.is_empty() {
             return Ok(());
@@ -266,9 +306,9 @@ impl Tx<'_> {
                         }
                     }
                     if count > 0 && matches!(def.kind, Kind::Money { .. }) {
-                        news.push(format!(
+                        news.push(Note::from(format!(
                             "{what}: 통화의 단위보다 작은 금액이 {count}건 있습니다."
-                        ));
+                        )));
                     } else if count > 0 {
                         bad.push(format!(
                             "{what}: 줄어든 자릿수에 맞지 않는 값이 {count}건 있습니다. 자릿수를 그대로 두십시오."
@@ -286,7 +326,7 @@ impl Tx<'_> {
         review: &Review,
         caused: BTreeMap<usize, BTreeSet<i64>>,
         bad: &mut Vec<String>,
-        news: &mut Vec<String>,
+        news: &mut Vec<Note>,
     ) -> Res<()> {
         let mut caused = caused;
         for (place, check) in self.reg.checks.iter().enumerate() {
@@ -362,7 +402,7 @@ impl Tx<'_> {
         script: usize,
         ids: &[i64],
         bad: &mut Vec<String>,
-        news: &mut Vec<String>,
+        news: &mut Vec<Note>,
     ) -> Res<()> {
         let mut told: BTreeMap<String, usize> = BTreeMap::new();
         for id in ids {
@@ -387,16 +427,21 @@ impl Tx<'_> {
             }
         }
         for (text, count) in told {
-            news.push(format!(
-                "{}: 있던 {count}건이 지키기에 맞지 않습니다({text}). 읽을 수는 있고, 고칠 때 맞춰야 합니다.",
-                model.label
-            ));
+            news.push(Note {
+                text: format!(
+                    "{}: 있던 {count}건이 지키기에 맞지 않습니다({text}). 읽을 수는 있고, 고칠 때 맞춰야 합니다.",
+                    model.label
+                ),
+                key: format!("guard {}: {text}", model.label),
+                count,
+                some: Vec::new(),
+            });
         }
         Ok(())
     }
 
     /// What a new version doesn't have any more, or has otherwise, and what the program doesn't touch.
-    fn look_for_remains(&mut self, review: &Review, news: &mut Vec<String>) -> Res<()> {
+    fn look_for_remains(&mut self, review: &Review, news: &mut Vec<Note>) -> Res<()> {
         for source in &review.changed {
             let mut names = BTreeSet::new();
             for script in self
@@ -422,13 +467,13 @@ impl Tx<'_> {
                         continue;
                     }
                     let id = self.int("ir.xid", found, "res_id")?;
-                    news.push(match name.strip_prefix("group/") {
+                    news.push(Note::from(match name.strip_prefix("group/") {
                         Some(code) => {
                             let users = self.count("res.users", field("group_ids").eq(id))?;
                             format!("직접 고칠 것: 그룹 {code}은(는) 새 버전에 없지만 남습니다. 든 사람 {users}명")
                         }
                         None => format!("직접 고칠 것: 처음 자료 {name}은(는) 새 버전에 없지만 남습니다."),
-                    });
+                    }));
                 }
             }
             for sequence in &self.reg.sequences {
@@ -438,10 +483,10 @@ impl Tx<'_> {
                 let is_own = sequence.code.starts_with(&format!("{}.", source.name));
                 let now = self.text("ir.sequence", id, "prefix")?;
                 if is_own && now != sequence.prefix {
-                    news.push(format!(
+                    news.push(Note::from(format!(
                         "직접 고칠 것: 번호 규칙 {}은(는) 쓰던 '{now}'을(를) 이어 갑니다. 파일에는 '{}'입니다.",
                         sequence.code, sequence.prefix
-                    ));
+                    )));
                 }
             }
         }

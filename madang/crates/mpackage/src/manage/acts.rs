@@ -34,7 +34,15 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
                 .visible_when(is_there)
                 .ask("이 모듈을 지울까요? 남은 자료가 없을 때만 됩니다. 지우기 전에 백업합니다."),
         )
-        .action(of_admin(Action::new("drop", "올린 파일 치우기", drop_file)).visible_when(is(WAITING)))
+        .action(of_admin(Action::new("drop", "올린 파일 치우기", drop_file)).visible_when(is(WAITING).or(is(UPDATE))))
+        .action(
+            of_admin(Action::new("exchange", "허락하고 바꾸기", update::exchange))
+                .visible_when(is(UPDATE).and(field("test").eq(update::PASSED)))
+                .ask("새 버전을 허락할까요? 화면에 적힌 권한과 자료가 달라집니다. 올려 둔 새 버전은 모두 함께 바뀝니다. 바꾸기 전에 백업합니다."),
+        )
+        // Also when the result is there by now: whoever presses it has a page from before.
+        .action(of_admin(Action::new("look", "결과 보기", update::look)).visible_when(is(UPDATE)))
+        .action(of_admin(Action::new("test", "다시 확인", update::test)).visible_when(is(UPDATE)))
         .action(
             of_admin(Action::new("restart", "지금 다시 시작", restart))
                 .visible_when(field("wish").is_set())
@@ -52,7 +60,7 @@ fn refuse(text: &str) -> Error {
     Error::Invalid(text.to_string())
 }
 
-fn one(ids: &[i64]) -> Res<i64> {
+pub(super) fn one(ids: &[i64]) -> Res<i64> {
     match ids {
         [id] => Ok(*id),
         _ => Err(refuse("한 번에 한 모듈씩 처리하십시오.")),
@@ -72,13 +80,16 @@ fn take(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         }
         let package = package(&text)?;
         let name = package.head.name.as_str();
-        let same = field("name").eq(name).and(field("id").ne(*id));
-        if let Some(known) = tx.find(MODEL, same)? {
-            let is_waiting = tx.text(MODEL, known, "state")? == WAITING
-                && tx.text(MODEL, known, "wish")?.is_empty();
+        if let Some(known) = update::current(tx, name)? {
+            let state = tx.text(MODEL, known, "state")?;
+            if [IN_USE, STOPPED].contains(&state.as_str()) {
+                update::take(tx, *id, known, &package, &text)?;
+                continue;
+            }
+            let is_waiting = state == WAITING && tx.text(MODEL, known, "wish")?.is_empty();
             if !is_waiting {
                 return Err(refuse(&format!(
-                    "{name}: 이미 있는 모듈입니다. 새 버전으로 바꾸는 일은 아직 이 화면에서 하지 못합니다."
+                    "{name}: 이미 있는 모듈입니다. 다시 시작하면 적용할 일이 있으면 그것을 먼저 하십시오."
                 )));
             }
             put_away(tx, known, "새로 올린 파일이 대신합니다.")?;
@@ -201,6 +212,13 @@ fn stop(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
 
 fn remove(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
     let id = one(ids)?;
+    let name = tx.text(MODEL, id, "name")?;
+    let is_new = field("state").eq(UPDATE).and(field("name").eq(name));
+    if tx.count(MODEL, is_new)? > 0 {
+        return Err(refuse(
+            "이 모듈의 새 버전을 올려 두었습니다. 그것을 먼저 치우십시오.",
+        ));
+    }
     let package = of_record(tx, id)?;
     let users = users_of(tx, id, &package, false)?;
     if !users.is_empty() {
@@ -263,7 +281,11 @@ fn drop_file(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
 fn keep(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
     let id = one(ids)?;
     let mut vals = vals! { "wish" => Value::Null };
-    if tx.text(MODEL, id, "wish")? == INSTALL {
+    let wish = tx.text(MODEL, id, "wish")?;
+    if wish == EXCHANGE {
+        update::keep_old(tx)?;
+    }
+    if wish == INSTALL {
         vals.put("allowed_by", Value::Null);
         vals.put("allowed_at", Value::Null);
     }

@@ -3,11 +3,11 @@
 use crate::Value;
 use crate::def::rules::{Access, RuleSpec};
 use crate::domain::{Domain, field};
-use crate::tx::Tx;
+use crate::tx::{Note, Tx};
 use crate::vals;
 use mbase::Res;
 use mbase::crypto::{sha256, to_hex};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) fn group_key(code: &str) -> String {
     format!("group/{code}")
@@ -20,7 +20,7 @@ fn includes(code: &str) -> String {
 }
 
 /// Groups that an administrator has added to a declared one stay.
-pub(super) fn sync_groups(tx: &mut Tx, news: &mut Vec<String>) -> Res<()> {
+pub(super) fn sync_groups(tx: &mut Tx, news: &mut Vec<Note>) -> Res<()> {
     for group in &tx.registry().groups {
         let (code, name) = (group.code.as_str(), group.label.as_str());
         let id = tx.seed(
@@ -40,17 +40,17 @@ pub(super) fn sync_groups(tx: &mut Tx, news: &mut Vec<String>) -> Res<()> {
             }
             if let Ok(gone) = tx.xid(&group_key(before)) {
                 implied.retain(|known| *known != gone);
-                news.push(format!(
+                news.push(Note::from(format!(
                     "그룹 {code}에서 {before}을(를) 뺐습니다. 새 버전에 없습니다."
-                ));
+                )));
             }
         }
         if noted.is_none() {
             for other in implied.iter().filter(|it| !declared.contains(it)) {
                 let other = tx.text("res.groups", *other, "code")?;
-                news.push(format!(
+                news.push(Note::from(format!(
                     "직접 고칠 것: 그룹 {code}에 {other}이(가) 들어 있습니다. 관리자가 넣은 것이 아니면 빼십시오."
-                ));
+                )));
             }
         }
         implied.extend(declared);
@@ -100,9 +100,9 @@ fn letters(rule: &RuleSpec) -> String {
 /// An administrator may switch a declared rule off, and that stays too, also when a new version changes the rule. If in
 /// doubt, less is allowed: a changed rule of a group stays off as long as another one for the same is off, and one that
 /// limits everybody comes on again.
-pub(super) fn sync_rules(tx: &mut Tx, news: &mut Vec<String>) -> Res<()> {
+pub(super) fn sync_rules(tx: &mut Tx, news: &mut Vec<Note>) -> Res<()> {
     let every = Domain::Or(vec![field("active").eq(true), field("active").eq(false)]);
-    let mut known = BTreeMap::new();
+    let (mut known, mut off) = (BTreeMap::new(), BTreeSet::new());
     let mut before: BTreeMap<(String, Option<i64>), Vec<Old>> = BTreeMap::new();
     for rule in tx.search("ir.access", every)? {
         let key = tx.text("ir.access", rule, "key")?;
@@ -124,6 +124,9 @@ pub(super) fn sync_rules(tx: &mut Tx, news: &mut Vec<String>) -> Res<()> {
             terms: tx.text("ir.access", rule, "terms")?,
             active: tx.flag("ir.access", rule, "active")?,
         };
+        if !old.active {
+            off.insert(old.key.clone());
+        }
         before.entry((model, group)).or_default().push(old);
     }
     for (key, rule) in &tx.registry().rules {
@@ -145,17 +148,18 @@ pub(super) fn sync_rules(tx: &mut Tx, news: &mut Vec<String>) -> Res<()> {
             .or_else(|| old.iter().find(is_same));
         let active = match same {
             Some(same) => same.active,
-            None if old.iter().all(|old| old.active) => true,
+            // He may also have given a rule to another group before he switched it off.
+            None if old.iter().all(|old| old.active) && !off.contains(key) => true,
             None if group.is_some() => {
-                news.push(format!(
+                news.push(Note::from(format!(
                     "권한 {key}은(는) 꺼 둔 채로 둡니다. 관리자가 끈 권한이 새 버전에서 바뀌었습니다."
-                ));
+                )));
                 false
             }
             None => {
-                news.push(format!(
+                news.push(Note::from(format!(
                     "제한 {key}을(를) 켭니다. 관리자가 끈 제한이 새 버전에서 바뀌었습니다."
-                ));
+                )));
                 true
             }
         };

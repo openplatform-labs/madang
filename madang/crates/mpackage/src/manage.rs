@@ -9,6 +9,7 @@ mod left;
 mod screens;
 mod settle;
 mod tell;
+mod update;
 
 use mbase::{Error, Res};
 use mkernel::*;
@@ -17,6 +18,9 @@ use mui::{App, Module};
 pub use left::left;
 pub use settle::settle;
 pub use tell::{Builtin, tell};
+pub use update::{agree, forget_trial, try_new_versions, wants_trial};
+
+pub use crate::backup::{forget as changed, recover};
 
 pub const MODEL: &str = "ir.module";
 /// The only group that sees them.
@@ -28,23 +32,28 @@ const NEW: &str = "new";
 const BUILTIN: &str = "builtin";
 const WAITING: &str = "waiting";
 const GONE: &str = "gone";
-const STATES: [(&str, &str); 6] = [
+/// Another version of a module that is there.
+const UPDATE: &str = "update";
+const STATES: [(&str, &str); 7] = [
     (NEW, "올리는 중"),
     (WAITING, "허락 필요"),
     (crate::store::IN_USE, "사용 중"),
     (crate::store::STOPPED, "중지"),
     (BUILTIN, "기본 모듈"),
     (GONE, "지움"),
+    (UPDATE, "새 버전"),
 ];
 const INSTALL: &str = "install";
 const STOP: &str = "stop";
 const START: &str = "start";
 const REMOVE: &str = "remove";
-const WISHES: [(&str, &str); 4] = [
+const EXCHANGE: &str = "exchange";
+const WISHES: [(&str, &str); 5] = [
     (INSTALL, "설치"),
     (STOP, "중지"),
     (START, "다시 켜기"),
     (REMOVE, "지우기"),
+    (EXCHANGE, "새 버전으로 바꾸기"),
 ];
 
 /// Comes last, so that its stage stands below those of the work.
@@ -73,6 +82,17 @@ fn models(b: &mut Builder) -> Res<()> {
         .field("trouble", multiline("하지 못한 까닭").readonly())
         .field("allowed_by", many2one("허락한 사람", "res.users").readonly())
         .field("allowed_at", datetime("허락한 때").readonly())
+        .field("was", text("지금 버전").readonly())
+        .field("test", choice("확인", &update::TESTS).readonly())
+        .field("gains", multiline("늘어난 권한").readonly())
+        .field("terms", multiline("바뀐 조건").readonly())
+        .field("losses", multiline("줄어든 권한").readonly())
+        .field("rules", multiline("지키기, 버튼, 반응").readonly())
+        .field("effects", multiline("달라지는 자료").readonly())
+        .field("by_hand", multiline("직접 고칠 것").readonly())
+        // What the try was of, and how many records it has counted.
+        .field("seen", text("확인한 구성").readonly())
+        .field("counts", multiline("확인한 건수").readonly())
         .field("active", boolean("사용").readonly().default(true))
         .title("label")
         .order("label")
@@ -104,9 +124,15 @@ struct Planned {
 
 /// The files of the next start, as far as it is known now.
 fn planned(tx: &mut Tx) -> Res<Vec<Planned>> {
+    planned_with(tx, false)
+}
+
+/// The same, also with the new versions that nobody has allowed yet. The records are those of the modules themselves.
+fn planned_with(tx: &mut Tx, with_all: bool) -> Res<Vec<Planned>> {
     let is_file = field("state").is_in(keys(&[crate::store::IN_USE, crate::store::STOPPED]));
     let mut found = Vec::new();
-    for id in tx.search(MODEL, is_file.or(field("wish").is_set()))? {
+    let is_module = field("state").ne(UPDATE);
+    for id in tx.search(MODEL, is_file.or(field("wish").is_set()).and(is_module))? {
         let wish = tx.text(MODEL, id, "wish")?;
         if wish == REMOVE {
             continue;
@@ -122,6 +148,11 @@ fn planned(tx: &mut Tx) -> Res<Vec<Planned>> {
             text: tx.text(MODEL, id, "text")?,
             is_off,
         });
+    }
+    for new in update::new_versions(tx, with_all)? {
+        if let Some(one) = found.iter_mut().find(|one| one.name == new.name) {
+            one.text = new.text;
+        }
     }
     Ok(found)
 }

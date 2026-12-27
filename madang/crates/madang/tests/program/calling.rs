@@ -78,7 +78,7 @@ fn request(token: &str, path: &str, body: &str) -> Request {
 }
 
 fn call(app: &App, token: &str, path: &str, body: &str) -> (u16, Json) {
-    let response = answer(app, &request(token, path, body), &StopFlag::new());
+    let response = answer(app, &request(token, path, body), &StopFlag::new(), None);
     let text = String::from_utf8_lossy(response.body()).to_string();
     let body = Json::parse(&text).unwrap_or(Json::Null);
     (response.status(), body)
@@ -186,7 +186,7 @@ fn only_the_token_opens_it() -> Res<()> {
     let cookie = house.admin.open_session(house.root)?;
     request.headers.add("Cookie", &cookie);
     assert_eq!(
-        answer(&house.admin, &request, &StopFlag::new()).status(),
+        answer(&house.admin, &request, &StopFlag::new(), None).status(),
         401
     );
     // And the token is no login.
@@ -194,7 +194,7 @@ fn only_the_token_opens_it() -> Res<()> {
     let mut request = Request::new(Method::Post, "/a2ui", start);
     let value = format!("Bearer {}", house.token);
     request.headers.add("Authorization", &value);
-    let told = answer(&house.admin, &request, &StopFlag::new());
+    let told = answer(&house.admin, &request, &StopFlag::new(), None);
     assert!(!String::from_utf8_lossy(told.body()).contains("AppShell"));
     assert_eq!(status(&house.admin, &house.token), 200);
     let other = call(&house.admin, &house.token, "users", "{}").0;
@@ -241,7 +241,7 @@ fn guessing_a_token_gets_slow() -> Res<()> {
     let from = |last: u8, token: &str| {
         let mut request = request(token, "begin", "{}");
         request.peer = IpAddr::V4(Ipv4Addr::new(192, 0, 2, last));
-        answer(&house.admin, &request, &StopFlag::new()).status()
+        answer(&house.admin, &request, &StopFlag::new(), None).status()
     };
     for _ in 0..5 {
         assert_eq!(from(1, &wrong), 401);

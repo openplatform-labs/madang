@@ -118,14 +118,19 @@ fn version(at: &mut Cursor<'_>, parts: usize) -> Got<String> {
     Ok(text)
 }
 
+fn numbers(version: &str) -> Vec<u32> {
+    let parts = version.split('.');
+    parts
+        .map(|part: &str| part.parse::<u32>().unwrap_or(0))
+        .collect()
+}
+
+pub fn is_newer(version: &str, other: &str) -> bool {
+    numbers(version) > numbers(other)
+}
+
 /// Whether a version is at least another one, which may have fewer parts.
 pub fn reaches(version: &str, lowest: &str) -> bool {
-    let numbers = |text: &str| -> Vec<u32> {
-        let parts = text.split('.');
-        parts
-            .map(|part: &str| part.parse::<u32>().unwrap_or(0))
-            .collect()
-    };
     // Another first number says that the new one doesn't do what the old one did.
     let (own, asked) = (numbers(version), numbers(lowest));
     own.first() == asked.first() && own >= asked

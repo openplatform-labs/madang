@@ -1,0 +1,14 @@
+{"version": "1.0", "createSurface": {
+  "surfaceId": "about",
+  "catalogId": "urn:madang:catalog:1",
+  "components": [
+    {"id": "root", "component": "Column", "children": ["intro", "steps", "cost", "scope"]},
+    {"id": "intro", "component": "Text", "text": "배합표대로 원재료를 쓰고 완제품을 한 번에 입고하는 작업을 관리합니다. 고무 컴파운드와 첨가제를 배합해 고무 패드를 만드는 작업처럼, 여러 재료를 한 단계에서 완제품 하나로 만드는 업무에 맞습니다."},
+    {"id": "steps", "component": "Section", "title": "쓰는 차례", "columns": 1, "children": ["recipe", "work", "trace"]},
+    {"id": "recipe", "component": "Field", "label": "배합표를 정한다", "value": "관리자가 원재료와 소비 수량을 최대 32줄까지 적고, 완제품과 생산 수량, 제조 정산 계정을 정합니다. 원재료 줄 수는 배합표 목록과 양식에서 확인합니다."},
+    {"id": "work", "component": "Field", "label": "작업 내용을 확인한다", "value": "작업자는 창고와 배합표를 고릅니다. 완료 전 원재료, 완제품, 수량, 완료일을 확인합니다. 검토 화면에는 원가가 표시되지 않습니다."},
+    {"id": "trace", "component": "Field", "label": "어디에 기록됐는지 본다", "value": "작업 지시에서 원재료 출고와 완제품 입고로 이동합니다. 회계 조회 권한이 있으면 연결된 전표도 볼 수 있습니다."},
+    {"id": "cost", "component": "Section", "title": "재고와 장부", "columns": 1, "children": ["valuation"]},
+    {"id": "valuation", "component": "Text", "text": "완료하는 순간 실제로 소비한 여러 재료의 평가액을 모두 합쳐 완제품 입고 총액으로 기록합니다. 재료가 부족하거나 전기가 거절되면 소비와 입고가 함께 취소됩니다."},
+    {"id": "scope", "component": "Text", "text": "한 창고에서 전량을 한 번에 완료하는 업무를 다룹니다. 공정, 노무비, 일부 완료, 불량, 로트·일련번호 관리는 포함하지 않습니다. 완료된 작업 지시는 수정하거나 반품으로 되돌릴 수 없습니다."}
+  ]}}

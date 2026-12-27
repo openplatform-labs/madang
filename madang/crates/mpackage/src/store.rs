@@ -18,7 +18,7 @@ pub const FOLDER: &str = "modules";
 /// What the administrator has allowed.
 pub const APPROVALS: &str = "modules.approved";
 /// After the dot of a module in a single file.
-const SINGLE: &str = "mod";
+pub(crate) const SINGLE: &str = "mod";
 const VERSION: i64 = 1;
 /// Where a file comes from that somebody has put there by hand.
 const BY_HAND: &str = "file";
@@ -205,6 +205,22 @@ fn approval(package: &Package, sha256: &str, state: &str) -> Approval {
         permissions: permissions(package),
         state: state.to_string(),
     }
+}
+
+/// The program with these files, each with whether it is stopped. `mark` makes their sums others than those that the ledger
+/// has noted, so that it looks at all records again.
+pub(crate) fn declare_files(
+    base: &Base<'_>,
+    files: &[(String, bool)],
+    mark: &str,
+) -> Res<Registry> {
+    let texts: Vec<String> = files.iter().map(|(text, _)| text.clone()).collect();
+    let mut packages = declare::read_all(&texts).map_err(|faults| refuse(&faults))?;
+    for (package, (text, is_off)) in packages.iter_mut().zip(files) {
+        package.is_off = *is_off;
+        package.sum = format!("{mark}{}", to_hex(&sha256(text.as_bytes())));
+    }
+    Ok(declare_all(base, packages)?.0)
 }
 
 fn declare_all(base: &Base<'_>, packages: Vec<Package>) -> Res<(Registry, Channels)> {
@@ -401,6 +417,8 @@ fn parse(text: &str) -> Res<Vec<Approval>> {
 pub enum Change {
     /// Writes this text, with permission.
     Install(String),
+    /// The same for a module that is there. One that is stopped stays so.
+    Update(String),
     Stop,
     Start,
     Remove,
@@ -449,7 +467,11 @@ fn write(folder: &Path, changes: &[(String, Change)], before: Option<String>) ->
     for (name, change) in changes {
         let known = now.iter_mut().find(|approval| approval.name == *name);
         match (change, known) {
-            (Change::Install(text), _) => {
+            (Change::Install(text) | Change::Update(text), known) => {
+                let state = match known.map(|approval| approval.state.as_str()) {
+                    Some(STOPPED) if matches!(change, Change::Update(_)) => STOPPED,
+                    _ => IN_USE,
+                };
                 // Nobody has allowed another one yet. Two of them would end the next start.
                 let file = file_name(name, text);
                 for other in both(name).iter().filter(|other| **other != file) {
@@ -461,7 +483,7 @@ fn write(folder: &Path, changes: &[(String, Change)], before: Option<String>) ->
                 check(own.list)?;
                 let sum = to_hex(&sha256(text.as_bytes()));
                 now.retain(|approval| approval.name != *name);
-                now.push(approval(&package, &sum, IN_USE));
+                now.push(approval(&package, &sum, state));
             }
             (Change::Stop, Some(approval)) => approval.state = STOPPED.to_string(),
             (Change::Start, Some(approval)) => approval.state = IN_USE.to_string(),
@@ -515,10 +537,10 @@ impl Undo {
         if self.failed.is_none() {
             self.restore_files(folder)?;
         }
-        match &self.ledger {
-            Some(copy) => backup::put_back(folder, copy.as_path()),
-            None => Ok(()),
+        if let Some(copy) = &self.ledger {
+            backup::put_back(folder, copy.as_path())?;
         }
+        backup::forget(folder)
     }
 
     fn restore_files(&self, folder: &Path) -> Res<()> {

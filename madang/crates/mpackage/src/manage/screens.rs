@@ -1,5 +1,6 @@
 //! The page of the modules. It says who made a module and what it may do in its own words, not in those of the module.
 
+use super::update::{ASKED, PASSED};
 use super::*;
 use crate::store::{IN_USE, STOPPED};
 use mui::*;
@@ -10,6 +11,7 @@ pub(super) fn admin(s: &mut Screens) {
     s.stage(STAGE, "모듈", StageIcon::Module);
     let tones = [
         (WAITING, Tone::Warn),
+        (UPDATE, Tone::Info),
         (IN_USE, Tone::Good),
         (STOPPED, Tone::Bad),
     ];
@@ -26,7 +28,7 @@ pub(super) fn admin(s: &mut Screens) {
             .facet(Facet::new(
                 "waiting",
                 "허락 필요",
-                field("state").eq(WAITING),
+                field("state").is_in(keys(&[WAITING, UPDATE])),
             ))
             .facet(Facet::new(
                 "builtin",
@@ -48,6 +50,9 @@ pub(super) fn admin(s: &mut Screens) {
         .facts(&["state", "version", "maker"])
         .next("restart")
         .next("install")
+        .next("exchange")
+        .next("look")
+        .hide_when("look", field("test").ne(ASKED))
         .next("start")
         .next("stop")
         .warning_with(
@@ -55,6 +60,16 @@ pub(super) fn admin(s: &mut Screens) {
             "아직 적용되지 않았습니다. 마당을 다시 시작하면 적용됩니다.",
             field("wish").is_set(),
             "restart",
+        )
+        .warning(
+            Tone::Info,
+            "자료의 복사본에서 새 버전을 열어 보는 중입니다. 업무는 계속됩니다. 잠시 뒤에 '결과 보기'를 누르십시오.",
+            field("test").eq(ASKED),
+        )
+        .warning(
+            Tone::Warn,
+            "바꿀 수 있습니다. 무엇이 달라지는지 아래에서 보고 허락하십시오. 누가 만들었는지는 마당이 확인하지 못했습니다.",
+            field("test").eq(PASSED).and(field("wish").is_empty()),
         )
         .warning(
             Tone::Bad,
@@ -86,7 +101,20 @@ pub(super) fn admin(s: &mut Screens) {
             Section::new("main", "모듈")
                 .when(field("name").is_set())
                 .item(Item::new("summary").wide())
-                .fields(&["wish", "name", "maker", "version"]),
+                .fields(&["wish", "name", "maker", "version"])
+                .item(Item::new("was").when(field("was").is_set()))
+                .item(Item::new("test").when(field("test").is_set())),
+        )
+        .section(
+            Section::new("changes", "달라지는 것")
+                .note("권한과 규칙은 두 파일을 견준 것이고, 자료의 건수는 복사본에서 열어 보고 센 것입니다.")
+                .when(field("test").eq(PASSED))
+                .item(Item::new("gains").wide())
+                .item(Item::new("terms").wide())
+                .item(Item::new("rules").wide())
+                .item(Item::new("effects").wide())
+                .item(Item::new("by_hand").wide())
+                .item(Item::new("losses").wide()),
         )
         .section(
             Section::new("permissions", "필요한 권한")
@@ -114,6 +142,8 @@ pub(super) fn admin(s: &mut Screens) {
     s.form(form);
     s.button(MODEL, "restart", Button::new().icon(Icon::Refresh));
     s.button(MODEL, "install", Button::new().icon(Icon::Check));
+    s.button(MODEL, "exchange", Button::new().icon(Icon::Check));
+    s.button(MODEL, "look", Button::new().icon(Icon::Refresh));
     s.button(MODEL, "remove", Button::new().icon(Icon::Trash).danger());
     s.stat(
         Stat::computed("modules.wishes", "적용할 모듈", wishes)

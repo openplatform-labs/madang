@@ -16,7 +16,8 @@ use crate::{dispatch, form, screen, shell};
 use mbase::platform::{lock, log};
 use mbase::{Clock, Error, Json, Res};
 use mhttp::{LoginGuard, Request, Response, Session, SessionRules, Sessions};
-use mkernel::{Builder, Channel, Ctx, Db, Registry, Tx};
+use mkernel::{Builder, Channel, Ctx, Db, Registry, Twin, Tx};
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 /// What a crate with models and screens offers. The program lists its modules in the order in which they build on each
@@ -200,6 +201,11 @@ impl App {
     /// Writes all data into one file, and gives back when it is complete. The files can be copied then.
     pub fn checkpoint(&self) -> Res<()> {
         lock(&self.shared.db).checkpoint()
+    }
+
+    /// All data as it is now, for a try in another folder. See `Db::twin`.
+    pub fn twin(&self, dir: &Path) -> Res<Twin> {
+        lock(&self.shared.db).twin(dir)
     }
 
     /// The text for `res.users.password`. It takes a moment, so don't call it within `run`.
