@@ -8,6 +8,7 @@ pub const MAX_DEPTH: usize = 32;
 const INDENT: usize = 2;
 /// What follows this line is JSON.
 const ABOUT: &str = "about";
+const PART: &str = "  part ";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Word {
@@ -44,12 +45,13 @@ const SIGNS: [&str; 19] = [
     "}",
 ];
 
-pub fn tree(text: &str, faults: &mut Faults) -> Tree {
+/// `before` is the number before that of the first line. Only the head of a bundle `has_parts`: lines with the path of a file.
+pub fn tree(text: &str, before: usize, has_parts: bool, faults: &mut Faults) -> Tree {
     let mut flat: Vec<(usize, Line)> = Vec::new();
     let mut about = None;
     let mut open = 0usize;
     let mut rest = text;
-    let mut no = 0usize;
+    let mut no = before;
     while !rest.is_empty() {
         let (line, after) = rest.split_once('\n').unwrap_or((rest, ""));
         rest = after;
@@ -59,7 +61,9 @@ pub fn tree(text: &str, faults: &mut Faults) -> Tree {
             about = Some((no, rest.to_string()));
             break;
         }
-        let tokens = match words(line, no) {
+        let part = line.strip_prefix(PART).filter(|_| has_parts && open == 0);
+        let words = part.map_or_else(|| words(line, no), |path| Ok(part_words(path, no)));
+        let tokens = match words {
             Ok(tokens) if tokens.is_empty() => continue,
             Ok(tokens) => tokens,
             Err(fault) => {
@@ -143,6 +147,17 @@ fn close(open: &mut Vec<Line>, top: &mut Vec<Line>, level: usize) {
             None => top.push(done),
         }
     }
+}
+
+/// A path isn't made of words, so it counts as a text.
+fn part_words(path: &str, no: usize) -> Vec<Token> {
+    let path = path.split_once('#').map_or(path, |(path, _)| path);
+    let words = [
+        Word::Name("part".to_string()),
+        Word::Text(path.trim_matches(' ').to_string()),
+    ];
+    let words = words.into_iter();
+    words.map(|word| Token { word, line: no }).collect()
 }
 
 fn words(line: &str, no: usize) -> Got<Vec<Token>> {

@@ -2,6 +2,7 @@
 
 use super::left::left;
 use super::*;
+use crate::bundle;
 use crate::declare::REACTS;
 use crate::fault::{Faults, lines};
 use crate::read::{Package, read};
@@ -68,6 +69,11 @@ fn take(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         let text = tx.text(MODEL, *id, "text")?;
         if text.is_empty() {
             return Err(refuse("모듈 파일을 고르십시오."));
+        }
+        if bundle::is_bundle(&text) {
+            return Err(refuse(
+                "묶음(.madang)은 아직 이 화면에서 올리지 못합니다. 자료 폴더의 modules에 넣고 다시 시작하십시오.",
+            ));
         }
         let package = package(&text)?;
         let name = package.head.name.as_str();

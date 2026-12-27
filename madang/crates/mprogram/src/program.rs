@@ -1,6 +1,6 @@
 //! A program from its modules to its end.
 
-use crate::config::{self, Config, Door, Wish};
+use crate::config::{self, Bundle, Config, Door, Wish};
 use crate::{first_start, serve, standard};
 use mbase::platform::{log, spawn_named};
 use mbase::{Clock, Error, Res};
@@ -8,6 +8,7 @@ use mhttp::{Assets, Request, Server, StopFlag};
 use mkernel::{Ctx, Db, Tx};
 use mpackage::declare::Base;
 use mpackage::manage;
+use mpackage::pack::{Packed, pack};
 use mpackage::store::{self, Loaded, Undo};
 use mui::{App, Elsewhere, Module, Rules};
 use std::env::{self, VarError};
@@ -51,11 +52,24 @@ impl Program {
         match config::read(&arguments()?, variable)? {
             Wish::Serve(config) => self.serve(&config),
             Wish::NewPassword(folder) => self.new_password(&folder),
+            Wish::Bundle(bundle) => self.bundle(&bundle),
             Wish::Help => {
                 let usage = format!("사용법: {}{}", self.name, config::USAGE);
                 Ok(io::stdout().write_all(usage.as_bytes())?)
             }
         }
+    }
+
+    /// Makes one file of a module, and says what is in it.
+    fn bundle(&self, wish: &Bundle) -> Res<()> {
+        let names = standard::names_of(&self.modules)?;
+        let base = Base {
+            modules: &self.modules,
+            names: &names,
+        };
+        let (folder, to) = (Path::new(&wish.folder), Path::new(&wish.to));
+        let done = pack(&base, folder, &wish.others, to)?;
+        Ok(io::stdout().write_all(told(&wish.to, &done).as_bytes())?)
     }
 
     /// Starts, and starts again whenever the administrator has changed the modules. If the new start fails, the files become
@@ -287,4 +301,18 @@ fn unreadable(what: &str) -> Error {
     Error::Invalid(format!(
         "{what}의 글자를 읽을 수 없습니다. UTF-8로 적으십시오."
     ))
+}
+
+fn told(to: &str, done: &Packed) -> String {
+    let mut text = format!("{to}: {}바이트\nSHA-256: {}\n", done.size, done.sha256);
+    for (title, lines) in [
+        ("필요한 권한", &done.permissions),
+        ("읽는 차례", &done.files),
+        ("묶음에 넣지 않은 것", &done.left),
+    ] {
+        if !lines.is_empty() {
+            text.push_str(&format!("{title}:\n  {}\n", lines.join("\n  ")));
+        }
+    }
+    text
 }

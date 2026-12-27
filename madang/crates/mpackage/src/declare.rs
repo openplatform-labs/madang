@@ -41,14 +41,14 @@ pub fn declare(base: &Base<'_>, packages: &[Package]) -> Found<(Registry, Channe
     }))?;
     let mut faults = Vec::new();
     for package in packages.iter().filter(|it| it.is_off && it.reacts()) {
-        let mut own = Faults::of(&package.head.name);
+        let mut own = Faults::of(&package.head);
         own.add(package.head.line, REACTS);
         faults.extend(own.list);
     }
     let registry = mui::declare_models(base.modules, |b: &mut Builder| {
         b.judge(judge(base));
         for package in packages {
-            let mut own = Faults::of(&package.head.name);
+            let mut own = Faults::of(&package.head);
             parts::declare(package, &sketch, b, &mut own)?;
             faults.extend(own.list);
         }
@@ -60,7 +60,7 @@ pub fn declare(base: &Base<'_>, packages: &[Package]) -> Found<(Registry, Channe
     let registry = whole(registry)?;
     let channels = mui::declare_screens(base.modules, &registry, |s: &mut Screens| {
         for package in packages {
-            let mut own = Faults::of(&package.head.name);
+            let mut own = Faults::of(&package.head);
             screens::declare(package, &registry, s, &mut own);
             faults.extend(own.list);
         }
@@ -102,6 +102,7 @@ fn whole<T>(result: Res<T>) -> Found<T> {
         let lines = text.lines().map(|line: &str| Fault {
             module: String::new(),
             rule: String::new(),
+            file: String::new(),
             line: 0,
             text: line.to_string(),
         });
@@ -114,7 +115,7 @@ pub fn sort(base: &Base<'_>, packages: Vec<Package>) -> Found<Vec<Package>> {
     let mut faults = Vec::new();
     let mut known: BTreeSet<String> = BTreeSet::new();
     for package in &packages {
-        let mut own = Faults::of(&package.head.name);
+        let mut own = Faults::of(&package.head);
         if !known.insert(package.head.name.clone()) {
             own.add(package.head.line, "같은 이름의 모듈이 둘입니다.");
         }
@@ -140,12 +141,12 @@ pub fn sort(base: &Base<'_>, packages: Vec<Package>) -> Found<Vec<Package>> {
             files.all(|(name, _)| sorted.iter().any(|done| full_name(done) == *name))
         };
         let Some(place) = left.iter().position(is_ready) else {
-            let mut own = Faults::default();
             for package in &left {
-                own.module = package.head.name.clone();
+                let mut own = Faults::of(&package.head);
                 own.add(package.head.line, "서로를 필요로 하는 모듈이 있습니다.");
+                faults.extend(own.list);
             }
-            return Err(own.list);
+            return Err(faults);
         };
         let next = left.remove(place);
         sorted.push(next);

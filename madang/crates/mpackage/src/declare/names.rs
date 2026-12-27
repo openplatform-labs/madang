@@ -20,7 +20,7 @@ struct Names<'p> {
 pub fn check(base: &Base<'_>, plain: &Registry, packages: &[Package]) -> Found<()> {
     let mut found = Vec::new();
     for package in packages {
-        let mut faults = Faults::of(&package.head.name);
+        let mut faults = Faults::of(&package.head);
         let names = Names {
             base,
             plain,

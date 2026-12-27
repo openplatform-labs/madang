@@ -1,10 +1,12 @@
 //! Modules that come as files. `docs/MODULE_LANGUAGE.md` describes the language.
 
 pub mod about;
+pub mod bundle;
 pub mod check;
 pub mod declare;
 pub mod fault;
 pub mod manage;
+pub mod pack;
 pub mod parse;
 pub mod read;
 pub mod run;

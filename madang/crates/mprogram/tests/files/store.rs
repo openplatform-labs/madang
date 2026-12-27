@@ -9,7 +9,7 @@ use mprogram::standard;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-fn folder(name: &str) -> PathBuf {
+pub fn folder(name: &str) -> PathBuf {
     let folder = PathBuf::from(format!("{}/store-{name}", env!("CARGO_TARGET_TMPDIR")));
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(folder.join(FOLDER)).unwrap();
@@ -21,7 +21,7 @@ fn put(folder: &Path, text: &str) -> String {
     to_hex(&sha256(text.as_bytes()))
 }
 
-fn start(folder: &Path, wanted: &[&str]) -> Res<Loaded> {
+pub fn start(folder: &Path, wanted: &[&str]) -> Res<Loaded> {
     let names = standard::names_of(standard::MODULES)?;
     // All but the page of the modules, which nothing builds on.
     assert_eq!(names.len() + 1, standard::MODULES.len());
@@ -36,14 +36,14 @@ fn start(folder: &Path, wanted: &[&str]) -> Res<Loaded> {
     load(&base, folder, &wanted)
 }
 
-fn refused(folder: &Path, wanted: &[&str]) -> String {
+pub fn refused(folder: &Path, wanted: &[&str]) -> String {
     match start(folder, wanted) {
         Ok(_) => String::new(),
         Err(error) => error.user_message(),
     }
 }
 
-fn approvals(folder: &Path) -> String {
+pub fn approvals(folder: &Path) -> String {
     fs::read_to_string(folder.join(APPROVALS)).unwrap_or_default()
 }
 

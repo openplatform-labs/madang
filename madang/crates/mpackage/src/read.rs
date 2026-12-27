@@ -7,11 +7,13 @@ mod screen;
 
 pub use head::reaches;
 
-use crate::fault::{Faults, Got, fault};
+use crate::bundle::{self, Piece};
+use crate::fault::{Faults, Got, before, fault};
 use crate::parse::{Ast, Cursor};
 use crate::text::{self, Line, Word};
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Of a module in a single file.
 pub const MAX_BYTES: usize = 256 * 1024;
 /// They mean something in an expression, so nothing may be called so.
 pub(crate) const RESERVED: [&str; 27] = [
@@ -72,6 +74,8 @@ impl Package {
 #[derive(Debug, Clone, Default)]
 pub struct Head {
     pub line: usize,
+    /// Those of a bundle, in the order in which they are read. Empty for a single file.
+    pub files: Vec<String>,
     pub name: String,
     pub label: String,
     pub maker: String,
@@ -300,26 +304,95 @@ pub enum Say {
     Private(Vec<Said>),
 }
 
-/// Reads what it can. With faults the result is only good for finding more of them.
+/// Reads what it can, of a single file or of a bundle. With faults the result is only good for finding more of them.
 pub fn read(text: &str, faults: &mut Faults) -> Package {
     let mut package = Package::default();
-    if text.len() > MAX_BYTES {
-        faults.add(0, "파일이 너무 큽니다(최대 256 KiB).");
+    if !bundle::is_bundle(text) {
+        if text.len() > MAX_BYTES {
+            faults.add(0, "파일이 너무 큽니다(최대 256 KiB).");
+            return package;
+        }
+        let tree = text::tree(text, 0, false, faults);
+        let mut lines = tree.lines.iter();
+        begin(lines.next(), &mut package, faults);
+        if !package.head.files.is_empty() {
+            faults.add(package.head.line, head::NO_PARTS);
+            package.head.files.clear();
+        }
+        declarations(lines, &mut package, &mut Names::default(), faults);
+        introduce(
+            tree.about,
+            "파일의 끝에 about이 없습니다.",
+            &mut package,
+            faults,
+        );
         return package;
     }
-    let tree = text::tree(text, faults);
+    match bundle::open(text) {
+        Ok(pieces) => of_pieces(&pieces, &mut package, faults),
+        Err(text) => faults.add(0, &text),
+    }
+    package
+}
+
+fn of_pieces(pieces: &[Piece], package: &mut Package, faults: &mut Faults) {
+    let text_of = |path: &str| {
+        let mut pieces = pieces.iter();
+        let piece = pieces.find(|piece| piece.path == path);
+        piece.map(|piece| piece.text.as_str())
+    };
+    let own = parts(text_of(bundle::HEAD).unwrap_or_default(), package, faults);
     let mut names = Names::default();
-    for (place, line) in tree.lines.iter().enumerate() {
-        faults.rule = title(line);
-        let mut at = Cursor::new(line);
-        if place == 0 {
+    for (place, path) in own.iter().enumerate() {
+        let Some(text) = text_of(path) else {
+            let text = format!("{path}: part에 적은 파일이 없습니다.");
+            faults.add(package.head.line, &text);
+            continue;
+        };
+        let tree = text::tree(text, before(place.saturating_add(1)), false, faults);
+        declarations(tree.lines.iter(), package, &mut names, faults);
+        if let Some((line, _)) = tree.about {
+            faults.add(line, "소개는 about.a2ui에만 적습니다.");
+        }
+    }
+    // What this program doesn't know may matter.
+    for piece in pieces {
+        if !package.head.files.contains(&piece.path) {
+            let text = format!("{}: module.mod에 적지 않은 파일이 있습니다.", piece.path);
+            faults.add(0, &text);
+        }
+    }
+    let line = before(own.len().saturating_add(1)).saturating_add(1);
+    let about = text_of(bundle::ABOUT).map(|text| (line, text.to_string()));
+    introduce(about, "about.a2ui가 없습니다.", package, faults);
+}
+
+/// Reads the head of a bundle, and gives the paths of its parts.
+pub fn parts(text: &str, package: &mut Package, faults: &mut Faults) -> Vec<String> {
+    faults.files = vec![bundle::HEAD.to_string()];
+    let tree = text::tree(text, 0, true, faults);
+    let mut lines = tree.lines.iter();
+    begin(lines.next(), package, faults);
+    let more = lines.next().map(|line| line.no);
+    if let Some(line) = more.or(tree.about.map(|(line, _)| line)) {
+        faults.add(line, "module.mod에는 머리만 적습니다.");
+    }
+    let parts = package.head.files.clone();
+    package.head.files.insert(0, bundle::HEAD.to_string());
+    package.head.files.push(bundle::ABOUT.to_string());
+    faults.files = package.head.files.clone();
+    parts
+}
+
+fn begin(first: Option<&Line>, package: &mut Package, faults: &mut Faults) {
+    match first {
+        Some(line) => {
+            faults.rule = title(line);
             let head = head::read(line, faults);
             package.head = faults.keep(head).unwrap_or_default();
             faults.module = package.head.name.clone();
-            continue;
         }
-        let read = declaration(&mut at, line, &mut package, &mut names, faults);
-        faults.keep(read);
+        None => faults.add(0, "빈 파일입니다. module로 시작해야 합니다."),
     }
     // Those of single letters came before the name.
     for fault in &mut faults.list {
@@ -328,19 +401,36 @@ pub fn read(text: &str, faults: &mut Faults) -> Package {
         }
     }
     faults.rule = String::new();
-    if tree.lines.is_empty() {
-        faults.add(0, "빈 파일입니다. module로 시작해야 합니다.");
+}
+
+fn declarations<'a, I: Iterator<Item = &'a Line>>(
+    lines: I,
+    package: &mut Package,
+    names: &mut Names,
+    faults: &mut Faults,
+) {
+    for line in lines {
+        faults.rule = title(line);
+        let read = declaration(&mut Cursor::new(line), line, package, names, faults);
+        faults.keep(read);
     }
-    match tree.about {
-        Some((line, about)) => {
-            faults.rule = "about".to_string();
-            faults.keep(crate::about::check(&about, line));
-            package.about = about;
-            faults.rule = String::new();
-        }
-        None => faults.add(0, "파일의 끝에 about이 없습니다."),
-    }
-    package
+    faults.rule = String::new();
+}
+
+/// `about` is what the module says of itself, and the line before it.
+fn introduce(
+    about: Option<(usize, String)>,
+    missing: &str,
+    package: &mut Package,
+    faults: &mut Faults,
+) {
+    let Some((line, about)) = about else {
+        return faults.add(0, missing);
+    };
+    faults.rule = "about".to_string();
+    faults.keep(crate::about::check(&about, line));
+    package.about = about;
+    faults.rule = String::new();
 }
 
 fn declaration(

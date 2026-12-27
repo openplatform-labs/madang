@@ -19,8 +19,13 @@ pub const USAGE: &str = " [옵션]
   --no-admin         관리 창구를 열지 않는다.
   --demo             처음 시작할 때 지어낸 회사의 자료를 넣는다. 쓰던 자료에는 넣지 않는다.
   --approve-module 이름:SHA-256
-                     자료 폴더의 modules/이름.mod를 허락하고 시작한다. 여러 번 적을 수 있다. 허락하지 않은 파일은
+                     자료 폴더의 modules/이름.mod나 이름.madang을 허락하고 시작한다. 여러 번 적을 수 있다. 허락하지 않은 파일은
                      쓰지 않고, 필요한 권한과 여기에 적을 값을 시작할 때 보인다.
+  --bundle-module 폴더
+                     폴더로 만든 모듈을 묶음 하나로 만들고 끝낸다. 먼저 넣을 때와 같은 검사를 한다.
+  --output 파일      묶음을 적을 곳. 이름은 .madang으로 끝난다. 있던 파일은 바뀐다.
+  --with-module 파일
+                     묶을 모듈이 기대는 다른 모듈의 파일. 검사할 때만 쓴다. 여러 번 적을 수 있다.
   --stop-with-stdin  표준 입력이 끝나면 하던 요청을 마치고 멈춘다.
   --new-admin-password
                      관리자의 비밀번호를 잊었을 때 쓴다. 새로 만들어 자료 폴더의 admin-password에 적고 끝낸다.
@@ -39,6 +44,7 @@ pub enum Wish {
     Serve(Config),
     /// A new password for the administrator of this data folder.
     NewPassword(String),
+    Bundle(Bundle),
     Help,
 }
 
@@ -56,6 +62,15 @@ pub struct Config {
     pub stops_with_stdin: bool,
     /// The modules that the administrator allows with this start: name and SHA-256 of the file.
     pub approved: Vec<(String, String)>,
+}
+
+/// A module to make one file of.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Bundle {
+    pub folder: String,
+    pub to: String,
+    /// The files of the modules that it needs.
+    pub others: Vec<String>,
 }
 
 /// An address to listen at.
@@ -91,6 +106,9 @@ pub fn read<F: Fn(&str) -> Res<Option<String>>>(args: &[String], var: F) -> Res<
         wants_demo: false,
         stops_with_stdin: false,
         approved: Vec::new(),
+        bundle: None,
+        output: None,
+        others: Vec::new(),
     };
     let mut wants_password = false;
     let mut rest = args.iter();
@@ -131,6 +149,18 @@ pub fn read<F: Fn(&str) -> Res<Option<String>>>(args: &[String], var: F) -> Res<
     if wants_password {
         return Ok(Wish::NewPassword(folder(found.data, DATA)?));
     }
+    match (found.bundle.take(), found.output.take()) {
+        (Some(folder), Some(to)) => {
+            let others = found.others;
+            return Ok(Wish::Bundle(Bundle { folder, to, others }));
+        }
+        (None, None) if found.others.is_empty() => {}
+        _ => {
+            return Err(refuse(
+                "--bundle-module과 --output을 함께 적으십시오. --with-module은 그때만 씁니다.",
+            ));
+        }
+    }
     if found.office.hosts.is_empty() {
         found.office.hosts = names(var("MADANG_HOSTS")?);
     }
@@ -155,6 +185,9 @@ struct Texts {
     wants_demo: bool,
     stops_with_stdin: bool,
     approved: Vec<String>,
+    bundle: Option<String>,
+    output: Option<String>,
+    others: Vec<String>,
 }
 
 struct DoorTexts {
@@ -185,6 +218,9 @@ impl Texts {
             "--assets" => Place::One(&mut self.assets),
             "--bind" => Place::One(&mut self.office.bind),
             "--approve-module" => Place::Many(&mut self.approved),
+            "--bundle-module" => Place::One(&mut self.bundle),
+            "--output" => Place::One(&mut self.output),
+            "--with-module" => Place::Many(&mut self.others),
             "--port" => Place::One(&mut self.office.port),
             "--host" => Place::Many(&mut self.office.hosts),
             "--office-url" => Place::One(&mut self.office.url),

@@ -1,5 +1,6 @@
 //! The files in the data folder, and which of them the administrator has allowed. Nothing here touches the ledger.
 
+use crate::bundle;
 use crate::declare::{self, Base};
 use crate::fault::{Fault, Faults, lines, refuse};
 use crate::read::{Head, MAX_BYTES, Package, read};
@@ -11,10 +12,12 @@ use std::fs::{self, File};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
-/// The folder with the files, `NAME.mod` each.
+/// The folder with the files, `NAME.mod` or `NAME.madang` each.
 pub const FOLDER: &str = "modules";
 /// What the administrator has allowed.
 pub const APPROVALS: &str = "modules.approved";
+/// After the dot of a module in a single file.
+const SINGLE: &str = "mod";
 const VERSION: i64 = 1;
 /// Where a file comes from that somebody has put there by hand.
 const BY_HAND: &str = "file";
@@ -64,6 +67,8 @@ pub struct Approvals {
 /// A file as it lies there.
 struct Found {
     name: String,
+    /// With its ending.
+    file: String,
     sha256: String,
     text: String,
 }
@@ -83,7 +88,9 @@ pub fn load(base: &Base<'_>, folder: &Path, wanted: &[(String, String)]) -> Res<
     let files = files(folder.join(FOLDER).as_path())?;
     for (name, _) in wanted {
         if !files.iter().any(|file| file.name == *name) {
-            return Err(bad(&format!("{FOLDER}/{name}.mod가 없습니다.")));
+            return Err(bad(&format!(
+                "{FOLDER}/{name}.mod나 {FOLDER}/{name}.madang이 없습니다."
+            )));
         }
     }
     let (mut packages, mut faults, mut news) = (Vec::new(), Vec::new(), Vec::new());
@@ -96,11 +103,14 @@ pub fn load(base: &Base<'_>, folder: &Path, wanted: &[(String, String)]) -> Res<
     for file in &files {
         let mut own = Faults::default();
         let mut package = read(&file.text, &mut own);
-        if package.head.name != file.name {
-            own.add(
-                1,
-                &format!("파일의 이름은 {}.mod여야 합니다.", package.head.name),
-            );
+        let right = file_name(&package.head.name, &file.text);
+        // Without a name there is something worse to say already.
+        if !package.head.name.is_empty() && right != file.file {
+            own.add(1, &format!("파일의 이름은 {right}여야 합니다."));
+        }
+        // One that can't even be opened doesn't say who it is.
+        for fault in own.list.iter_mut().filter(|it| it.module.is_empty()) {
+            fault.module = file.name.clone();
         }
         let wish = wanted.iter().find(|(name, _)| *name == file.name);
         let known = approvals.now.iter().position(|it| it.name == file.name);
@@ -195,6 +205,7 @@ fn check(faults: Vec<Fault>) -> Res<()> {
 fn whole(module: &str, text: &str) -> Fault {
     Fault {
         module: module.to_string(),
+        file: String::new(),
         rule: String::new(),
         line: 0,
         text: text.to_string(),
@@ -210,8 +221,8 @@ fn tell(file: &Found, package: &Package, faults: &[Fault], news: &mut Vec<(&'sta
     let mut say = |text: String| news.push(("warn", text));
     if !faults.is_empty() {
         say(format!(
-            "{}.mod: 읽을 수 없는 모듈이라 쓰지 않습니다.",
-            file.name
+            "{}: 읽을 수 없는 모듈이라 쓰지 않습니다.",
+            file.file
         ));
         for fault in faults {
             say(format!("  {fault}"));
@@ -286,23 +297,37 @@ fn files(folder: &Path) -> Res<Vec<Found>> {
         let Ok(file_name) = entry.file_name().into_string() else {
             continue;
         };
-        let Some(name) = file_name.strip_suffix(".mod") else {
+        let Some((name, ending)) = file_name.rsplit_once('.') else {
             continue;
         };
+        let (most, size) = match ending {
+            SINGLE => (MAX_BYTES, "256 KiB"),
+            bundle::ENDING => (bundle::MAX_BYTES, "512 KiB"),
+            _ => continue,
+        };
         let about = entry.metadata()?;
-        if !about.is_file() || usize::try_from(about.len()).map_or(true, |size| size > MAX_BYTES) {
+        if !about.is_file() || usize::try_from(about.len()).map_or(true, |size| size > most) {
             return Err(bad(&format!(
-                "{FOLDER}/{name}.mod: 256 KiB까지의 파일이어야 합니다."
+                "{FOLDER}/{file_name}: {size}까지의 파일이어야 합니다."
             )));
         }
         let bytes = fs::read(entry.path())?;
         let sha256 = to_hex(&sha256(&bytes));
-        let text = String::from_utf8(bytes)
-            .map_err(|_| bad(&format!("{FOLDER}/{name}.mod: UTF-8로 적은 글이 아닙니다.")))?;
+        let text = String::from_utf8(bytes).map_err(|_| {
+            bad(&format!(
+                "{FOLDER}/{file_name}: UTF-8로 적은 글이 아닙니다."
+            ))
+        })?;
+        if found.iter().any(|other: &Found| other.name == name) {
+            return Err(bad(&format!(
+                "{FOLDER}: {name}.mod와 {name}.madang이 함께 있습니다. 쓰지 않을 것을 옮기십시오."
+            )));
+        }
         found.push(Found {
             name: name.to_string(),
             sha256,
             text,
+            file: file_name.clone(),
         });
     }
     found.sort_by(|left: &Found, right: &Found| left.name.cmp(&right.name));
@@ -368,6 +393,7 @@ pub enum Change {
 #[derive(Debug)]
 pub struct Undo {
     approvals: Option<String>,
+    /// By the name with its ending.
     files: Vec<(String, Option<String>)>,
 }
 
@@ -381,8 +407,10 @@ pub fn change(folder: &Path, changes: &[(String, Change)]) -> Res<Undo> {
         files: Vec::new(),
     };
     for (name, _) in changes {
-        let text = text_of(path_of(folder, name).as_path())?;
-        undo.files.push((name.clone(), text));
+        for file in both(name) {
+            let text = text_of(path_of(folder, &file).as_path())?;
+            undo.files.push((file, text));
+        }
     }
     let done = write(folder, changes, before);
     if done.is_err() {
@@ -400,7 +428,12 @@ fn write(folder: &Path, changes: &[(String, Change)], before: Option<String>) ->
         let known = now.iter_mut().find(|approval| approval.name == *name);
         match (change, known) {
             (Change::Install(text), _) => {
-                put(folder, name, text)?;
+                // Nobody has allowed another one yet. Two of them would end the next start.
+                let file = file_name(name, text);
+                for other in both(name).iter().filter(|other| **other != file) {
+                    take_away(path_of(folder, other).as_path())?;
+                }
+                put(folder, &file, text)?;
                 let mut own = Faults::default();
                 let package = read(text, &mut own);
                 check(own.list)?;
@@ -424,7 +457,9 @@ fn write(folder: &Path, changes: &[(String, Change)], before: Option<String>) ->
     approvals.save(folder)?;
     for (name, change) in changes {
         if matches!(change, Change::Remove) {
-            take_away(path_of(folder, name).as_path())?;
+            for file in both(name) {
+                take_away(path_of(folder, &file).as_path())?;
+            }
         }
     }
     Ok(())
@@ -450,15 +485,30 @@ impl Undo {
     }
 }
 
-fn path_of(folder: &Path, name: &str) -> PathBuf {
-    folder.join(FOLDER).as_path().join(format!("{name}.mod"))
+/// The first line of a file says what it is.
+fn file_name(name: &str, text: &str) -> String {
+    let ending = if bundle::is_bundle(text) {
+        bundle::ENDING
+    } else {
+        SINGLE
+    };
+    format!("{name}.{ending}")
 }
 
-fn put(folder: &Path, name: &str, text: &str) -> Res<()> {
+/// The names that the file of a module can have.
+fn both(name: &str) -> [String; 2] {
+    [SINGLE, bundle::ENDING].map(|ending| format!("{name}.{ending}"))
+}
+
+fn path_of(folder: &Path, file: &str) -> PathBuf {
+    folder.join(FOLDER).as_path().join(file)
+}
+
+fn put(folder: &Path, file: &str, text: &str) -> Res<()> {
     let files = folder.join(FOLDER);
     fs::create_dir_all(files.as_path())?;
     File::open(folder)?.sync_all()?;
-    replace(files.as_path(), &format!("{name}.mod"), text)
+    replace(files.as_path(), file, text)
 }
 
 fn take_away(path: &Path) -> Res<()> {
@@ -510,7 +560,7 @@ impl Approvals {
 }
 
 /// There is always a whole file, the old one or the new one.
-fn replace(folder: &Path, name: &str, text: &str) -> Res<()> {
+pub(crate) fn replace(folder: &Path, name: &str, text: &str) -> Res<()> {
     let new = folder.join(format!("{name}.new"));
     let mut file = File::create(new.as_path())?;
     file.write_all(text.as_bytes())?;

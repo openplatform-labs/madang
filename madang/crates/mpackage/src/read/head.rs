@@ -1,6 +1,7 @@
 //! Who made the module, and what it needs.
 
 use super::{GroupDecl, Head, Names, alone, unknown};
+use crate::bundle;
 use crate::fault::{Faults, Got, fault};
 use crate::parse::Cursor;
 use crate::text::Line;
@@ -13,6 +14,8 @@ const TAKEN: [&str; 14] = [
     "res", "ir", "base", "hr", "crm", "stock", "account", "sale", "purchase", "product", "uom",
     "app", "mail", "seed",
 ];
+
+pub(super) const NO_PARTS: &str = "part는 폴더로 만든 모듈의 module.mod에만 적습니다.";
 
 pub fn read(line: &Line, faults: &mut Faults) -> Got<Head> {
     let mut at = Cursor::new(line);
@@ -64,6 +67,19 @@ fn one(line: &Line, head: &mut Head, language: &mut String, platform: &mut Strin
         "version" => head.version = version(&mut at, 3)?,
         "language" => *language = at.number()?,
         "platform" => *platform = at.number()?,
+        "part" => {
+            let path = at.text().map_err(|_| fault(line.no, NO_PARTS))?;
+            if !bundle::is_path(&path) || !path.ends_with(".mod") || path == bundle::HEAD {
+                return Err(fault(
+                    line.no,
+                    &format!("{path}: 부분으로 쓸 수 없는 경로입니다."),
+                ));
+            }
+            if head.files.contains(&path) {
+                return Err(fault(line.no, &format!("{path}: 두 번 적었습니다.")));
+            }
+            head.files.push(path);
+        }
         "summary" => head.summary = at.text()?,
         "needs" => loop {
             let mut name = at.short_name()?;

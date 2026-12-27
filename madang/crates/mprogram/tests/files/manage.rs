@@ -355,3 +355,29 @@ fn the_page_shows_the_file_its_rights_and_its_own_words() {
     root.press("main", "run_restart", "action", &[]).unwrap();
     assert!(manage::wants_restart(&app).unwrap());
 }
+
+#[test]
+fn a_bundle_from_the_folder_is_managed_but_not_yet_uploaded() {
+    let mut place = Place::new("bundle");
+    let text = crate::bundle::whole();
+    assert!(refusal(place.upload(&text)).contains("아직"));
+    let folder = place.folder.join(FOLDER);
+    fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("samples.madang");
+    fs::write(&file, &text).unwrap();
+    place.start(None).unwrap();
+    let id = place.id("samples");
+    assert_eq!(place.told(id, "state"), "waiting");
+    for (action, state) in [("install", "on"), ("stop", "off"), ("start", "on")] {
+        place.press(id, action).unwrap();
+        place.again();
+        assert_eq!(place.told(id, "state"), state);
+    }
+    assert_eq!(fs::read_to_string(&file).unwrap(), text);
+    place.press(id, "stop").unwrap();
+    place.again();
+    place.press(id, "remove").unwrap();
+    place.again();
+    assert_eq!(place.told(id, "state"), "gone");
+    assert!(!file.exists());
+}

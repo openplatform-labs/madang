@@ -159,3 +159,27 @@ fn the_way_to_the_other_channel_is_an_address_and_nothing_else() {
         assert!(matches!(refused, Err(Error::Invalid(_))), "{wrong}");
     }
 }
+
+#[test]
+fn a_bundle_needs_a_folder_and_a_place() {
+    let all = [
+        "--bundle-module",
+        "a",
+        "--output=a.madang",
+        "--with-module",
+        "b.mod",
+    ];
+    match with(&all, &[]) {
+        Ok(Wish::Bundle(wish)) => {
+            assert_eq!((wish.folder.as_str(), wish.to.as_str()), ("a", "a.madang"));
+            assert_eq!(wish.others, ["b.mod"]);
+        }
+        other => panic!("{other:?}"),
+    }
+    for part in [&all[..2], &all[2..3], &all[3..]] {
+        assert!(
+            matches!(with(part, &[]), Err(Error::Invalid(_))),
+            "{part:?}"
+        );
+    }
+}
