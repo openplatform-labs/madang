@@ -1,6 +1,6 @@
 //! A company that has goods when this module is switched on gets one entry for all that has happened to them so far.
 
-use crate::entries::{OWN, PRODUCT, amounts};
+use crate::entries::{OWN, PRODUCT, Unknown, amounts};
 use crate::side;
 use app_account::category::{Purpose, account_for};
 use app_account::{account, entry, settings};
@@ -42,7 +42,7 @@ fn open(tx: &mut Tx, company: i64, rows: &[i64]) -> Res<()> {
             continue;
         };
         let stock = account_for(tx, product, Purpose::Stock)?;
-        for (account, amount) in amounts(tx, *row)? {
+        for (account, amount) in amounts(tx, *row, Unknown::CostOfSales)? {
             let sum = if account == stock {
                 goods.entry((account, product)).or_default()
             } else {

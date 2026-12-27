@@ -91,6 +91,15 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
         .done()
 }
 
+/// Says in the fields of a planned line, such as `plan::Want::set`, what its goods cost in all, in the currency of the
+/// company. It is for goods that come in from outside and weren't bought. Nothing is allowed too, which is not the same
+/// as leaving it out: then they cost what the others cost on average. The line has to be completed as a whole. A return
+/// of it is worth its part of this.
+pub fn give(vals: &mut Vals, amount: Dec) {
+    vals.put("is_amount_given", true);
+    vals.put("given_amount", amount);
+}
+
 /// Quantity, value and average cost of a product that a company has, after all entries so far.
 pub fn stock_of(tx: &mut Tx, product: i64, company: i64) -> Res<Stock> {
     tx.sudo(|tx| {
@@ -134,6 +143,12 @@ struct Change {
 pub(crate) fn enter(tx: &mut Tx, id: i64, date: Date) -> Res<()> {
     let from_stock = moves::is_counted(tx, id, "source_id")?;
     let to_stock = moves::is_counted(tx, id, "target_id")?;
+    let given = given_amount(tx, id)?;
+    if given.is_some() && (from_stock || !to_stock) {
+        return Err(refuse(
+            "금액은 밖에서 재고로 들어오는 품목에만 정할 수 있습니다. 상품의 '재고 관리'와 출발 위치를 확인하십시오.",
+        ));
+    }
     if from_stock == to_stock {
         return Ok(());
     }
@@ -147,9 +162,10 @@ pub(crate) fn enter(tx: &mut Tx, id: i64, date: Date) -> Res<()> {
     let stock = stock_of(tx, product, company)?;
     let returned = amount_before(tx, id, quantity, step)?;
     let change = if to_stock {
-        let amount = match returned {
-            Some(amount) => amount,
-            None => usual_amount(tx, id, quantity, &stock, step)?,
+        let amount = match (returned, given) {
+            (Some(amount), _) => amount,
+            (None, Some(amount)) => whole_amount(tx, id, quantity, amount, step)?,
+            (None, None) => usual_amount(tx, id, quantity, &stock, step)?,
         };
         let received = cost::receive(&stock, quantity, amount, step)?;
         Change {
@@ -172,6 +188,29 @@ pub(crate) fn enter(tx: &mut Tx, id: i64, date: Date) -> Res<()> {
     let kind = tx.text(moves::MODEL, id, &format!("{outside}.kind"))?;
     let vals = vals! { "move_id" => id, "kind" => kind, "date" => date };
     write(tx, product, company, &change, vals)
+}
+
+/// What another module says that the goods of the line cost in all.
+fn given_amount(tx: &mut Tx, id: i64) -> Res<Option<Dec>> {
+    if !tx.flag(moves::MODEL, id, "is_amount_given")? {
+        return Ok(None);
+    }
+    Ok(Some(tx.dec(moves::MODEL, id, "given_amount")?))
+}
+
+/// The amount is for the line as it was planned, so it says nothing about a part of it.
+fn whole_amount(tx: &mut Tx, id: i64, quantity: Dec, amount: Dec, step: Dec) -> Res<Dec> {
+    if quantity != tx.dec(moves::MODEL, id, "needed")? {
+        return Err(refuse(
+            "금액이 정해진 품목은 계획한 수량 그대로 완료해야 합니다.",
+        ));
+    }
+    if amount.is_negative() || amount.round_step(step, Round::HalfUp)? != amount {
+        return Err(refuse(
+            "'정한 금액'은 0보다 작을 수 없고 회사 통화의 단위에 맞아야 합니다.",
+        ));
+    }
+    Ok(amount)
 }
 
 /// Goods that we buy cost what the line says, all others what they cost on average.

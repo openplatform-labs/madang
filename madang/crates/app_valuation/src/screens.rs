@@ -20,7 +20,7 @@ pub(crate) fn screens(s: &mut Screens) {
                 .groups(&[MANAGER, READER])
                 .column(LineField::new("product_id").wide())
                 .columns(&["quantity", "total", "correction"])
-                .column(LineField::new("entry_id").groups(&[READER]))
+                .column(LineField::new("entry_id").linked().groups(&[READER]))
                 .readonly()
                 .empty("재고로 세지 않는 품목이라 금액이 없습니다."),
         )
@@ -30,7 +30,8 @@ pub(crate) fn screens(s: &mut Screens) {
             Lines::new("stock_value_ids", "재고 금액 내역")
                 .when(field("stock_value_ids").is_set())
                 .column(LineField::new("product_id").wide())
-                .columns(&["transfer_id", "quantity", "correction", "total"])
+                .column(LineField::new("transfer_id").linked())
+                .columns(&["quantity", "correction", "total"])
                 .readonly(),
         )
     });

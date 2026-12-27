@@ -96,6 +96,23 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
                 ),
         )
         .field(
+            "is_amount_given",
+            boolean("금액을 정함")
+                .readonly()
+                .no_copy()
+                .groups(&[MANAGER]),
+        )
+        .field(
+            "given_amount",
+            decimal("정한 금액")
+                .readonly()
+                .no_copy()
+                .groups(&[MANAGER])
+                .help(
+                    "회사 통화로, 이 품목 모두의 값입니다. 물건을 들여오는 업무가 정하면 원가 대신 이 금액으로 셈합니다.",
+                ),
+        )
+        .field(
             "return_of_id",
             many2one("원래 품목", MODEL)
                 .on_delete_restrict()

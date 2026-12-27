@@ -7,6 +7,8 @@ mod counts;
 #[cfg(test)]
 mod demo;
 #[cfg(test)]
+mod given;
+#[cfg(test)]
 mod guards;
 #[cfg(test)]
 mod large;

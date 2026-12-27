@@ -52,12 +52,33 @@ field stock.transfer.kind text
 field stock.transfer.state text
 field stock.transfer.partner_id one res.partner
 field stock.transfer.sale_id one sale.order
+field stock.transfer.move_ids many stock.move
+field stock.transfer.value_ids many stock.value
+field stock.move.done dec
+field stock.move.return_of_id one stock.move
+field stock.move.counter_account_id one account.account
+field stock.location.kind text
+field stock.location.company_id one res.company
+field stock.value.kind text
+field stock.value.amount dec
+field stock.value.transfer_id one stock.transfer
+field stock.value.entry_id one account.move
+field stock.warehouse.company_id one res.company
+
+field product.product.unit_id one uom.uom
+field product.product.is_stocked bool
+field product.product.tracking text
+field account.account.type text
+field account.account.company_id one res.company
 
 field res.users.company_id one res.company
 field res.users.company_ids many res.company
 
 group base.user
 group base.partner_manager
+group stock.user
+group stock.manager
+group account.reader
 group sales.own
 group sales.all
 group sales.manager
@@ -70,6 +91,7 @@ group sales.manager
 - `cancel`과 `reset`도 `state`를 바꾸므로 같은 자리에서 알 수 있다.
 - 주문의 `commercial_id`는 고객의 `commercial_id`를 따른다. 거래처가 다른 회사 아래로 옮겨지면 주문을 고치지 않아도 바뀐다.
 - 화면의 행동 `confirm`은 한 건씩만 받는다. 여러 건은 한 거래에서 `order::confirm`을 차례로 부르고, 하나가 거절되면 모두 없던 일이 된다.
+- **물건을 쓰고 만들기**([app_stock API](../../app_stock/API.md), [app_valuation API](../../app_valuation/API.md)). 뒤 모듈이 위치와 재고 금액의 `kind`에 더한 종류는 바깥으로 친다. 나간 금액은 `complete::complete`가 돌아오면 바로 `value_ids.amount`에 음수로 있다. `value::give`로 정한 금액은 바뀌지 않고 그대로 재고에 들어간다. `COUNTER`에 적은 계정이 재고의 반대쪽이고, 없으면 거절한다. 한 행동 안의 입출고, 재고 금액, 전표는 함께 되거나 함께 없던 일이 된다. [counter.rs](../../app_valuation/tests/valuation/counter.rs)와 [given.rs](../../app_stock/tests/stock/given.rs)가 확인한다.
 - `.no_copy()`인 필드는 "복사"에 따라가지 않는다.
 - `related` 필드와 `on_*`는 `sudo`로 돈다. 보이면 안 되는 값에는 `.groups(..)`를 붙인다.
 
@@ -82,4 +104,6 @@ group sales.manager
 | `mui` | [GUIDE.md](../../mui/GUIDE.md)에 있는 것, `testing::{open, open_in, user, Browser}` |
 | `app_base::demo` | `partner(tx, 번호)`, `product(tx, 번호)` |
 | `app_sale::order` | `MODEL`, `send`, `confirm`, `cancel`, `reset` |
+| `app_stock` | `plan::{Plan, Want, create}`, `transfer::{MODEL, Kind}`, `complete::complete`, `moves::MODEL`, `location::MODEL`, `value::{MODEL, give, stock_of}`, `warehouse::{MODEL, default_warehouse, of_company}`, `check::invariants` |
+| `app_valuation` | `COUNTER` |
 | `app_sale::check` | `invariants(tx)`: 주문, 출고, 청구가 서로 맞는지. 시험의 끝에 부른다 |

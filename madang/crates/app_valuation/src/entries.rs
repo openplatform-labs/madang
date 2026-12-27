@@ -2,7 +2,7 @@
 
 use crate::{must, side};
 use app_account::category::{Purpose, account_for};
-use app_account::{READER, entry, settings};
+use app_account::{READER, account, entry, settings};
 use app_base::product;
 use app_stock::value::{self, MODEL};
 use app_stock::{MANAGER, moves, transfer};
@@ -14,6 +14,9 @@ pub const OWN: &str = "is_stock_entry";
 
 /// The field of `account.move.line` with the product whose stock the line is about.
 pub(crate) const PRODUCT: &str = "stock_product_id";
+
+/// The field of `stock.move` with the account that another module wants opposite the stock.
+pub const COUNTER: &str = "counter_account_id";
 
 pub(crate) fn register(b: &mut Builder) -> Res<()> {
     b.extend(entry::MODEL)
@@ -35,6 +38,17 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
                 .readonly()
                 .no_copy()
                 .indexed(),
+        )
+        .done()?;
+    b.extend(moves::MODEL)
+        .field(
+            COUNTER,
+            many2one("상대 계정", account::MODEL)
+                .on_delete_restrict()
+                .readonly()
+                .carried()
+                .groups(&[READER])
+                .help("물건이 오간 업무가 정한 계정입니다. 재고 계정의 반대쪽에 적습니다."),
         )
         .done()?;
     let readers = [MANAGER, READER];
@@ -64,31 +78,61 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
     Ok(())
 }
 
+/// What to do with a kind of place that another module has added, when no account was given.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Unknown {
+    Refuse,
+    /// For what happened before this module was there, when nobody could give an account.
+    CostOfSales,
+}
+
 /// Where the other side of a change is booked.
-fn purpose(kind: &str) -> Purpose {
-    match kind {
+fn counter(tx: &mut Tx, id: i64, product: i64, unknown: Unknown) -> Res<i64> {
+    if let Some(account) = tx.link(MODEL, id, &format!("move_id.{COUNTER}"))? {
+        if tx
+            .find(product::CATEGORY, field("stock_id").eq(account))?
+            .is_some()
+        {
+            let name = tx.label(account::MODEL, account)?;
+            return Err(Error::Invalid(format!(
+                "'{name}'은(는) 상품 분류의 재고 계정이라서 상대 계정으로 쓸 수 없습니다."
+            )));
+        }
+        return Ok(account);
+    }
+    let purpose = match tx.text(MODEL, id, "kind")?.as_str() {
         "supplier" => Purpose::Transit,
         "loss" => Purpose::CountGap,
-        _ => Purpose::CostOfSales,
-    }
+        "customer" | "revalue" => Purpose::CostOfSales,
+        _ if unknown == Unknown::CostOfSales => Purpose::CostOfSales,
+        _ => {
+            return Err(Error::Invalid(
+                "이 입출고에는 상대 계정이 없어 장부에 적을 수 없습니다. 물건을 쓴 업무의 화면에서 처리하십시오."
+                    .to_string(),
+            ));
+        }
+    };
+    account_for(tx, product, purpose)
 }
 
 /// What a change does to the accounts. The first one is always that of the stock.
-pub(crate) fn amounts(tx: &mut Tx, id: i64) -> Res<Vec<(i64, Dec)>> {
+pub(crate) fn amounts(tx: &mut Tx, id: i64, unknown: Unknown) -> Res<Vec<(i64, Dec)>> {
     let product = must(tx.link(MODEL, id, "product_id")?, "상품")?;
-    let kind = tx.text(MODEL, id, "kind")?;
     let amount = tx.dec(MODEL, id, "amount")?;
     let correction = tx.dec(MODEL, id, "correction")?;
     let mut found: Vec<(i64, Dec)> = Vec::new();
-    for (purpose, amount) in [
-        (Purpose::Stock, amount.sub(correction)?),
-        (purpose(&kind), amount.neg()?),
-        (Purpose::CostOfSales, correction),
+    for (side, amount) in [
+        (Some(Purpose::Stock), amount.sub(correction)?),
+        (None, amount.neg()?),
+        (Some(Purpose::CostOfSales), correction),
     ] {
         if amount.is_zero() {
             continue;
         }
-        let account = account_for(tx, product, purpose)?;
+        let account = match side {
+            Some(purpose) => account_for(tx, product, purpose)?,
+            None => counter(tx, id, product, unknown)?,
+        };
         match found.iter_mut().find(|(own, _)| *own == account) {
             Some((_, sum)) => *sum = sum.add(amount)?,
             None => found.push((account, amount)),
@@ -107,7 +151,7 @@ fn book(tx: &mut Tx, ids: &[i64]) -> Res<()> {
 }
 
 fn book_one(tx: &mut Tx, id: i64, company: i64) -> Res<()> {
-    let amounts = amounts(tx, id)?;
+    let amounts = amounts(tx, id, Unknown::Refuse)?;
     if amounts.is_empty() {
         return Ok(());
     }
@@ -142,13 +186,22 @@ fn book_one(tx: &mut Tx, id: i64, company: i64) -> Res<()> {
 fn describe(tx: &mut Tx, id: i64, product: i64) -> Res<String> {
     let quantity = tx.dec(MODEL, id, "quantity")?;
     let kind = tx.text(MODEL, id, "kind")?;
+    let own;
     let word = match (kind.as_str(), quantity.is_negative()) {
         ("supplier", false) => "입고",
         ("supplier", true) => "매입 반품",
         ("customer", true) => "출고",
         ("customer", false) => "매출 반품",
         ("revalue", _) => "원가 조정",
-        _ => "재고 조정",
+        ("loss", _) => "재고 조정",
+        (_, is_out) => {
+            own = format!(
+                "{} {}",
+                kind_label(tx, &kind)?,
+                if is_out { "출고" } else { "입고" }
+            );
+            own.as_str()
+        }
     };
     let name = tx.text(product::MODEL, product, "full_name")?;
     if quantity.is_zero() {
@@ -156,6 +209,16 @@ fn describe(tx: &mut Tx, id: i64, product: i64) -> Res<String> {
     }
     let unit = tx.link_label(product::MODEL, product, "unit_id")?;
     Ok(format!("{word}: {name} {} {unit}", quantity.abs()?))
+}
+
+/// What the module that has added this kind of place calls it.
+fn kind_label(tx: &mut Tx, kind: &str) -> Res<String> {
+    let field = tx.registry().field(MODEL, "kind")?;
+    let label = match &field.kind {
+        Kind::Choice(options) => options.iter().find(|(code, _)| code == kind),
+        _ => None,
+    };
+    Ok(label.map_or(String::new(), |(_, label)| label.clone()))
 }
 
 /// The transfer, or why somebody changed the value.

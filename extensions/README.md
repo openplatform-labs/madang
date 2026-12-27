@@ -25,6 +25,8 @@ target/release/example --data /tmp/example --assets platform/assets --demo --por
 | `requests/` | 플랫폼에 바라는 것. [양식](requests/TEMPLATE.md) |
 | `crates/approval`, `crates/approval_program` | [주문 확정 승인](crates/approval/README.md): 정한 거래처의 견적은 승인받아야 확정된다. 규칙과 버튼, 대화상자가 있는 예 |
 | `approval/ACCEPTANCE.md` | 그 모듈의 인수시험. `crates/approval/tests`와 `test/approval.mjs`가 번호대로 돌린다 |
+| `crates/manufacturing`, `crates/manufacturing_program` | [아주 작은 제조](crates/manufacturing/README.md): 재료를 쓰고 그 금액으로 제품을 들인다. 자기 문서, 메뉴, 권한이 있고 재고와 장부에 이어지는 예 |
+| `manufacturing/ACCEPTANCE.md` | 그 모듈의 인수시험. `crates/manufacturing/tests`와 `test/manufacturing.mjs`가 돌린다 |
 | `check.sh` | 이 컴퓨터에서 할 수 있는 검사 모두 |
 
 ## 새 모듈
@@ -58,7 +60,19 @@ Program { name: "my_program", modules, demo: standard::load_demo }.main()
 
 예제의 [tests/hint.rs](crates/delivery_hint/tests/hint.rs)가 앞의 두 가지를 모두 한다. 두 회사의 자료를 만들고, 주문을 만들어 확정하고, 거절의 앞뒤를 비교하는 방법은 플랫폼의 [promises.rs](../madang/crates/mprogram/tests/promises.rs)에 있다.
 
-브라우저 시험의 도우미(`platform/web/test/flow`, `real`)는 써도 되지만 약속은 아니다.
+### 브라우저 시험 쓰기
+
+[test/approval.mjs](test/approval.mjs)의 `session`을 본떠 쓴다. 자료 폴더, 서버, 사용자마다 브라우저 하나를 만들고 끝나면 모두 닫는다. `hands(page, 주소, 폴더)`가 사람이 하는 일을 한다.
+
+| | |
+|---|---|
+| `visit('form/모델/번호')`, `visit('list/목록')` | 그 화면으로. 이미 그 화면이면 다시 읽지 않는다. 새로 읽으려면 다른 화면에 들른다 |
+| `press('new')`, `press('edit')`, `press('run_행동')` | 버튼. "더 보기" 안에 있어도 누른다 |
+| `fill({필드: 값})`, `addLine('line_ids', {필드: 값})`, `save()` | 연결은 이름의 글로 찾는다. 대화상자가 열려 있으면 그 안에 적는다 |
+| `click('dialog[open] .m-button-primary')` | 대화상자의 강조된 버튼 |
+| `reads({필드: 글})`, `toast()`, `errors()`, `saved('모델')` | 보이는 것. `saved`는 저장된 번호를 준다 |
+
+`page`는 `hands`에 없으므로 따로 가지고 있는다(`page.js('...')`). 이 도우미는 써도 되지만 약속은 아니다.
 
 ```sh
 ./check.sh

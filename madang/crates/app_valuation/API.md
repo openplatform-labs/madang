@@ -4,7 +4,7 @@
 `app_stock`과 `app_account`에 더하기만 한다. `app_purchase`가 없어도 된다.
 
 ```rust
-use app_valuation::{MODULE, OWN, balances, demo};
+use app_valuation::{COUNTER, MODULE, OWN, balances, demo};
 ```
 
 `MODULE`은 `app_stock`과 `app_account` 뒤 아무 데나 둔다. 다른 모듈이 부를 함수는 없다. `app_stock`의 함수로 물건을 움직이면 된다.
@@ -18,9 +18,14 @@ use app_valuation::{MODULE, OWN, balances, demo};
 | `supplier` | 재고 | 미착 정산 | `amount` |
 | `customer` | 매출원가 | 재고 | `amount` |
 | `loss` | 재고 차이 | 재고 | `amount` |
+| 다른 모듈이 더한 종류 | 품목의 `COUNTER` | 재고 | `amount` |
 | 모두, `revalue`도 | 매출원가 | 재고 | `correction` |
 
 - 계정은 `app_account::category::account_for`가 상품의 분류에서 찾는다. 없으면 입출고가 거절되고 어느 분류에 무엇이 없는지 말한다.
+- **상대 계정을 다른 모듈이 정하기.** `stock.move`의 `COUNTER`(`counter_account_id`)에 계정을 적으면 `kind`와 상관없이 그 계정이 재고의 반대쪽이다.
+  `Want::set`에 `COUNTER => 계정`으로 넣는다. 반품과 나머지에도 따라간다. 화면에서는 고칠 수 없다. 상품 분류의 재고 계정은 거절된다.
+  쓰는 쪽과 만드는 쪽에 같은 계정을 적고 만든 쪽의 금액을 쓴 금액으로 정하면([app_stock](../app_stock/API.md)의 `value::give`) 그 계정에 남는 것이 없다.
+- 다른 모듈이 더한 종류인데 `COUNTER`가 없으면 완료가 거절된다. 말없이 매출원가가 되지 않는다. 이 모듈을 켜기 전의 것만 매출원가로 적는다.
 - 날짜는 `stock.value.date`다. 마감된 기간이면 열린 첫날이다.
 - 줄의 거래처는 입출고의 거래처다. 미착 정산을 거래처별로 볼 수 있다.
 - 0원이면 전표가 없다. `is_stocked`가 꺼진 물품은 `stock.value`가 없으므로 전표도 없다.
@@ -36,6 +41,7 @@ use app_valuation::{MODULE, OWN, balances, demo};
 | 모델 | 필드 |
 |---|---|
 | `stock.value` | `entry_id` 전표(`account.reader`). `account.reader`도 `stock.value`를 읽는다 |
+| `stock.move` | `counter_account_id`(`COUNTER`) 상대 계정(`account.reader`) |
 | `account.move` | `is_stock_entry`(`OWN`), `stock_value_ids` |
 | `account.move.line` | `stock_product_id` 재고 계정 줄의 상품 |
 | `product.category` | `stock_worth` 하위 분류까지의 재고 금액(지금 회사) |

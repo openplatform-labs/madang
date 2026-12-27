@@ -146,6 +146,30 @@ name = "ledger_core"
 version = "0.0.0"
 
 [[package]]
+name = "manufacturing"
+version = "0.1.0"
+dependencies = [
+ "app_account",
+ "app_base",
+ "app_stock",
+ "app_valuation",
+ "mbase",
+ "mkernel",
+ "mprogram",
+ "mui",
+]
+
+[[package]]
+name = "manufacturing_program"
+version = "0.1.0"
+dependencies = [
+ "manufacturing",
+ "mbase",
+ "mkernel",
+ "mprogram",
+]
+
+[[package]]
 name = "mbase"
 version = "0.1.0"
 

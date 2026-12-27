@@ -13,6 +13,8 @@ mod chance;
 #[cfg(test)]
 mod companies;
 #[cfg(test)]
+mod counter;
+#[cfg(test)]
 mod demo;
 #[cfg(test)]
 mod entries;

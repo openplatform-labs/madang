@@ -106,6 +106,7 @@ b.extend(moves::MODEL)
 ```
 
 - `unit_cost`는 상품 단위 하나의 값, 회사 통화다. 비워 두면 그때의 원가다. 공급처에서 온 것만 이 값으로 셈한다.
+- `is_amount_given`, `given_amount`는 들어온 물건 모두의 값이다. 직접 쓰지 말고 `value::give`를 쓴다(아래).
 - `product_unit_id`는 상품의 단위다. `needed`, `reserved`, `done`이 이 단위다.
 
 ### 내역 `stock.move.line`
@@ -206,6 +207,28 @@ b.extend(reorder::MODEL)
   `value::revalue(product, cost, date, note)`.
 - `product.cost`는 마지막 평균 원가다. 재고가 있으면 손으로 바꿀 수 없다. 회사가 여럿이면 마지막에 움직인 회사의 값이다. 회사별 원가는
   `stock_of`로 읽는다.
+
+### 물건을 쓰고 만드는 업무를 더하기
+
+매입, 매출, 재고 차이가 아닌 흐름은 **바깥 위치의 종류를 하나 더해** 만든다. 이 크레이트는 그 업무를 모른다.
+
+```rust
+for model in [location::MODEL, value::MODEL] {
+    b.extend(model).change("kind", |kind| kind.add_options(&[("workshop", "작업장")])).done()?;
+}
+// seed에서. 바깥 위치라서 회사가 없다.
+tx.seed("내모듈.workshop", location::MODEL, vals! { "name" => "작업장", "kind" => "workshop", "company_id" => Value::Null })?;
+```
+
+- 종류는 위치와 재고 금액 두 모델에 **같이** 더한다. 금액 내역의 `kind`는 바깥 위치의 종류다.
+- 쓰기: `Plan { kind: Kind::Out, set: vals! { "target_id" => 작업장 }, .. }`를 `plan::create`하고 `complete::complete`한다. 평균 원가로 나간다.
+  나간 금액은 완료하면 곧바로 그 품목의 `value_ids.amount`에 음수로 있다.
+- 만들기: `Kind::In`에 `"source_id" => 작업장`. 값은 `Want::set`에 `value::give(&mut set, 금액)`으로 정한다. 회사 통화의 **모두 합한 금액**이고,
+  단가로 바꾸지 않으므로 1원도 달라지지 않는다. 정하지 않으면 그때의 평균 원가다. 0도 정한 것이다.
+- 정한 금액은 그 품목을 계획한 수량 그대로 완료할 때만 쓴다. 나누어 완료하거나, 나가는 품목이거나, 재고로 세지 않는 상품이면 거절된다.
+- 반품은 정한 금액에서 자기 몫만큼이다. 업무에서 반품을 받지 않으려면 `stock.move`의 `on_create`에서 `return_of_id`를 보고 막는다.
+- 장부를 쓰면 상대 계정도 정해야 한다: [app_valuation](../app_valuation/API.md)의 `COUNTER`.
+- 쓰기와 만들기를 한 행동이나 한 `tx.together` 안에서 한다. 하나가 거절되면 모두 없던 일이 된다.
 
 ## 상품
 

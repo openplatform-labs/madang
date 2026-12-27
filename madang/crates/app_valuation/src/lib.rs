@@ -19,7 +19,7 @@ pub const MODULE: Module = Module {
 };
 
 pub use accounts::balances;
-pub use entries::OWN;
+pub use entries::{COUNTER, OWN};
 
 pub fn register(b: &mut Builder) -> Res<()> {
     entries::register(b)?;

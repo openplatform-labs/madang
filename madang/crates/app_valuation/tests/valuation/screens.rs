@@ -50,6 +50,10 @@ fn the_books_and_the_stock_lead_to_each_other() -> Res<()> {
     reader.visit(&format!("form/account.move/{entry}"))?;
     reader.save(FOLDER, "valuation_entry")?;
     assert_eq!(cells(&reader, "stock_value_ids").len(), 1);
+    let table = |browser: &Browser, id: &str| {
+        let found = browser.component("main", id);
+        found.map(|it| it.to_string()).unwrap_or_default()
+    };
     // The sums of the entry stand right below its lines.
     let page = Json::Arr(reader.components("main").to_vec()).to_string();
     let order = r#""line_ids_frame","balance","stock_value_ids_frame""#;
@@ -61,11 +65,21 @@ fn the_books_and_the_stock_lead_to_each_other() -> Res<()> {
     for row in &values {
         assert!(row.contains("\"entry_id\"") && row.contains("GJ/"), "{row}");
     }
+    assert!(table(&boss, "value_ids").contains("form/account.move"));
     // The delivery note goes to the customer, who shall not read there what the goods have cost.
     let frame = boss.component("main", "value_ids_frame").unwrap();
     assert_eq!(frame.get("screenOnly"), Some(&Json::from(true)));
     boss.visit(&format!("form/product.category/{category}"))?;
     boss.save(FOLDER, "valuation_category")?;
+    let booked = app.run(&Ctx::system(), |tx| {
+        let row = tx.links("stock.transfer", transfer, "value_ids")?[0];
+        Ok(tx.link("stock.value", row, "entry_id")?.unwrap())
+    })?;
+    // It is about goods that went, unlike the first one, which is about a count.
+    reader.visit(&format!("form/account.move/{booked}"))?;
+    assert!(!table(&reader, "stock_value_ids").contains("form/stock.transfer"));
+    boss.visit(&format!("form/account.move/{booked}"))?;
+    assert!(table(&boss, "stock_value_ids").contains("form/stock.transfer"));
     // What goods are worth isn't for everybody.
     keeper.visit(&format!("form/stock.transfer/{transfer}"))?;
     let shown = keeper.data("main", "").to_string();
