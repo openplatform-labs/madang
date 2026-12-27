@@ -10,6 +10,8 @@ use mkernel::*;
 /// `app_valuation` adds the account of the other side to it.
 pub const TRANSFER: &str = "stock.transfer";
 const COST: &str = "stock.cost";
+/// With less the average cost of a large amount would not fit a number.
+const LEAST: &str = "0.001";
 
 pub(crate) fn register(b: &mut Builder) {
     let link = |model: &str| ArgKind::Link(model.to_string());
@@ -44,10 +46,8 @@ pub(crate) fn register(b: &mut Builder) {
         gives: Gives::Hidden,
         run: cost_of,
     });
-    b.secret(
-        value::MODEL,
-        &["amount", "correction", "total", "value_after", "cost"],
-    );
+    // Whether something has a journal entry tells whether it was worth anything.
+    b.secret_model(value::MODEL);
     b.secret(moves::MODEL, &["unit_cost", "given_amount"]);
     for model in [product::MODEL, product::TEMPLATE] {
         b.secret(model, &["cost", "stock_value"]);
@@ -86,12 +86,26 @@ fn move_goods(tx: &mut Tx, module: &str, args: &Vals) -> Res<Value> {
         }
     }
     let mut wants = Vec::new();
+    let step = tx.sudo(|tx| {
+        tx.dec(
+            warehouse::MODEL,
+            warehouse,
+            "company_id.currency_id.rounding",
+        )
+    })?;
     for row in args.rows("lines") {
         let mut set = each.clone();
-        if row.has("amount") {
-            value::give(&mut set, row.dec("amount")?);
-        }
         let quantity = row.dec("quantity")?;
+        if row.has("amount") {
+            // A refusal would tell something about an amount that the user must not see.
+            let amount = row.dec("amount")?.round_step(step, Round::HalfUp)?;
+            value::give(&mut set, amount);
+            if quantity < Dec::parse(LEAST)? {
+                return Err(refuse(
+                    "금액을 정하는 품목의 수량은 0.001 이상이어야 합니다.",
+                ));
+            }
+        }
         if !quantity.is_positive() {
             return Err(refuse("'수량'은 0보다 커야 합니다."));
         }

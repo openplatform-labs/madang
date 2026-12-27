@@ -68,13 +68,13 @@ cargo run --release -p madang -- --data ~/madang-data
 | 무엇 | 결과 |
 |---|---|
 | 컴파일 | 서버의 crate 16개 모두와 실행 파일을 진짜 Rattle 컴파일러로 만들었다. **이 빌드는 증명을 검사하지 않는다** |
-| 시험 | Rattle로 컴파일한 시험 1,444개가 모두 통과했다. 일부러 죽여 보는 시험처럼 Rattle로 돌릴 수 없는 몇 개는 빠진다 |
+| 시험 | Rattle로 컴파일한 시험 1,448개가 모두 통과했다. 일부러 죽여 보는 시험처럼 Rattle로 돌릴 수 없는 몇 개는 빠진다 |
 | 화면 | Rattle로 만든 프로그램에서 기본 화면 시험과 업무 흐름 여덟 가지(판매, 구매, 반품과 환불, 선급금, 외화, 입사와 퇴사, 사원 동기화, LDAP 서버에서 로그인까지)가 끝까지 됐다 |
 | **증명** | `ledger_core`의 함수 **다섯 개뿐이다**: 다음 번호(`next_number`), 차변과 대변이 같은가(`is_balanced`), 반올림(`split_half_up`), 남김없는 배분(`allocate`), 허용된 상태 변화(`can_move`) |
 
 증명의 뜻은 이렇다: 표준 라이브러리의 계약이 맞다면, 이 다섯 함수는 어떤 입력에서도 답을 내고 끝나며 `src/lib.rt`에 적은 조건을 지킨다. 이 함수를 쓰는 나머지 프로그램과 표준 라이브러리는 증명하지 않았다. 나머지는 시험으로 확인한 것이다.
 
-컴파일과 시험은 2026년 12월 27일의 소스로 확인했다. 화면은 12월 26일 11시 44분의 소스로 확인했고, 파일 모듈을 읽는 기능을 넣은 뒤로는 브라우저에서 다시 돌리지 않았다. 소스를 고치면 다시 돌려야 한다. 돌리는 방법은 [도구 설명서](madang/tools/README.md)에 있다.
+컴파일과 시험은 2026년 12월 27일의 소스로 확인했다. Rattle로 만든 프로그램의 화면은 12월 26일 11시 44분의 소스로 확인했다. 파일 모듈을 읽는 기능을 넣은 뒤의 화면은 Rust로 빌드한 프로그램으로만 확인했다. 소스를 고치면 다시 돌려야 한다. 돌리는 방법은 [도구 설명서](madang/tools/README.md)에 있다.
 
 ## 검사 돌리기
 
@@ -98,7 +98,7 @@ cargo build --release -p madang && node web/test/e2e-flow.mjs   # 문의에서 �
 | [connectors/ldap/README.md](connectors/ldap/README.md) | AD/LDAP의 사원을 마당에 보내는 프로그램 |
 | [docs/ADMIN.md](docs/ADMIN.md) | 관리 창구: 다른 포트, 로그인, 권한, 화면, 다른 프로그램이 부르는 관리 API |
 | [docs/PLATFORM.md](docs/PLATFORM.md) | 확장 전략: 무엇을 어디서 더하고, 무엇을 하지 않으며, 어떤 차례로 확인하는가 |
-| [docs/PACKAGES.md](docs/PACKAGES.md) | 파일 모듈 설계: 다시 빌드하지 않고 모듈을 넣는 실험, 모듈 관리, GitHub 저장소를 쓰는 스토어. 파일을 읽고 돌리는 것까지 만들었다 |
+| [docs/PACKAGES.md](docs/PACKAGES.md) | 파일 모듈 설계: 다시 빌드하지 않고 모듈을 넣는 실험, 모듈 관리, GitHub 저장소를 쓰는 스토어. 파일로 넣은 제조가 도는 것까지 확인했다 |
 | [docs/MODULE_LANGUAGE.md](docs/MODULE_LANGUAGE.md) | 모듈 파일 쓰기: 선언, 규칙, A2UI 자기소개. 실험 중이라 바뀔 수 있다 |
 | [extensions/README.md](extensions/README.md) | 마당을 고치지 않고 밖에서 모듈을 만들어 붙이기. 작은 예제가 있다 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MODULES.md](docs/MODULES.md) | 설계와 업무 모듈의 약속 |

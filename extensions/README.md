@@ -27,6 +27,7 @@ target/release/example --data /tmp/example --assets platform/assets --demo --por
 | `approval/ACCEPTANCE.md` | 그 모듈의 인수시험. `crates/approval/tests`와 `test/approval.mjs`가 번호대로 돌린다 |
 | `crates/manufacturing`, `crates/manufacturing_program` | [아주 작은 제조](crates/manufacturing/README.md): 재료를 쓰고 그 금액으로 제품을 들인다. 자기 문서, 메뉴, 권한이 있고 재고와 장부에 이어지는 예 |
 | `manufacturing/ACCEPTANCE.md` | 그 모듈의 인수시험. `crates/manufacturing/tests`와 `test/manufacturing.mjs`가 돌린다 |
+| `packages/manufacturing.mod`, `crates/manufacturing_file` | 같은 제조를 [파일 하나](packages/manufacturing.mod)로 쓴 것과 그 시험. crate에는 시험만 있고, `test/manufacturing-file.mjs`는 표준 실행 파일에 파일을 넣어 브라우저에서 완료해 본다. [검토](packages/manufacturing.review.md) |
 | `check.sh` | 이 컴퓨터에서 할 수 있는 검사 모두 |
 
 ## 새 모듈

@@ -50,7 +50,9 @@ pub fn register(b: &mut Builder) -> Res<()> {
     product::register(b)?;
     partner::register(b)?;
     entry::register(b)?;
-    b.secret(entry::LINE, &["debit", "credit", "balance"]);
+    // The entries of the stock say what the goods have cost.
+    b.secret_model(entry::MODEL);
+    b.secret_model(entry::LINE);
     currency::register(b)?;
     matching::register(b)?;
     payment::register(b)?;

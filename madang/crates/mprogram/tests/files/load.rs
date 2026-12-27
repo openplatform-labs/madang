@@ -100,7 +100,14 @@ fn two_files_of_one_name_and_circles_are_refused() {
 #[test]
 fn a_module_does_not_make_an_administrator() {
     let seeds = "  seeds stock.location, account.account\n";
-    for model in ["res.users", "res.groups", "ir.xid"] {
+    // The last but one says which outside groups give rights, and the last is written by the program alone.
+    for model in [
+        "res.users",
+        "res.groups",
+        "ir.xid",
+        "hr.directory.group",
+        "stock.value",
+    ] {
         let all = wrong(
             seeds,
             &format!("  seeds stock.location, account.account, {model}\n"),
@@ -112,6 +119,13 @@ fn a_module_does_not_make_an_administrator() {
         "includes samples.user, base.system",
     );
     assert!(all.contains("관리자의 권한"), "{all}");
+    let opens = |model: &str| {
+        let line = "  opens account.account\n";
+        assert!(SAMPLES.contains(line));
+        faults(&[&SAMPLES.replace(line, &format!("  opens account.account, {model}\n"))])
+    };
+    assert!(opens("hr.directory").contains("심거나 보이게"));
+    assert_eq!(opens("stock.value"), "");
     // Not even a rule that sees more than the user reads what stands behind a group.
     let text = changed(
         "  reads stock.warehouse: company_id\n",
@@ -122,4 +136,14 @@ fn a_module_does_not_make_an_administrator() {
         let text = text.replace("require this.quantity > 0", &format!("require {test}"));
         assert!(faults(&[&text]).contains("아무나 볼 수 없는"), "{test}");
     }
+}
+
+#[test]
+fn a_record_is_not_called_like_one_with_a_private_name() {
+    let link = "  field product_id link product.product \"상품\" required on_delete refuse\n";
+    let more = format!("{link}  field lead_id link crm.lead \"기회\"\n");
+    let text = changed(link, &more);
+    assert_eq!(faults(&[&text]), "");
+    let all = faults(&[&text.replace("  title product_id\n", "  title lead_id\n")]);
+    assert!(all.contains("이름을 아무에게나"), "{all}");
 }

@@ -167,18 +167,99 @@ fn a_hidden_amount_goes_where_nobody_sees_it() {
 
 #[test]
 fn a_refusal_does_not_tell_the_hidden_amount() {
-    for more in [
-        "total - 99999",
-        "total / 3",
-        "total / (1 - 1)",
-        "total * 999999999999999",
-    ] {
+    for more in ["total / (1 - 1)", "total * (0 - 1)", "total + (0 - 1)"] {
         let shop = shop(&returned(more));
         let text = refused(shop.send());
-        for digits in ["2500", "2,500", "97499", "97,499", "833"] {
-            assert!(!text.contains(digits), "{more}: {text}");
-        }
+        assert!(text.starts_with("숨은 금액에는"), "{more}: {text}");
         assert_eq!(shop.stock(), (12, 15_000), "{more}");
+    }
+}
+
+/// Each of these would tell whether the amount is above a number, or a multiple of it, by whether the button works.
+#[test]
+fn whether_it_works_does_not_tell_the_hidden_amount() {
+    for more in [
+        "total - 2000",
+        "2000 - total",
+        "1 / total",
+        "total * total",
+        "max(total, 2000)",
+        "min(total, 2000)",
+        "1 / (max(total, 2000) - 2000)",
+    ] {
+        let all = faults(&[&returned(more)]);
+        assert!(all.contains("숨은 금액에는"), "{more}: {all}");
+    }
+    // Rounded, and held at the limit, instead of refused.
+    for (more, worth) in [
+        ("total / 3", 12_500 + 833),
+        ("total * 0.0001", 12_500),
+        ("sum(each x in this.line_ids: total) + 1", 12_500 + 2_501),
+        ("total * 999999999999999", 12_500 + 999_999_999_999),
+    ] {
+        let shop = shop(&returned(more));
+        shop.send()
+            .unwrap_or_else(|error| panic!("{more}: {error}"));
+        assert_eq!(shop.stock(), (11, worth), "{more}");
+    }
+}
+
+/// The rules read more than the user, so what they read must not tell what goods have cost.
+#[test]
+fn a_guard_does_not_get_at_the_cost_by_another_way() {
+    let guard = "guard on samples.gift_line when product_id, quantity\n";
+    for (model, field, test) in [
+        (
+            "account.move.line",
+            "debit",
+            "count(find account.move.line where debit > 1000) == 0",
+        ),
+        (
+            "account.move",
+            "total",
+            "count(find account.move where total > 1000) == 0",
+        ),
+        ("account.move", "name", "first(find account.move) == empty"),
+        (
+            "stock.value",
+            "entry_id",
+            "first(find stock.value where entry_id != empty) == empty",
+        ),
+        ("stock.value", "quantity", "count(find stock.value) == 0"),
+        (
+            "product.supplierinfo",
+            "price",
+            "count(find product.supplierinfo where price > 1000) == 0",
+        ),
+        (
+            "purchase.order.line",
+            "unit_price",
+            "count(find purchase.order.line where unit_price > 1000) == 0",
+        ),
+        (
+            "stock.move",
+            "unit_cost",
+            "count(find stock.move where unit_cost > 1000) == 0",
+        ),
+        ("product.product", "cost", "this.product_id.cost < 1000"),
+        (
+            "product.product",
+            "stock_value",
+            "first(find product.product order \"stock_value desc\") == empty",
+        ),
+    ] {
+        let text = changed(guard, &format!("{guard}  require {test} else \"알아냄\"\n"));
+        let known = format!("  reads {model}: ");
+        let text = if text.contains(&known) {
+            text.replace(&known, &format!("{known}{field}, "))
+        } else {
+            text.replace(
+                "  uses stock.transfer\n",
+                &format!("{known}{field}\n  uses stock.transfer\n"),
+            )
+        };
+        let all = faults(&[&text]);
+        assert!(all.contains("아무나 볼 수 없"), "{model}.{field}: {all}");
     }
 }
 

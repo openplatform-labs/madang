@@ -91,7 +91,7 @@ pub fn load(base: &Base<'_>, folder: &Path, wanted: &[(String, String)]) -> Res<
         let wish = wanted.iter().find(|(name, _)| *name == file.name);
         let known = approvals.now.iter().position(|it| it.name == file.name);
         if wish.is_none() && known.is_none() {
-            tell(file, &package.head, &own.list, &mut news);
+            tell(file, &package, &own.list, &mut news);
             continue;
         }
         let sum = match (wish, known.and_then(|place| approvals.now.get(place))) {
@@ -113,7 +113,7 @@ pub fn load(base: &Base<'_>, folder: &Path, wanted: &[(String, String)]) -> Res<
             name: file.name.clone(),
             version: package.head.version.clone(),
             sha256: file.sha256.clone(),
-            permissions: permissions(&package.head),
+            permissions: permissions(&package),
             state: IN_USE.to_string(),
         };
         if wish.is_some() {
@@ -169,7 +169,7 @@ fn title(head: &Head) -> String {
 }
 
 /// All that the administrator has to know to decide.
-fn tell(file: &Found, head: &Head, faults: &[Fault], news: &mut Vec<(&'static str, String)>) {
+fn tell(file: &Found, package: &Package, faults: &[Fault], news: &mut Vec<(&'static str, String)>) {
     let mut say = |text: String| news.push(("warn", text));
     if !faults.is_empty() {
         say(format!(
@@ -183,10 +183,10 @@ fn tell(file: &Found, head: &Head, faults: &[Fault], news: &mut Vec<(&'static st
     }
     say(format!(
         "{}: 허락하지 않은 모듈이라 쓰지 않습니다.",
-        title(head)
+        title(&package.head)
     ));
     say("  누가 만들었는지 마당이 확인하지 못했습니다. 허락하면 아래의 권한으로 재고와 장부를 바꿀 수 있습니다.".to_string());
-    for permission in permissions(head) {
+    for permission in permissions(package) {
         say(format!("  권한: {permission}"));
     }
     say(format!(
@@ -195,8 +195,9 @@ fn tell(file: &Found, head: &Head, faults: &[Fault], news: &mut Vec<(&'static st
     ));
 }
 
-/// What the head asks for, in the words that the administrator sees.
-pub fn permissions(head: &Head) -> Vec<String> {
+/// What the module asks for, in the words that the administrator sees.
+pub fn permissions(package: &Package) -> Vec<String> {
+    let head = &package.head;
     let mut found = Vec::new();
     for name in &head.uses {
         let what = match name.as_str() {
@@ -216,6 +217,20 @@ pub fn permissions(head: &Head) -> Vec<String> {
     ] {
         if !models.is_empty() {
             found.push(format!("{what}: {}", models.join(", ")));
+        }
+    }
+    // Whoever gets the group gets these rights too.
+    for group in &package.groups {
+        let is_own = |code: &&String| package.groups.iter().any(|own| own.code == **code);
+        let others: Vec<&str> = group
+            .includes
+            .iter()
+            .filter(|code| !is_own(code))
+            .map(|code| code.as_str())
+            .collect();
+        if !others.is_empty() {
+            let others = others.join(", ");
+            found.push(format!("{} 그룹이 이 권한을 가짐: {others}", group.code));
         }
     }
     found

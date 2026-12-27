@@ -1,0 +1,21 @@
+[package]
+name = "manufacturing_file"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+mbase = { path = "../../platform/crates/mbase" }
+mkernel = { path = "../../platform/crates/mkernel" }
+mui = { path = "../../platform/crates/mui" }
+app_base = { path = "../../platform/crates/app_base" }
+app_stock = { path = "../../platform/crates/app_stock" }
+app_account = { path = "../../platform/crates/app_account" }
+app_valuation = { path = "../../platform/crates/app_valuation" }
+mprogram = { path = "../../platform/crates/mprogram" }
+mpackage = { path = "../../platform/crates/mpackage" }

@@ -55,6 +55,10 @@ fn a_file_gets_in_only_with_permission_for_these_bytes() {
     let news: Vec<&str> = loaded.news.iter().map(|(_, line)| line.as_str()).collect();
     let news = news.join("\n");
     assert!(news.contains("입출고를 만들고 완료함"), "{news}");
+    // Whoever gets the group of a module gets what stands behind it.
+    let behind = "samples.user 그룹이 이 권한을 가짐: stock.user";
+    assert!(news.contains(behind), "{news}");
+    assert!(!news.contains("samples.manager 그룹"), "{news}");
     assert!(
         news.contains(&format!("--approve-module samples:{sum}")),
         "{news}"

@@ -4,6 +4,7 @@ use super::domains::{Place, check};
 use super::models::{SortText, sort_keys};
 use crate::def::kind::Kind;
 use crate::def::registry::{ModelDef, Registry};
+use crate::def::rules::Access;
 use crate::domain::Domain;
 use mbase::{Error, Res};
 
@@ -16,6 +17,20 @@ impl Registry {
     pub fn title_of(&self, model: &str) -> Res<Option<&str>> {
         let title = self.model(model)?.title.map(|title| self.def(title));
         Ok(title.transpose()?.map(|title| title.name.as_str()))
+    }
+
+    /// Whether a rule lets anybody but the administrator do this with records of the model.
+    pub fn is_open_to_people(&self, model: &str, access: Access) -> bool {
+        let letter = access.letter();
+        self.rules.values().any(|rule| {
+            let is_theirs = rule.group.as_deref().is_some_and(|it| it != "base.system");
+            is_theirs && rule.model == model && rule.letters.contains(letter)
+        })
+    }
+
+    /// Whether who may not read a record doesn't learn its name either.
+    pub fn has_private_names(&self, model: &str) -> bool {
+        self.model(model).is_ok_and(|model| model.private_names)
     }
 
     /// Whether a condition on records of this model fits its fields.

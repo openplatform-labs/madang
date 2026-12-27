@@ -222,6 +222,7 @@ impl Checker<'_> {
         let list = self.each(line, &each.name, &each.list)?;
         let body = self.expr(&each.body)?;
         self.forget(known);
+        let is_unseen = body.sort == Sort::Hidden;
         let sort = match (fold, &body.sort) {
             (Fold::All | Fold::Any, Sort::YesNo) => Sort::YesNo,
             (Fold::Sum, Sort::Whole | Sort::Number | Sort::Hidden) => body.sort.clone(),
@@ -233,6 +234,10 @@ impl Checker<'_> {
             list: Box::new(list),
             each: Box::new(body.expr),
         };
+        if is_unseen {
+            // Holds the sum below the limit too.
+            return Ok(unseen(Sign::Plus, expr, Expr::Is(Value::Int(0)), false));
+        }
         Ok(typed(expr, sort))
     }
 
@@ -246,6 +251,13 @@ impl Checker<'_> {
         if !self.has_made(&find.model) && !self.pack.head.reads.contains_key(&find.model) {
             let text = format!(
                 "{}을(를) 읽는다고 머리의 reads에 적지 않았습니다.",
+                find.model
+            );
+            return Err(fault(line, &text));
+        }
+        if self.mode == Mode::Full && self.reg.is_secret_model(&find.model) {
+            let text = format!(
+                "{}은(는) 아무나 볼 수 없어 여기서 찾지 못합니다.",
                 find.model
             );
             return Err(fault(line, &text));
@@ -353,7 +365,37 @@ fn number(sort: &Sort) -> Option<Sort> {
     }
 }
 
+fn unseen(sign: Sign, amount: Expr, by: Expr, is_by_unseen: bool) -> Typed {
+    let expr = Expr::Unseen {
+        sign,
+        amount: Box::new(amount),
+        by: Box::new(by),
+        is_by_unseen,
+    };
+    typed(expr, Sort::Hidden)
+}
+
 fn two(line: usize, sign: Sign, left: Typed, right: Typed) -> Got<Typed> {
+    let is_seen = |typed: &Typed| matches!(typed.sort, Sort::Whole | Sort::Number);
+    let is_unseen = |typed: &Typed| typed.sort == Sort::Hidden;
+    if is_unseen(&left) || is_unseen(&right) {
+        // Whether it works out must never depend on the amount: the user sees whether it has.
+        return match sign {
+            Sign::Plus if is_unseen(&left) && is_unseen(&right) => {
+                Ok(unseen(sign, left.expr, right.expr, true))
+            }
+            Sign::Plus | Sign::Times | Sign::By if is_unseen(&left) && is_seen(&right) => {
+                Ok(unseen(sign, left.expr, right.expr, false))
+            }
+            Sign::Plus | Sign::Times if is_seen(&left) => {
+                Ok(unseen(sign, right.expr, left.expr, false))
+            }
+            _ => Err(fault(
+                line,
+                "숨은 금액에는 더하기, 보이는 수를 곱하기, 보이는 수로 나누기만 할 수 있습니다.",
+            )),
+        };
+    }
     let is_ordered = |sort: &Sort| matches!(sort, Sort::Whole | Sort::Number | Sort::Date);
     let sort = match sign {
         Sign::Equal | Sign::Differs => alike(&left, &right).then_some(Sort::YesNo),
@@ -366,7 +408,6 @@ fn two(line: usize, sign: Sign, left: Typed, right: Typed) -> Got<Typed> {
         }
         Sign::Plus | Sign::Minus | Sign::Times | Sign::By | Sign::Min | Sign::Max => {
             match (number(&left.sort), number(&right.sort)) {
-                (Some(Sort::Hidden), Some(_)) | (Some(_), Some(Sort::Hidden)) => Some(Sort::Hidden),
                 (Some(Sort::Whole), Some(Sort::Whole)) if sign != Sign::By => Some(Sort::Whole),
                 (Some(_), Some(_)) => Some(Sort::Number),
                 _ => None,

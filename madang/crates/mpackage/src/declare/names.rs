@@ -3,9 +3,9 @@
 use super::{Base, Found};
 use crate::fault::{Faults, Got, fault};
 use crate::read::{FieldDecl, KindDecl, ModelDecl, Package};
-use mkernel::{Kind, Registry};
+use mkernel::{Access, Kind, Registry};
 
-/// Who may do what. Only people decide that, so no module makes records of these or shows them to others.
+/// Who may do what. Everybody may read these, but only people decide it.
 const RIGHTS: [&str; 2] = ["res.users", "res.groups"];
 const ADMINISTRATOR: &str = "base.system";
 
@@ -53,10 +53,14 @@ impl Names<'_> {
                 faults.add(head.line, &format!("{model}: 없는 모델입니다."));
             }
         }
-        for model in head.seeds.iter().chain(&head.opens) {
-            if RIGHTS.contains(&model.as_str()) || model.starts_with("ir.") {
-                let text = format!("{model}: 모듈이 심거나 보이게 할 수 없는 모델입니다.");
-                faults.add(head.line, &text);
+        // What only the administrator or the program itself writes or sees stays so.
+        for (models, access) in [(&head.seeds, Access::Create), (&head.opens, Access::Read)] {
+            for model in models.iter().filter(|it| self.plain.has_model(it)) {
+                let is_right = RIGHTS.contains(&model.as_str()) || model.starts_with("ir.");
+                if is_right || !self.plain.is_open_to_people(model, access) {
+                    let text = format!("{model}: 모듈이 심거나 보이게 할 수 없는 모델입니다.");
+                    faults.add(head.line, &text);
+                }
             }
         }
         for name in &head.uses {

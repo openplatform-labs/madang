@@ -38,6 +38,20 @@ pub fn register(b: &mut Builder) -> Res<()> {
     product::register(b)?;
     order::register(b)?;
     line::register(b)?;
+    // What a single product costs. Whole orders are a matter of the permission that a module asks for.
+    b.secret(
+        line::MODEL,
+        &[
+            "list_price",
+            "list_discount",
+            "unit_price",
+            "discount",
+            "untaxed",
+            "tax",
+            "total",
+            "book_untaxed",
+        ],
+    );
     receipt::register(b)?;
     bill::register(b)?;
     gap::register(b)?;

@@ -133,6 +133,11 @@ impl Builder {
         }
     }
 
+    /// The same for all records of a model: not even whether there is one may be told.
+    pub fn secret_model(&mut self, model: &str) {
+        self.secrets.insert((model.to_string(), String::new()));
+    }
+
     /// Links and checks everything. The error lists all problems, one on each line.
     pub fn build(self) -> Res<Registry> {
         crate::build::build(self)

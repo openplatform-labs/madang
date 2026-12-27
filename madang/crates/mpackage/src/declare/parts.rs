@@ -275,6 +275,12 @@ impl<'p> Maker<'p> {
             .title_of(link)
             .map_err(|_| bad())?
             .ok_or_else(bad)?;
+        // Whoever reads the new record reads the name, so it has to be one that everybody may know.
+        if self.reg.has_private_names(link) || self.reg.is_secret(link, title) {
+            let text =
+                format!("{link}: 이름을 아무에게나 보이지 않는 문서라 title로 쓸 수 없습니다.");
+            return Err(fault(model.line, &text));
+        }
         Ok(Some(format!("{}.{title}", model.title)))
     }
 
@@ -399,7 +405,10 @@ impl<'p> Maker<'p> {
                 let test = button.test.as_ref();
                 let when = self.checker(Mode::Full).domain(test, model);
                 let when = faults.keep(when).unwrap_or(Domain::Nothing);
-                let made = self.checker(Mode::Button).on(model).button(button, faults);
+                let mut made = self.checker(Mode::Button).on(model).button(button, faults);
+                if let Some(review) = &mut made.review {
+                    review.name = format!("{model}.{}", button.name);
+                }
                 let groups = names(&button.groups);
                 // `for` and `where` say all about who may press it. The rules of `only` are for what users write.
                 let dress = |action: Action| {
@@ -409,8 +418,7 @@ impl<'p> Maker<'p> {
                 let mut last = button.name.clone();
                 let mut label = button.label.as_str();
                 if let (Some(review), Some(decl)) = (&made.review, &button.review) {
-                    let name = format!("{model}.{}", button.name);
-                    let first = self.script(model, Duty::Review(name, review.clone()), b);
+                    let first = self.script(model, Duty::Review(review.clone()), b);
                     b.extend(model)
                         .action(dress(Action::scripted(&button.name, label, first)))
                         .done()?;

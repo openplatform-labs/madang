@@ -5,6 +5,9 @@ use mbase::{Dec, Error, Res, Round};
 use mkernel::script::{Expr, Find, Fold, Hop, Sign, Where};
 use mkernel::{Access, Domain, Op, Operand, Query, Tx, Value};
 
+/// Far more than anything costs, and small enough that the stock can go on with it.
+const MOST_UNSEEN: i64 = 999_999_999_999;
+
 impl Run<'_> {
     pub fn value(&mut self, tx: &mut Tx, expr: &Expr) -> Res<Value> {
         tx.count_step()?;
@@ -37,6 +40,16 @@ impl Run<'_> {
             Expr::Two(sign, left, right) => {
                 let (left, right) = (self.value(tx, left)?, self.value(tx, right)?);
                 two(*sign, left, right).map_err(|error| self.hide(error))?
+            }
+            Expr::Unseen {
+                sign,
+                amount,
+                by,
+                is_by_unseen,
+            } => {
+                let amount = number(&self.value(tx, amount)?)?;
+                let by = number(&self.value(tx, by)?)?;
+                Value::Dec(unseen(*sign, amount, by, *is_by_unseen)?)
             }
             Expr::Round(value, to) => {
                 let (value, to) = (self.value(tx, value)?, self.value(tx, to)?);
@@ -243,6 +256,24 @@ fn is_same(left: &Value, right: &Value) -> Res<bool> {
         return Ok(number(left)? == number(right)?);
     }
     Ok((left.is_empty() && right.is_empty()) || left == right)
+}
+
+/// No refusal here depends on the amount. One that would be too large stays at the limit.
+fn unseen(sign: Sign, amount: Dec, by: Dec, is_by_unseen: bool) -> Res<Dec> {
+    let is_bad = by.is_negative() || (sign == Sign::By && by.is_zero());
+    if is_bad && !is_by_unseen {
+        return Err(refuse(
+            "숨은 금액에는 0보다 작은 수를 쓰거나 0으로 나눌 수 없습니다.",
+        ));
+    }
+    let made = match sign {
+        Sign::Plus => amount.add(by),
+        Sign::Times => amount.mul(by),
+        Sign::By => amount.div(by),
+        _ => return Err(Error::Bug("not for an unseen amount".to_string())),
+    };
+    let most = Dec::from_int(MOST_UNSEEN)?;
+    Ok(made.map_or(most, |made| made.min(most)))
 }
 
 fn two(sign: Sign, left: Value, right: Value) -> Res<Value> {

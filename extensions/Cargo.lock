@@ -161,6 +161,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "manufacturing_file"
+version = "0.1.0"
+dependencies = [
+ "app_account",
+ "app_base",
+ "app_stock",
+ "app_valuation",
+ "mbase",
+ "mkernel",
+ "mpackage",
+ "mprogram",
+ "mui",
+]
+
+[[package]]
 name = "manufacturing_program"
 version = "0.1.0"
 dependencies = [

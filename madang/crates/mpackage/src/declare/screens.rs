@@ -7,7 +7,9 @@ use crate::read::{
     ButtonDecl, FormDecl, FormPart, InForm, InList, KindDecl, ListDecl, ListPart, Package, RuleKind,
 };
 use mkernel::Registry;
-use mui::{DialogView, Facet, FormView, Lines, ListView, Param, Screens, Section, Step, Tone};
+use mui::{
+    DialogSize, DialogView, Facet, FormView, Lines, ListView, Param, Screens, Section, Step, Tone,
+};
 
 const STAGES: [&str; 6] = ["crm", "sale", "purchase", "stock", "account", "base"];
 
@@ -290,6 +292,10 @@ impl Maker<'_> {
             let mut columns = Vec::new();
             for (place, label) in review.columns.iter().enumerate() {
                 columns.push(Param::text(&crate::run::cell(place), label).readonly());
+            }
+            // More than three would be cut off at the side.
+            if columns.len() > 3 {
+                view = view.size(DialogSize::Large);
             }
             view = view.param(Param::table(crate::run::TABLE, "확인할 것", columns));
         }

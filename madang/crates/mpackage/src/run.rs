@@ -36,10 +36,10 @@ pub fn run(tx: &mut Tx, script: &Script, ids: &[i64], args: &Vals) -> Res<Given>
                 tx.assign(&script.model, *id, field, value)?;
             }
         }
-        Duty::Review(name, review) => {
+        Duty::Review(review) => {
             run.about(one(ids)?);
             let args = run.review(tx, review)?;
-            let name = name.clone();
+            let name = review.name.clone();
             return Ok(Given::Outcome(Outcome::Dialog { name, args }));
         }
         Duty::Button(button) => {

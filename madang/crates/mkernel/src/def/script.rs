@@ -39,8 +39,8 @@ pub enum Duty {
     Default(Expr),
     /// The field and what it is.
     Compute(String, Expr),
-    /// Shows what a button will do. The name is that of the dialog.
-    Review(String, Review),
+    /// Shows what a button will do.
+    Review(Review),
     Button(Button),
     Seed {
         key: String,
@@ -59,6 +59,8 @@ pub struct Button {
 
 #[derive(Debug, Clone, Default)]
 pub struct Review {
+    /// The model and the button. It is the name of the dialog too.
+    pub name: String,
     pub rows: Vec<Rows>,
     pub watch: Vec<Expr>,
     pub asks: Vec<Ask>,
@@ -147,6 +149,13 @@ pub enum Expr {
     And(Box<Expr>, Box<Expr>),
     Or(Box<Expr>, Box<Expr>),
     Two(Sign, Box<Expr>, Box<Expr>),
+    /// An amount that the user must not see, on the left, with something else. It never fails because of that amount.
+    Unseen {
+        sign: Sign,
+        amount: Box<Expr>,
+        by: Box<Expr>,
+        is_by_unseen: bool,
+    },
     /// To digits, or to the unit of a currency.
     Round(Box<Expr>, Box<Expr>),
     Fold {

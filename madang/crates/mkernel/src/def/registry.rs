@@ -228,7 +228,13 @@ impl Registry {
     pub fn is_secret(&self, model: &str, field: &str) -> bool {
         let named = (model.to_string(), field.to_string());
         let has_groups = |def: &FieldDef| def.groups.is_some();
-        self.secrets.contains(&named) || self.field(model, field).is_ok_and(has_groups)
+        self.is_secret_model(model)
+            || self.secrets.contains(&named)
+            || self.field(model, field).is_ok_and(has_groups)
+    }
+
+    pub fn is_secret_model(&self, model: &str) -> bool {
+        self.secrets.contains(&(model.to_string(), String::new()))
     }
 
     pub fn models(&self) -> &[ModelDef] {

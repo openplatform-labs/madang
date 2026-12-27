@@ -89,7 +89,12 @@ impl Run<'_> {
                 shown.push(AskedRow::new(no, texts).cmd());
             }
         }
+        // Another record can have the same values, and another button can show the same. Neither has been agreed to.
         let mut watched = Vals::new();
+        watched.put("button", Value::Text(review.name.clone()));
+        if let Some((_, this)) = self.names.first() {
+            watched.put("record", this.clone());
+        }
         for (place, watch) in review.watch.iter().enumerate() {
             let value = self.value(tx, watch)?;
             watched.put(&place.to_string(), value);

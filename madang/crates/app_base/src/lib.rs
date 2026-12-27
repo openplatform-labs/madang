@@ -47,6 +47,7 @@ pub fn register(b: &mut Builder) -> Res<()> {
     unit::register(b)?;
     product::register(b)?;
     vendor::register(b)?;
+    b.secret_model(vendor::MODEL);
     pricelist::register(b)?;
     settings::register(b)
 }

@@ -53,6 +53,35 @@ fn nothing_goes_out_that_the_user_has_not_seen() {
     assert_eq!(shop.stock(), (9, 11_250));
 }
 
+/// The same goods, the same number, for the same partner: but nobody has looked at it.
+#[test]
+fn a_review_counts_only_for_its_record() {
+    let shop = shop(SAMPLES);
+    let gift = shop.gift;
+    let twin = shop.app.run(&Ctx::user(shop.clerk), |tx: &mut Tx| {
+        let line = vals! { "product_id" => shop.goods, "quantity" => 2 };
+        let lines = vec![mkernel::Cmd::Create(line)];
+        tx.create(
+            GIFT,
+            vals! { "partner_id" => shop.partner, "line_ids" => lines },
+        )
+    });
+    let twin = twin.unwrap();
+    let seen = shop.review();
+    let press = |id: i64| {
+        shop.app.run(&Ctx::user(shop.clerk), |tx: &mut Tx| {
+            tx.run_action(GIFT, "send_confirm", &[id], &seen)
+        })
+    };
+    assert_eq!(
+        refused(press(twin)),
+        "내용이 바뀌었습니다. 다시 확인하십시오."
+    );
+    assert_eq!(shop.stock(), (12, 15_000));
+    press(gift).unwrap();
+    assert_eq!(shop.stock(), (10, 12_500));
+}
+
 #[test]
 fn the_guards_see_every_way_to_write() {
     let shop = shop(SAMPLES);
