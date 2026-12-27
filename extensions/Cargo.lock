@@ -247,3 +247,14 @@ dependencies = [
  "mhttp",
  "mkernel",
 ]
+
+[[package]]
+name = "project_file"
+version = "0.1.0"
+dependencies = [
+ "mbase",
+ "mkernel",
+ "mpackage",
+ "mprogram",
+ "mui",
+]

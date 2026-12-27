@@ -1,0 +1,17 @@
+[package]
+name = "project_file"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+mbase = { path = "../../platform/crates/mbase" }
+mkernel = { path = "../../platform/crates/mkernel" }
+mui = { path = "../../platform/crates/mui" }
+mprogram = { path = "../../platform/crates/mprogram" }
+mpackage = { path = "../../platform/crates/mpackage" }

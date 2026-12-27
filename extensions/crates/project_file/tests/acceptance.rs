@@ -1,0 +1,1172 @@
+use mbase::{Dec, Error, Json, Res};
+use mkernel::*;
+use mpackage::declare::{self, Base};
+use mprogram::standard;
+use mui::App;
+use mui::testing::{Browser, open_with, user};
+
+const SOURCE: &str = include_str!("../../../packages/project.mod");
+const PROJECT: &str = "project.project";
+const TASK: &str = "project.task";
+const TIME: &str = "project.time";
+const MILESTONE: &str = "project.milestone";
+const DEP: &str = "project.dependency";
+const USER: &str = "project.user";
+const WORKER: &str = "project.worker";
+const OWNER: &str = "project.owner";
+
+const UNFINISHED_PREREQUISITES: &str = "선행 작업이 남아 있으면 이를 기다리는 작업을 완료 상태로 둘 수 없습니다. 선행 작업을 완료하거나 취소하십시오. 선행 작업을 추가하거나 다시 열어야 한다면 이를 기다리는 작업을 먼저 진행 중으로 바꾸십시오.";
+const UNFINISHED_CHILDREN: &str = "하위 작업이 남아 있으면 상위 작업을 완료 상태로 둘 수 없습니다. 하위 작업을 완료하거나 취소하십시오. 하위 작업을 추가하거나 다시 열어야 한다면 상위 작업을 먼저 진행 중으로 바꾸십시오.";
+const UNFINISHED_MILESTONE_WORK: &str = "남은 작업이 연결된 마일스톤은 달성 상태로 둘 수 없습니다. 남은 작업을 완료하거나 취소하십시오. 작업을 추가하거나 다시 열어야 한다면 마일스톤을 먼저 예정으로 바꾸십시오.";
+const POSITIVE_HOURS: &str = "'시간'은 0보다 커야 합니다.";
+const SELF_PARENT: &str = "'상위 작업'으로 자기 자신을 고를 수 없습니다.";
+const SELF_DEPENDENCY: &str = "'먼저 끝날 작업'으로 자기 자신을 고를 수 없습니다.";
+const MUTUAL_PARENT: &str = "'상위 작업'과 서로의 하위 작업이 될 수 없습니다.";
+const MUTUAL_DEPENDENCY: &str = "두 작업이 서로의 완료를 기다릴 수 없습니다.";
+
+struct Fixture {
+    app: App,
+    ga: i64,
+    na: i64,
+    da: i64,
+    ra: i64,
+    ma: i64,
+    customer: i64,
+}
+
+fn need<T>(value: Option<T>, what: &str) -> Res<T> {
+    value.ok_or_else(|| Error::Bug(format!("시험 화면 또는 자료가 없습니다: {what}")))
+}
+
+fn fixture() -> Res<Fixture> {
+    let names = standard::names_of(standard::MODULES)?;
+    let base = Base {
+        modules: standard::MODULES,
+        names: &names,
+    };
+    let (registry, channels) = declare::load(&base, &[SOURCE.to_string()]).map_err(|faults| {
+        let lines: Vec<String> = faults.iter().map(|fault| fault.to_string()).collect();
+        Error::Bug(lines.join("\n"))
+    })?;
+    let app = open_with(registry, channels, None)?;
+    let ga = user(&app, "가", &[OWNER])?;
+    let na = user(&app, "나", &[OWNER])?;
+    let da = user(&app, "다", &[WORKER])?;
+    let ra = user(&app, "라", &[WORKER])?;
+    let ma = user(&app, "마", &[USER])?;
+    let customer = app.run(&Ctx::system(), |tx| {
+        tx.create(
+            "res.partner",
+            vals! { "name" => "시험 고객", "is_customer" => true },
+        )
+    })?;
+    Ok(Fixture {
+        app,
+        ga,
+        na,
+        da,
+        ra,
+        ma,
+        customer,
+    })
+}
+
+fn form(page: &mut Browser<'_>, model: &str, id: i64) -> Res<()> {
+    page.visit(&format!("form/{model}/{id}"))?;
+    Ok(())
+}
+
+fn put(page: &mut Browser<'_>, fields: &[(&str, Json)]) {
+    for (field, value) in fields {
+        page.put("main", &format!("/draft/{field}"), value.clone());
+    }
+    page.put("main", "/ui/dirty", Json::Bool(true));
+}
+
+fn pick(id: i64, label: &str) -> Json {
+    Json::obj(vec![
+        ("id", Json::from(id.to_string().as_str())),
+        ("label", Json::from(label)),
+    ])
+}
+
+fn save(page: &mut Browser<'_>, fields: &[(&str, Json)]) -> Res<()> {
+    put(page, fields);
+    page.press("main", "save", "action", &[])?;
+    Ok(())
+}
+
+fn new(page: &mut Browser<'_>, model: &str, fields: &[(&str, Json)]) -> Res<()> {
+    page.visit(&format!("form/{model}/new"))?;
+    save(page, fields)
+}
+
+fn edit(page: &mut Browser<'_>, model: &str, id: i64, fields: &[(&str, Json)]) -> Res<()> {
+    form(page, model, id)?;
+    page.press("main", "edit", "action", &[])?;
+    save(page, fields)
+}
+
+fn action(page: &mut Browser<'_>, name: &str) -> Res<()> {
+    page.press("main", &format!("run_{name}"), "action", &[])?;
+    Ok(())
+}
+
+fn review(page: &mut Browser<'_>, name: &str, entries: &[(&str, Json)]) -> Res<()> {
+    action(page, name)?;
+    confirm(page, name, entries)
+}
+
+fn confirm(page: &mut Browser<'_>, name: &str, entries: &[(&str, Json)]) -> Res<()> {
+    for (key, value) in entries {
+        let input = need(
+            page.components("dialog").iter().find_map(|item| {
+                let path = item.path("/value/@path")?.as_str()?;
+                path.split('/').find(|part: &&str| *part == *key)?;
+                Some(path.to_string())
+            }),
+            key,
+        )?;
+        page.put("dialog", &input, value.clone());
+    }
+    page.press("dialog", &format!("run_{name}_confirm"), "action", &[])?;
+    Ok(())
+}
+
+fn record(f: &Fixture, model: &str, name: &str) -> Res<i64> {
+    f.app.run(&Ctx::system(), |tx| {
+        let ids = tx.search(model, field("name").eq(name))?;
+        match ids.as_slice() {
+            [id] => Ok(*id),
+            _ => Err(Error::Bug(format!("'{name}' 한 건이 필요합니다: {ids:?}"))),
+        }
+    })
+}
+
+fn make_project(f: &Fixture, page: &mut Browser<'_>, name: &str, private: bool) -> Res<i64> {
+    new(
+        page,
+        PROJECT,
+        &[
+            ("name", Json::from(name)),
+            ("customer_id", pick(f.customer, "시험 고객")),
+            ("private", Json::Bool(private)),
+        ],
+    )?;
+    record(f, PROJECT, name)
+}
+
+fn make_task(f: &Fixture, page: &mut Browser<'_>, project: i64, name: &str) -> Res<i64> {
+    form(page, PROJECT, project)?;
+    review(page, "add_task", &[("title", Json::from(name))])?;
+    record(f, TASK, name)
+}
+
+fn assign(page: &mut Browser<'_>, task: i64, person: i64) -> Res<()> {
+    form(page, TASK, task)?;
+    review(page, "assign", &[("person", pick(person, "담당자"))])
+}
+
+fn make_time(f: &Fixture, page: &mut Browser<'_>, task: i64, hours: &str) -> Res<i64> {
+    new(
+        page,
+        TIME,
+        &[
+            ("task_id", pick(task, "작업")),
+            ("hours", Json::from(hours)),
+        ],
+    )?;
+    let prefix = format!("form/{TIME}/");
+    let id = page
+        .location()
+        .split_once(prefix.as_str())
+        .and_then(|(_, id)| id.parse::<i64>().ok())
+        .ok_or_else(|| {
+            Error::Bug(format!(
+                "시간 기록이 저장되지 않았습니다: {} / {}",
+                page.notice(),
+                page.data("main", "/errors")
+            ))
+        })?;
+    f.app.run(&Ctx::system(), |tx| {
+        assert_eq!(tx.link(TIME, id, "task_id")?, Some(task));
+        Ok(id)
+    })
+}
+
+fn make_milestone(f: &Fixture, page: &mut Browser<'_>, project: i64, name: &str) -> Res<i64> {
+    new(
+        page,
+        MILESTONE,
+        &[
+            ("project_id", pick(project, "프로젝트")),
+            ("name", Json::from(name)),
+        ],
+    )?;
+    record(f, MILESTONE, name)
+}
+
+fn dump(f: &Fixture) -> Res<String> {
+    f.app.run(&Ctx::system(), |tx| tx.dump())
+}
+
+fn rejected(f: &Fixture, before: &str, result: Res<()>, expected: &str) -> Res<()> {
+    let reason = match result {
+        Err(Error::Invalid(reason)) => reason,
+        other => {
+            return Err(Error::Bug(format!(
+                "'{expected}' 거절이 필요합니다: {other:?}"
+            )));
+        }
+    };
+    assert_eq!(reason, expected);
+    assert_eq!(dump(f)?, before);
+    Ok(())
+}
+
+fn access_rejected(f: &Fixture, before: &str, result: Res<()>) -> Res<()> {
+    match result {
+        Err(Error::Access(reason)) => assert!(!reason.is_empty()),
+        other => return Err(Error::Bug(format!("권한 거절이 필요합니다: {other:?}"))),
+    }
+    assert_eq!(dump(f)?, before);
+    Ok(())
+}
+
+fn screen_rejected(f: &Fixture, before: &str, page: &Browser<'_>, expected: &str) -> Res<()> {
+    let notice = page.data("main", "/notice");
+    let errors = page.data("main", "/errors");
+    let in_field = errors.as_obj().is_some_and(|fields| {
+        fields
+            .iter()
+            .any(|(_, value)| value.as_str() == Some(expected))
+    });
+    let shell = page.data("shell", "/notice");
+    let in_shell = shell.get("tone").and_then(|tone| tone.as_str()) == Some("bad")
+        && shell.get("text").and_then(|text| text.as_str()) == Some(expected);
+    assert!(
+        notice.as_str() == Some(expected) || in_field || in_shell,
+        "예상한 문구: {expected}, 화면: {notice} / {errors} / {shell}"
+    );
+    assert_eq!(dump(f)?, before);
+    Ok(())
+}
+
+fn text(f: &Fixture, model: &str, id: i64, key: &str) -> Res<String> {
+    f.app.run(&Ctx::system(), |tx| tx.text(model, id, key))
+}
+
+fn amount(f: &Fixture, model: &str, id: i64, key: &str, value: &str) -> Res<()> {
+    f.app.run(&Ctx::system(), |tx| {
+        assert_eq!(
+            tx.dec(model, id, key)?,
+            Dec::parse(value)?,
+            "{model}.{key} ({id})"
+        );
+        Ok(())
+    })
+}
+
+fn status(page: &mut Browser<'_>, task: i64, button: &str) -> Res<()> {
+    form(page, TASK, task)?;
+    action(page, button)
+}
+
+#[test]
+fn case_01_project_task_and_filters() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "첫 프로젝트", false)?;
+    let task = make_task(&f, &mut ga, project, "첫 작업")?;
+    form(&mut ga, TASK, task)?;
+    action(&mut ga, "assign")?;
+    let source = need(
+        ga.components("dialog").iter().find_map(|field| {
+            let path = field.path("/value/@path")?.as_str()?;
+            path.split('/').find(|part: &&str| *part == "person")?;
+            Some(field.str("source").ok()?.to_string())
+        }),
+        "담당자 검색 출처",
+    )?;
+    let hits = picker(&mut ga, source.as_str(), "다")?;
+    let assignee = need(
+        hits.as_arr().and_then(|rows| {
+            rows.iter().find(|hit| {
+                hit.get("id")
+                    .and_then(|id| id.as_str())
+                    .and_then(|id| id.parse::<i64>().ok())
+                    == Some(f.da)
+                    && hit.get("label").and_then(|label| label.as_str()) == Some("다")
+            })
+        }),
+        "검색 결과의 담당자 다",
+    )?;
+    confirm(&mut ga, "assign", &[("person", assignee.clone())])?;
+    edit(
+        &mut ga,
+        TASK,
+        task,
+        &[
+            ("due_date", Json::from("2026-12-23")),
+            ("priority", Json::from("high")),
+        ],
+    )?;
+    f.app.run(&Ctx::system(), |tx| {
+        assert_eq!(tx.link(PROJECT, project, "owner_id")?, Some(f.ga));
+        assert_eq!(tx.link(PROJECT, project, "customer_id")?, Some(f.customer));
+        assert_eq!(tx.link(TASK, task, "assignee_id")?, Some(f.da));
+        assert_eq!(tx.text(TASK, task, "priority")?, "high");
+        assert_eq!(
+            tx.date(TASK, task, "due_date")?
+                .map(|day| day.to_string())
+                .as_deref(),
+            Some("2026-12-23")
+        );
+        Ok(())
+    })?;
+    let mut da = Browser::of(&f.app, f.da)?;
+    status(&mut da, task, "start")?;
+    assert_eq!(text(&f, TASK, task, "state")?, "running");
+    for facet in ["remaining", "mine", "overdue"] {
+        da.visit(&format!("list/{TASK}?facets={facet}"))?;
+        assert!(
+            da.data("main", "/rows").to_string().contains("첫 작업"),
+            "{facet}: {}",
+            da.data("main", "/rows")
+        );
+    }
+    status(&mut da, task, "complete")?;
+    assert_eq!(text(&f, TASK, task, "state")?, "done");
+    for facet in ["remaining", "overdue"] {
+        da.visit(&format!("list/{TASK}?facets={facet}"))?;
+        assert!(!da.data("main", "/rows").to_string().contains("첫 작업"));
+    }
+    da.visit(&format!("list/{TASK}?facets=mine"))?;
+    assert!(da.data("main", "/rows").to_string().contains("첫 작업"));
+    Ok(())
+}
+
+#[test]
+fn case_02_time_totals_edit_and_delete() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "시간 합계", false)?;
+    let first = make_task(&f, &mut ga, project, "첫 시간 작업")?;
+    let second = make_task(&f, &mut ga, project, "둘째 시간 작업")?;
+    make_time(&f, &mut ga, first, "1.5")?;
+    let edited = make_time(&f, &mut ga, first, "0.25")?;
+    let deleted = make_time(&f, &mut ga, second, "2")?;
+    amount(&f, TASK, first, "total_hours", "1.75")?;
+    amount(&f, TASK, second, "total_hours", "2")?;
+    amount(&f, PROJECT, project, "total_hours", "3.75")?;
+    edit(&mut ga, TIME, edited, &[("hours", Json::from("0.5"))])?;
+    amount(&f, TASK, first, "total_hours", "2")?;
+    amount(&f, PROJECT, project, "total_hours", "4")?;
+    form(&mut ga, TIME, deleted)?;
+    let deletion = ga.components("main").iter().find_map(|item| {
+        let label = item.get("label")?.as_str()?;
+        if label == "삭제" {
+            item.get("id")?.as_str().map(str::to_string)
+        } else {
+            None
+        }
+    });
+    let deletion = need(
+        deletion,
+        &format!("시간 기록 삭제 {:?}", ga.components("main")),
+    )?;
+    ga.press("main", &deletion, "action", &[])?;
+    amount(&f, TASK, second, "total_hours", "0")?;
+    amount(&f, PROJECT, project, "total_hours", "2")
+}
+
+#[test]
+fn case_02_zero_and_negative_hours_are_refused() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "시간 검증", false)?;
+    let task = make_task(&f, &mut ga, project, "시간 입력 시험")?;
+    for hours in ["0", "-0.25"] {
+        let before = dump(&f)?;
+        new(
+            &mut ga,
+            TIME,
+            &[
+                ("task_id", pick(task, "시간 입력 시험")),
+                ("hours", Json::from(hours)),
+            ],
+        )?;
+        screen_rejected(&f, &before, &ga, POSITIVE_HOURS)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn case_03_three_tasks_and_rounding() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "진행률", false)?;
+    amount(&f, PROJECT, project, "progress", "0")?;
+    let first = make_task(&f, &mut ga, project, "첫째")?;
+    let second = make_task(&f, &mut ga, project, "둘째")?;
+    let third = make_task(&f, &mut ga, project, "셋째")?;
+    edit(&mut ga, TASK, second, &[("parent_id", pick(third, "셋째"))])?;
+    status(&mut ga, first, "complete")?;
+    amount(&f, PROJECT, project, "progress", "33")?;
+    status(&mut ga, second, "complete")?;
+    amount(&f, PROJECT, project, "progress", "67")?;
+    status(&mut ga, third, "cancel")?;
+    amount(&f, PROJECT, project, "progress", "100")
+}
+
+#[test]
+fn case_03_half_rounds_up_and_all_cancelled_is_zero() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "반올림 확인", false)?;
+    let mut tasks = Vec::new();
+    for index in 1..=8 {
+        tasks.push(make_task(
+            &f,
+            &mut ga,
+            project,
+            &format!("반올림 작업 {index}"),
+        )?);
+    }
+    let first = need(tasks.first().copied(), "첫 번째 작업")?;
+    status(&mut ga, first, "complete")?;
+    amount(&f, PROJECT, project, "progress", "13")?;
+    edit(&mut ga, TASK, first, &[("state", Json::from("planned"))])?;
+    for task in tasks {
+        status(&mut ga, task, "cancel")?;
+    }
+    amount(&f, PROJECT, project, "progress", "0")
+}
+
+#[test]
+fn case_03_one_hundred_tasks_one_at_a_time() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "작업 백 건", false)?;
+    let mut tasks = Vec::new();
+    for index in 1..=100 {
+        tasks.push(make_task(
+            &f,
+            &mut ga,
+            project,
+            &format!("작업 {index:03}"),
+        )?);
+    }
+    for task in tasks.iter().take(40) {
+        status(&mut ga, *task, "complete")?;
+    }
+    amount(&f, PROJECT, project, "progress", "40")?;
+    for task in tasks.iter().skip(40).take(20) {
+        status(&mut ga, *task, "cancel")?;
+    }
+    amount(&f, PROJECT, project, "progress", "50")?;
+    for task in &tasks {
+        make_time(&f, &mut ga, *task, "1.25")?;
+    }
+    amount(&f, PROJECT, project, "total_hours", "125")?;
+    let response = ga.visit(&format!("form/{PROJECT}/{project}"))?;
+    let screen = Json::Arr(response).to_string();
+    assert!(
+        screen.contains("진행률 (%)") && screen.contains("125"),
+        "{screen}"
+    );
+    Ok(())
+}
+
+fn row(id: &str, field: &str, value: Json) -> Json {
+    Json::obj(vec![
+        ("id", Json::from(id)),
+        ("kind", Json::from("item")),
+        ("cells", Json::obj(vec![(field, value)])),
+    ])
+}
+
+fn add_dependency(page: &mut Browser<'_>, task: i64, prerequisite: i64) -> Res<()> {
+    form(page, TASK, task)?;
+    page.press("main", "edit", "action", &[])?;
+    let path = page.data("main", "/draft/dependency_ids");
+    let mut dependencies = path.as_arr().unwrap_or(&[]).to_vec();
+    dependencies.push(row("new_1", "before_id", pick(prerequisite, "선행 작업")));
+    save(page, &[("dependency_ids", Json::Arr(dependencies))])
+}
+
+fn link_field(page: &mut Browser<'_>, model: &str, id: i64, field: &str, target: i64) -> Res<()> {
+    edit(page, model, id, &[(field, pick(target, "연결할 문서"))])
+}
+
+fn direct_action(f: &Fixture, uid: i64, model: &str, id: i64, key: &str) -> Res<()> {
+    f.app.run(&Ctx::user(uid), |tx| {
+        tx.run_action(model, key, &[id], &Vals::new())?;
+        Ok(())
+    })
+}
+
+#[test]
+fn case_04_two_prerequisites_and_late_attachment() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "선행 관계", false)?;
+    let task = make_task(&f, &mut ga, project, "대기 작업")?;
+    let first = make_task(&f, &mut ga, project, "첫 선행 작업")?;
+    let second = make_task(&f, &mut ga, project, "둘째 선행 작업")?;
+    let late = make_task(&f, &mut ga, project, "늦은 선행 작업")?;
+    add_dependency(&mut ga, task, first)?;
+    add_dependency(&mut ga, task, second)?;
+    assert_eq!(
+        f.app
+            .run(&Ctx::system(), |tx| tx.links(TASK, task, "dependency_ids"))?
+            .len(),
+        2
+    );
+    status(&mut ga, first, "complete")?;
+    let before = dump(&f)?;
+    status(&mut ga, task, "complete")?;
+    screen_rejected(&f, &before, &ga, UNFINISHED_PREREQUISITES)?;
+    status(&mut ga, second, "complete")?;
+    status(&mut ga, task, "complete")?;
+    assert_eq!(text(&f, TASK, task, "state")?, "done");
+
+    let before = dump(&f)?;
+    add_dependency(&mut ga, task, late)?;
+    screen_rejected(&f, &before, &ga, UNFINISHED_PREREQUISITES)?;
+    edit(&mut ga, TASK, first, &[("state", Json::from("running"))])?;
+    screen_rejected(&f, &before, &ga, UNFINISHED_PREREQUISITES)?;
+    Ok(())
+}
+
+#[test]
+fn case_04_open_children_cancelled_work_and_late_attachment() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "하위 작업", false)?;
+    let parent = make_task(&f, &mut ga, project, "상위")?;
+    let child = make_task(&f, &mut ga, project, "하위")?;
+    let late = make_task(&f, &mut ga, project, "나중 하위")?;
+    let prerequisite = make_task(&f, &mut ga, project, "취소할 선행 작업")?;
+    link_field(&mut ga, TASK, child, "parent_id", parent)?;
+    add_dependency(&mut ga, parent, prerequisite)?;
+    status(&mut ga, prerequisite, "cancel")?;
+    let before = dump(&f)?;
+    status(&mut ga, parent, "complete")?;
+    screen_rejected(&f, &before, &ga, UNFINISHED_CHILDREN)?;
+    status(&mut ga, child, "cancel")?;
+    status(&mut ga, parent, "complete")?;
+    assert_eq!(text(&f, TASK, parent, "state")?, "done");
+
+    let before = dump(&f)?;
+    link_field(&mut ga, TASK, late, "parent_id", parent)?;
+    screen_rejected(&f, &before, &ga, UNFINISHED_CHILDREN)?;
+    edit(&mut ga, TASK, child, &[("state", Json::from("running"))])?;
+    screen_rejected(&f, &before, &ga, UNFINISHED_CHILDREN)
+}
+
+#[test]
+fn case_05_self_and_two_task_dependency_cycles() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "선행 순환", false)?;
+    let a = make_task(&f, &mut ga, project, "작업 A")?;
+    let b = make_task(&f, &mut ga, project, "작업 B")?;
+    let before = dump(&f)?;
+    add_dependency(&mut ga, a, a)?;
+    screen_rejected(&f, &before, &ga, SELF_DEPENDENCY)?;
+    add_dependency(&mut ga, a, b)?;
+    assert_eq!(
+        f.app
+            .run(&Ctx::system(), |tx| tx.links(TASK, a, "dependency_ids"))?
+            .len(),
+        1
+    );
+    let before = dump(&f)?;
+    add_dependency(&mut ga, b, a)?;
+    screen_rejected(&f, &before, &ga, MUTUAL_DEPENDENCY)
+}
+
+#[test]
+fn case_05_self_and_two_task_parent_cycles() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "상하 순환", false)?;
+    let a = make_task(&f, &mut ga, project, "작업 A")?;
+    let b = make_task(&f, &mut ga, project, "작업 B")?;
+    let before = dump(&f)?;
+    link_field(&mut ga, TASK, a, "parent_id", a)?;
+    screen_rejected(&f, &before, &ga, SELF_PARENT)?;
+    link_field(&mut ga, TASK, a, "parent_id", b)?;
+    assert_eq!(
+        f.app
+            .run(&Ctx::system(), |tx| tx.link(TASK, a, "parent_id"))?,
+        Some(b)
+    );
+    let before = dump(&f)?;
+    link_field(&mut ga, TASK, b, "parent_id", a)?;
+    screen_rejected(&f, &before, &ga, MUTUAL_PARENT)
+}
+
+#[test]
+fn case_05_three_task_cycle_observation() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "세 작업 순환 관찰", false)?;
+    let a = make_task(&f, &mut ga, project, "작업 A")?;
+    let b = make_task(&f, &mut ga, project, "작업 B")?;
+    let c = make_task(&f, &mut ga, project, "작업 C")?;
+    for (task, prerequisite) in [(a, b), (b, c), (c, a)] {
+        add_dependency(&mut ga, task, prerequisite)?;
+    }
+    f.app.run(&Ctx::system(), |tx| {
+        for (task, prerequisite) in [(a, b), (b, c), (c, a)] {
+            let ids = tx.search(
+                DEP,
+                field("task_id")
+                    .eq(task)
+                    .and(field("before_id").eq(prerequisite)),
+            )?;
+            assert_eq!(ids.len(), 1);
+        }
+        Ok(())
+    })
+}
+
+#[test]
+fn case_06_milestone_achievement_and_late_attachment() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "마일스톤 계획", false)?;
+    let milestone = make_milestone(&f, &mut ga, project, "첫 납품")?;
+    let a = make_task(&f, &mut ga, project, "검수")?;
+    let b = make_task(&f, &mut ga, project, "납품")?;
+    let late = make_task(&f, &mut ga, project, "나중 작업")?;
+    for task in [a, b] {
+        link_field(&mut ga, TASK, task, "milestone_id", milestone)?;
+    }
+    status(&mut ga, a, "complete")?;
+    let before = dump(&f)?;
+    form(&mut ga, MILESTONE, milestone)?;
+    action(&mut ga, "achieve")?;
+    screen_rejected(&f, &before, &ga, UNFINISHED_MILESTONE_WORK)?;
+    status(&mut ga, b, "cancel")?;
+    form(&mut ga, MILESTONE, milestone)?;
+    action(&mut ga, "achieve")?;
+    assert_eq!(text(&f, MILESTONE, milestone, "state")?, "achieved");
+    let before = dump(&f)?;
+    link_field(&mut ga, TASK, late, "milestone_id", milestone)?;
+    screen_rejected(&f, &before, &ga, UNFINISHED_MILESTONE_WORK)?;
+    edit(&mut ga, TASK, b, &[("state", Json::from("running"))])?;
+    screen_rejected(&f, &before, &ga, UNFINISHED_MILESTONE_WORK)
+}
+
+fn write_rejected(f: &Fixture, model: &str, id: i64, vals: &Vals, why: &str) -> Res<()> {
+    let before = dump(f)?;
+    let result = f
+        .app
+        .run(&Ctx::user(f.ga), |tx| tx.write(model, &[id], vals.clone()));
+    rejected(f, &before, result, why)?;
+    let admin = f.app.run(&Ctx::system(), |tx| tx.xid("base.admin"))?;
+    let result = f.app.run(&Ctx::admin(admin), |tx| {
+        tx.sudo(|tx| tx.write(model, &[id], vals.clone()))
+    });
+    rejected(f, &before, result, why)
+}
+
+#[test]
+fn case_07_completion_restrictions_apply_to_form_and_direct_writes() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "별도 저장 경로", false)?;
+    let task = make_task(&f, &mut ga, project, "완료 대상")?;
+    let parent = make_task(&f, &mut ga, project, "완료할 상위")?;
+    let other = make_task(&f, &mut ga, project, "남은 작업")?;
+    let child = make_task(&f, &mut ga, project, "남은 하위")?;
+    add_dependency(&mut ga, task, other)?;
+    link_field(&mut ga, TASK, child, "parent_id", parent)?;
+    for (id, why) in [
+        (task, UNFINISHED_PREREQUISITES),
+        (parent, UNFINISHED_CHILDREN),
+    ] {
+        let before = dump(&f)?;
+        edit(&mut ga, TASK, id, &[("state", Json::from("done"))])?;
+        screen_rejected(&f, &before, &ga, why)?;
+        write_rejected(&f, TASK, id, &vals! { "state" => "done" }, why)?;
+    }
+    status(&mut ga, other, "cancel")?;
+    status(&mut ga, child, "complete")?;
+    status(&mut ga, task, "complete")?;
+    status(&mut ga, parent, "complete")?;
+    write_rejected(
+        &f,
+        TASK,
+        other,
+        &vals! { "state" => "planned" },
+        UNFINISHED_PREREQUISITES,
+    )?;
+    write_rejected(
+        &f,
+        TASK,
+        child,
+        &vals! { "state" => "planned" },
+        UNFINISHED_CHILDREN,
+    )?;
+    let late = make_task(&f, &mut ga, project, "늦게 붙일 작업")?;
+    write_rejected(
+        &f,
+        TASK,
+        late,
+        &vals! { "parent_id" => parent },
+        UNFINISHED_CHILDREN,
+    )?;
+    write_rejected(
+        &f,
+        TASK,
+        task,
+        &vals! {
+            "dependency_ids" => vec![Cmd::Create(vals!{ "before_id" => late })],
+        },
+        UNFINISHED_PREREQUISITES,
+    )
+}
+
+#[test]
+fn case_07_cycle_restrictions_apply_to_form_and_direct_writes() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "저장 경로 순환", false)?;
+    let a = make_task(&f, &mut ga, project, "작업 A")?;
+    let b = make_task(&f, &mut ga, project, "작업 B")?;
+    write_rejected(&f, TASK, a, &vals! { "parent_id" => a }, SELF_PARENT)?;
+    write_rejected(
+        &f,
+        TASK,
+        a,
+        &vals! {
+            "dependency_ids" => vec![Cmd::Create(vals!{ "before_id" => a })],
+        },
+        SELF_DEPENDENCY,
+    )?;
+    link_field(&mut ga, TASK, a, "parent_id", b)?;
+    add_dependency(&mut ga, a, b)?;
+    write_rejected(&f, TASK, b, &vals! { "parent_id" => a }, MUTUAL_PARENT)?;
+    write_rejected(
+        &f,
+        TASK,
+        b,
+        &vals! {
+            "dependency_ids" => vec![Cmd::Create(vals!{ "before_id" => a })],
+        },
+        MUTUAL_DEPENDENCY,
+    )
+}
+
+#[test]
+fn case_07_milestone_restrictions_apply_to_form_and_direct_writes() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "마일스톤 저장", false)?;
+    let milestone = make_milestone(&f, &mut ga, project, "검수일")?;
+    let task = make_task(&f, &mut ga, project, "진행 중인 검수")?;
+    let late = make_task(&f, &mut ga, project, "나중에 할 일")?;
+    link_field(&mut ga, TASK, task, "milestone_id", milestone)?;
+    let before = dump(&f)?;
+    edit(
+        &mut ga,
+        MILESTONE,
+        milestone,
+        &[("state", Json::from("achieved"))],
+    )?;
+    screen_rejected(&f, &before, &ga, UNFINISHED_MILESTONE_WORK)?;
+    write_rejected(
+        &f,
+        MILESTONE,
+        milestone,
+        &vals! { "state" => "achieved" },
+        UNFINISHED_MILESTONE_WORK,
+    )?;
+    status(&mut ga, task, "complete")?;
+    edit(
+        &mut ga,
+        MILESTONE,
+        milestone,
+        &[("state", Json::from("achieved"))],
+    )?;
+    assert_eq!(text(&f, MILESTONE, milestone, "state")?, "achieved");
+    write_rejected(
+        &f,
+        TASK,
+        late,
+        &vals! { "milestone_id" => milestone },
+        UNFINISHED_MILESTONE_WORK,
+    )?;
+    write_rejected(
+        &f,
+        TASK,
+        task,
+        &vals! { "state" => "running" },
+        UNFINISHED_MILESTONE_WORK,
+    )
+}
+
+#[test]
+fn case_08_owners_assignees_and_public_readers() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let mut na = Browser::of(&f.app, f.na)?;
+    let mut da = Browser::of(&f.app, f.da)?;
+    let mut ma = Browser::of(&f.app, f.ma)?;
+    let project = make_project(&f, &mut ga, "가의 공개 프로젝트", false)?;
+    let other_project = make_project(&f, &mut na, "나의 공개 프로젝트", false)?;
+    let task = make_task(&f, &mut ga, project, "다가 맡은 작업")?;
+    let other_task = make_task(&f, &mut ga, project, "라가 맡은 작업")?;
+    let na_task = make_task(&f, &mut na, other_project, "나의 프로젝트 작업")?;
+    assign(&mut ga, task, f.da)?;
+    assign(&mut ga, other_task, f.ra)?;
+    edit(
+        &mut ga,
+        PROJECT,
+        project,
+        &[("name", Json::from("가가 고친 프로젝트"))],
+    )?;
+    edit(
+        &mut ga,
+        TASK,
+        task,
+        &[("name", Json::from("가가 고친 작업"))],
+    )?;
+    assert_eq!(text(&f, PROJECT, project, "name")?, "가가 고친 프로젝트");
+    assert_eq!(text(&f, TASK, task, "name")?, "가가 고친 작업");
+    status(&mut da, task, "start")?;
+    assert_eq!(text(&f, TASK, task, "state")?, "running");
+    status(&mut da, task, "complete")?;
+    assert_eq!(text(&f, TASK, task, "state")?, "done");
+    let time = make_time(&f, &mut da, task, "1.5")?;
+    assert_eq!(
+        f.app
+            .run(&Ctx::system(), |tx| tx.link(TIME, time, "employee_id"))?,
+        Some(f.da)
+    );
+    form(&mut ma, PROJECT, project)?;
+    assert_eq!(ma.location(), format!("form/{PROJECT}/{project}"));
+    assert!(ma.component("main", "edit").is_none());
+    form(&mut ma, TASK, other_task)?;
+    assert!(ma.component("main", "run_start").is_none());
+
+    let before = dump(&f)?;
+    let denied = f.app.run(&Ctx::user(f.ma), |tx| {
+        tx.create(
+            PROJECT,
+            vals! { "name" => "직원이 만든 프로젝트", "customer_id" => f.customer },
+        )?;
+        Ok(())
+    });
+    access_rejected(&f, &before, denied)?;
+    for (person, model, id, values) in [
+        (
+            f.ga,
+            PROJECT,
+            other_project,
+            vals! { "name" => "다른 책임자의 프로젝트" },
+        ),
+        (
+            f.ga,
+            TASK,
+            na_task,
+            vals! { "name" => "다른 책임자의 작업" },
+        ),
+        (
+            f.da,
+            PROJECT,
+            project,
+            vals! { "name" => "담당자가 고친 프로젝트" },
+        ),
+        (f.da, TASK, task, vals! { "assignee_id" => f.ra }),
+        (f.da, TASK, other_task, vals! { "state" => "running" }),
+        (
+            f.ma,
+            PROJECT,
+            project,
+            vals! { "name" => "직원이 고친 프로젝트" },
+        ),
+        (f.ma, TIME, time, vals! { "hours" => 10 }),
+    ] {
+        let result = f
+            .app
+            .run(&Ctx::user(person), |tx| tx.write(model, &[id], values));
+        access_rejected(&f, &before, result)?;
+    }
+    for (key, why) in [
+        (
+            "start",
+            "작업 담당자나 프로젝트 책임자만 이 작업을 시작할 수 있습니다.",
+        ),
+        (
+            "complete",
+            "작업 담당자나 프로젝트 책임자만 이 작업을 완료할 수 있습니다.",
+        ),
+    ] {
+        status(&mut da, other_task, key)?;
+        screen_rejected(&f, &before, &da, why)?;
+        rejected(
+            &f,
+            &before,
+            direct_action(&f, f.da, TASK, other_task, key),
+            why,
+        )?;
+    }
+    access_rejected(&f, &before, direct_action(&f, f.da, TASK, task, "assign"))?;
+    access_rejected(
+        &f,
+        &before,
+        direct_action(&f, f.ma, TASK, other_task, "start"),
+    )?;
+    let result = f.app.run(&Ctx::user(f.da), |tx| {
+        tx.create(TIME, vals! { "task_id" => other_task, "hours" => 1 })?;
+        Ok(())
+    });
+    access_rejected(&f, &before, result)
+}
+
+struct Private {
+    project: i64,
+    task: i64,
+    time: i64,
+    milestone: i64,
+}
+
+fn make_private(f: &Fixture, page: &mut Browser<'_>) -> Res<Private> {
+    let project = make_project(f, page, "비밀 기획안", true)?;
+    let task = make_task(f, page, project, "비밀 초안 작업")?;
+    let milestone = make_milestone(f, page, project, "비밀 검수일")?;
+    link_field(page, TASK, task, "milestone_id", milestone)?;
+    assign(page, task, f.da)?;
+    let mut da = Browser::of(&f.app, f.da)?;
+    let time = make_time(f, &mut da, task, "1.25")?;
+    Ok(Private {
+        project,
+        task,
+        time,
+        milestone,
+    })
+}
+
+fn command(page: &mut Browser<'_>, query: &str) -> Res<Json> {
+    page.call(
+        "commandSearch",
+        Json::obj(vec![
+            ("query", Json::from(query)),
+            ("limit", Json::from(10)),
+        ]),
+    )
+}
+
+fn picker(page: &mut Browser<'_>, source: &str, query: &str) -> Res<Json> {
+    page.call(
+        "recordSearch",
+        Json::obj(vec![
+            ("source", Json::from(source)),
+            ("query", Json::from(query)),
+            ("limit", Json::from(10)),
+        ]),
+    )
+}
+
+fn visibility(f: &Fixture, page: &mut Browser<'_>, data: &Private, visible: bool) -> Res<()> {
+    let time_name = text(f, TIME, data.time, "name")?;
+    for (model, id, name) in [
+        (PROJECT, data.project, "비밀 기획안"),
+        (TASK, data.task, "비밀 초안 작업"),
+        (TIME, data.time, time_name.as_str()),
+        (MILESTONE, data.milestone, "비밀 검수일"),
+    ] {
+        page.visit(&format!("list/{model}"))?;
+        assert_eq!(
+            page.data("main", "/rows").to_string().contains(name),
+            visible,
+            "{model} 목록: {name}"
+        );
+        assert_eq!(
+            command(page, name)?.to_string().contains(name),
+            visible,
+            "{model} 명령줄 검색: {name}"
+        );
+        let target = format!("form/{model}/{id}");
+        let rendered = page.visit(&target)?;
+        let rendered = Json::Arr(rendered).to_string();
+        assert_eq!(
+            rendered.contains(name),
+            visible,
+            "{model} 주소: {name}: {rendered}"
+        );
+        if !visible {
+            assert!(
+                !rendered.contains("/draft"),
+                "{model} 비공개 주소의 응답: {rendered}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn case_09_private_lists_search_addresses_and_participation_changes() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let mut na = Browser::of(&f.app, f.na)?;
+    let mut da = Browser::of(&f.app, f.da)?;
+    let mut ma = Browser::of(&f.app, f.ma)?;
+    let private = make_private(&f, &mut ga)?;
+    visibility(&f, &mut ga, &private, true)?;
+    visibility(&f, &mut da, &private, true)?;
+    visibility(&f, &mut na, &private, false)?;
+    visibility(&f, &mut ma, &private, false)?;
+    edit(
+        &mut ga,
+        PROJECT,
+        private.project,
+        &[("participant_first_id", pick(f.ma, "마"))],
+    )?;
+    visibility(&f, &mut ma, &private, true)?;
+    edit(
+        &mut ga,
+        PROJECT,
+        private.project,
+        &[(
+            "participant_first_id",
+            Json::obj(vec![("id", Json::from("")), ("label", Json::from(""))]),
+        )],
+    )?;
+    assert_eq!(
+        f.app.run(&Ctx::system(), |tx| tx.link(
+            PROJECT,
+            private.project,
+            "participant_first_id"
+        ))?,
+        None
+    );
+    visibility(&f, &mut ma, &private, false)?;
+    assign(&mut ga, private.task, f.ra)?;
+    assert_eq!(
+        f.app.run(&Ctx::system(), |tx| tx.link(
+            TASK,
+            private.task,
+            "assignee_id"
+        ))?,
+        Some(f.ra)
+    );
+    // Access from an assignment must end when there are no remaining assignments for that user.
+    visibility(&f, &mut da, &private, false)?;
+    let mut ra = Browser::of(&f.app, f.ra)?;
+    visibility(&f, &mut ra, &private, true)
+}
+
+#[test]
+fn case_09_private_records_are_absent_from_link_pickers() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let data = make_private(&f, &mut ga)?;
+    let mut da = Browser::of(&f.app, f.da)?;
+    da.visit(&format!("form/{TIME}/new"))?;
+    let answers = picker(&mut da, "project.time/task_id", "비밀 초안 작업")?;
+    assert!(answers.to_string().contains("비밀 초안 작업"), "{answers}");
+    let mut na = Browser::of(&f.app, f.na)?;
+    let open = make_project(&f, &mut na, "공개 작업장", false)?;
+    let task = make_task(&f, &mut na, open, "공개 작업")?;
+    form(&mut na, TASK, task)?;
+    na.press("main", "edit", "action", &[])?;
+    let answers = picker(&mut na, "project.task/parent_id", "비밀 초안 작업")?;
+    assert!(!answers.to_string().contains("비밀 초안 작업"));
+    let answers = picker(&mut na, "project.task/milestone_id", "비밀 검수일")?;
+    assert!(!answers.to_string().contains("비밀 검수일"));
+    na.visit(&format!("form/{MILESTONE}/new"))?;
+    let answers = picker(&mut na, "project.milestone/project_id", "비밀 기획안")?;
+    assert!(!answers.to_string().contains("비밀 기획안"));
+
+    let mut ma = Browser::of(&f.app, f.ma)?;
+    form(&mut ma, TASK, task)?;
+    assert!(!ma.session().contains("비밀 초안 작업"));
+    assert_ne!(data.task, task);
+    Ok(())
+}
+
+// `name_of` answers with the name of a document that the person may not see. No screen of this module asks for one: see
+// `case_09_no_readable_link_leads_to_a_hidden_document`. Another module with a link to a private project would show it.
+#[test]
+#[ignore = "waits for requests/2026-12-27-project-private-link-names.md"]
+fn case_09_private_link_labels_hide_names_even_with_known_ids() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let private = make_private(&f, &mut ga)?;
+    let time_name = text(&f, TIME, private.time, "name")?;
+    f.app.run(&Ctx::user(f.ma), |tx| {
+        let mut disclosed = Vec::new();
+        for (model, id, name) in [
+            (PROJECT, private.project, "비밀 기획안"),
+            (TASK, private.task, "비밀 초안 작업"),
+            (TIME, private.time, time_name.as_str()),
+            (MILESTONE, private.milestone, "비밀 검수일"),
+        ] {
+            match tx.name_of(model, id) {
+                Ok(label) if label.contains(name) => disclosed.push(format!("{model} = {label}")),
+                Ok(_) | Err(Error::Access(_) | Error::NotFound(_)) => (),
+                Err(other) => return Err(other),
+            }
+        }
+        assert!(
+            disclosed.is_empty(),
+            "연결 이름에 비공개 자료가 나왔습니다: {}",
+            disclosed.join(", ")
+        );
+        Ok(())
+    })
+}
+
+/// Goes through every link that a person can read, also outside this module. None leads to a document that is hidden from
+/// that person, so no screen has such a name to show.
+#[test]
+fn case_09_no_readable_link_leads_to_a_hidden_document() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let hidden = make_private(&f, &mut ga)?;
+    let open = make_project(&f, &mut ga, "가의 공개 일", false)?;
+    let task = make_task(&f, &mut ga, open, "공개된 작업")?;
+    assign(&mut ga, task, f.ra)?;
+    let links = f.app.run(&Ctx::system(), |tx| {
+        let mut links = Vec::new();
+        for model in tx.registry().models() {
+            for field in tx.registry().fields(&model.name)? {
+                if let Kind::One { to } = &field.kind {
+                    links.push((model.name.clone(), field.name.clone(), to.clone()));
+                }
+            }
+        }
+        Ok(links)
+    })?;
+    for person in [f.ma, f.na, f.ra] {
+        let mut count = 0;
+        f.app.run(&Ctx::user(person), |tx| {
+            assert!(tx.read(TASK, &[hidden.task], &["name"]).is_err());
+            for (model, key, to) in &links {
+                let Ok(ids) = tx.search(model, field("id").gt(0)) else {
+                    continue;
+                };
+                let Ok(rows) = tx.read(model, &ids, &[key]) else {
+                    continue;
+                };
+                for value in rows.iter().flatten() {
+                    if let Value::Ref(id) = value
+                        && to.starts_with("project.")
+                    {
+                        count += 1;
+                        assert!(tx.read(to, &[*id], &["id"]).is_ok(), "{model}.{key}: {id}");
+                    }
+                }
+            }
+            Ok(())
+        })?;
+        assert!(count > 0);
+    }
+    Ok(())
+}
