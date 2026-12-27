@@ -122,6 +122,8 @@ pub struct Item {
     pub groups: Vec<String>,
     pub is_internal: bool,
     pub hides_zero: bool,
+    /// See `Item::page`.
+    pub is_page: bool,
 }
 
 /// The sums below the lines.
@@ -505,6 +507,7 @@ impl Item {
             groups: Vec::new(),
             is_internal: false,
             hides_zero: false,
+            is_page: false,
         }
     }
 
@@ -520,12 +523,20 @@ impl Item {
         self
     }
 
+    /// The field has an A2UI page that only shows something, and it is drawn here. Whoever writes the field has to make sure
+    /// that nothing in it does or fetches anything.
+    pub fn page(mut self) -> Item {
+        self.is_page = true;
+        self
+    }
+
     pub fn label(mut self, label: &str) -> Item {
         self.label = label.to_string();
         self
     }
 
-    /// `InputKind::Email` or `InputKind::Tel` for a text field.
+    /// `InputKind::Email` or `InputKind::Tel` for a text field, and `InputKind::File` for one with any number of lines, which
+    /// gets the text of a file as it is.
     pub fn input(mut self, kind: InputKind) -> Item {
         self.input = Some(kind);
         self

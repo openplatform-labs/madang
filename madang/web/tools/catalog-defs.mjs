@@ -175,7 +175,7 @@ export const COMPONENTS = {
     checkable: true,
     props: {
       label: S('이름.', must),
-      kind: pick(['text', 'multiline', 'number', 'money', 'date', 'datetime', 'select', 'check', 'email', 'tel', 'password', 'currentPassword'],
+      kind: pick(['text', 'multiline', 'number', 'money', 'date', 'datetime', 'select', 'check', 'email', 'tel', 'password', 'currentPassword', 'file'],
         '기본 text. number와 money의 값은 Decimal, date는 "2026-12-24", datetime은 회사 시간대의 "2026-12-24T14:30", check는 boolean, 나머지는 문자열. password는 새로 정하는 비밀번호, currentPassword는 확인을 위해 묻는 지금 비밀번호.'),
       value: V('string | boolean', '값.', bothMust),
       options: V('Option[]', 'select의 선택지.'),

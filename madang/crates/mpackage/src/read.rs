@@ -57,6 +57,16 @@ pub struct Package {
     pub rules: Vec<RuleDecl>,
     /// A2UI, as it stands in the file.
     pub about: String,
+    /// The administrator has switched the module off. Its documents can be read, and what guards them goes on.
+    pub is_off: bool,
+}
+
+impl Package {
+    /// Whether it writes when others change something. Switched off, it would leave its documents behind.
+    pub fn reacts(&self) -> bool {
+        let mut rules = self.rules.iter();
+        rules.any(|rule| matches!(rule.what, RuleKind::React(..)))
+    }
 }
 
 #[derive(Debug, Clone, Default)]

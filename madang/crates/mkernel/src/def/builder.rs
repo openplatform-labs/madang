@@ -3,7 +3,7 @@ use super::field::Field;
 use super::offer::{Arg, Offer};
 use super::registry::Registry;
 use super::rules::{GroupSpec, RuleSpec, Sequence};
-use super::script::{Batch, Script, Start};
+use super::script::{Batch, Court, Judge, Script, Start};
 use super::spec::{BatchFn, ComputeSpec, ModelSpec, RecordFn, SeedFn, UniqueSpec};
 use crate::domain::Domain;
 use mbase::Res;
@@ -22,6 +22,7 @@ pub struct Builder {
     pub(crate) scripts: Vec<Script>,
     pub(crate) offers: BTreeMap<String, Offer>,
     pub(crate) secrets: BTreeSet<(String, String)>,
+    pub(crate) court: Court,
     pub(crate) problems: Vec<String>,
     /// Takes what is declared on a model that doesn't exist.
     lost: ModelSpec,
@@ -108,6 +109,11 @@ impl Builder {
     pub fn script(&mut self, script: Script) -> usize {
         self.scripts.push(script);
         self.scripts.len().saturating_sub(1)
+    }
+
+    /// Lets actions ask whether files of modules would fit.
+    pub fn judge(&mut self, judge: Judge) {
+        self.court = Court(Some(judge));
     }
 
     /// Lets scripts call a function of this module.

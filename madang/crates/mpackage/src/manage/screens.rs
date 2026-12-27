@@ -1,0 +1,129 @@
+//! The page of the modules. It says who made a module and what it may do in its own words, not in those of the module.
+
+use super::*;
+use crate::store::{IN_USE, STOPPED};
+use mui::*;
+
+const STAGE: &str = "modules";
+
+pub(super) fn admin(s: &mut Screens) {
+    s.stage(STAGE, "모듈", StageIcon::Module);
+    let tones = [
+        (WAITING, Tone::Warn),
+        (IN_USE, Tone::Good),
+        (STOPPED, Tone::Bad),
+    ];
+    s.tones(MODEL, "state", &tones);
+    s.tones(MODEL, "wish", &[(REMOVE, Tone::Bad), (INSTALL, Tone::Info)]);
+    s.list(
+        ListView::new(MODEL, "모듈")
+            .stage(STAGE)
+            .groups(&[ADMINS])
+            .columns(&["label", "state", "wish", "version", "maker"])
+            .column(Column::new("summary").hide_narrow())
+            .facet(Facet::new("in_use", "사용 중", field("state").eq(IN_USE)))
+            .facet(Facet::new("stopped", "중지", field("state").eq(STOPPED)))
+            .facet(Facet::new(
+                "waiting",
+                "허락 필요",
+                field("state").eq(WAITING),
+            ))
+            .facet(Facet::new(
+                "builtin",
+                "기본 모듈",
+                field("state").eq(BUILTIN),
+            ))
+            .facet(Facet::new(
+                "wish",
+                "다시 시작하면 적용",
+                field("wish").is_set(),
+            ))
+            .new_button("모듈 올리기")
+            .not_searched()
+            .empty("모듈이 없습니다."),
+    );
+    let form = FormView::new(MODEL)
+        .no_copy()
+        .no_delete()
+        .facts(&["state", "version", "maker"])
+        .next("restart")
+        .next("install")
+        .next("start")
+        .next("stop")
+        .warning_with(
+            Tone::Info,
+            "아직 적용되지 않았습니다. 마당을 다시 시작하면 적용됩니다.",
+            field("wish").is_set(),
+            "restart",
+        )
+        .warning(
+            Tone::Bad,
+            "하지 못했습니다. 아래에 까닭이 있습니다. 모듈은 전과 같습니다.",
+            field("trouble").is_set(),
+        )
+        .warning(
+            Tone::Warn,
+            "누가 만들었는지 마당이 확인하지 못했습니다. 허락하면 아래의 권한으로 재고와 장부를 바꿀 수 있습니다.",
+            field("state").eq(WAITING),
+        )
+        .warning(
+            Tone::Info,
+            "중지한 모듈입니다. 있던 문서는 읽을 수 있고, 그 문서를 지키는 규칙은 계속 돕니다.",
+            field("state").eq(STOPPED),
+        );
+    let form = form
+        .section(
+            Section::new("file", "올릴 파일")
+                .when(field("name").is_empty())
+                .item(Item::new("text").input(InputKind::File).wide()),
+        )
+        .section(
+            Section::new("trouble", "하지 못한 까닭")
+                .when(field("trouble").is_set())
+                .item(Item::new("trouble").wide()),
+        )
+        .section(
+            Section::new("main", "모듈")
+                .when(field("name").is_set())
+                .item(Item::new("summary").wide())
+                .fields(&["wish", "name", "maker", "version"]),
+        )
+        .section(
+            Section::new("permissions", "필요한 권한")
+                .note("마당이 파일의 머리에서 읽은 것입니다. 여기에 없는 것은 하지 못합니다.")
+                .when(field("permissions").is_set())
+                .item(Item::new("permissions").wide()),
+        )
+        .section(
+            Section::new("about", "제작자의 소개")
+                .when(field("about").is_set())
+                .item(Item::new("about").page()),
+        )
+        .section(
+            Section::new("proof", "파일")
+                .when(field("sha256").is_set())
+                .item(Item::new("sha256").wide())
+                .fields(&["allowed_by", "allowed_at"]),
+        );
+    s.form(form);
+    s.button(MODEL, "restart", Button::new().icon(Icon::Refresh));
+    s.button(MODEL, "install", Button::new().icon(Icon::Check));
+    s.button(MODEL, "remove", Button::new().icon(Icon::Trash).danger());
+    s.stat(
+        Stat::computed("modules.wishes", "적용할 모듈", wishes)
+            .stage(STAGE)
+            .groups(&[ADMINS])
+            .first(),
+    );
+}
+
+fn wishes(tx: &mut Tx) -> Res<Option<StatValue>> {
+    let count = tx.count(MODEL, field("wish").is_set())?;
+    Ok((count > 0).then(|| StatValue {
+        text: format!("{count}개"),
+        note: "마당을 다시 시작하면 적용됩니다.".to_string(),
+        tone: Tone::Warn,
+        location: format!("list/{MODEL}?facets=wish"),
+        ..StatValue::default()
+    }))
+}

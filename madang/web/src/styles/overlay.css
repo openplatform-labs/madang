@@ -25,7 +25,7 @@
 
 .m-toasts { flex: 0 1 auto; min-width: 0; margin-block: 5px; }
 .m-toast { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 3px 4px 3px 12px; line-height: 18px; border-radius: var(--radius); background: light-dark(#17222f, #dfe7ef); color: light-dark(#f4f7fa, #17222f); animation: m-rise 160ms ease-out; }
-.m-toast p { flex: 1; padding-top: 0; }
+.m-toast p { flex: 1; padding-top: 0; white-space: pre-line; }
 @media screen and (max-width: 480px) { /* there is room for the message or for the command line */
   .m-top:has(.m-toast) .m-user, .m-top:has(.m-command:focus-within) .m-toasts { display: none; }
   .m-toasts:has(.m-toast) { flex: 1 1 0; }

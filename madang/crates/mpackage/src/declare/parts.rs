@@ -25,7 +25,10 @@ pub fn sketch(package: &Package, b: &mut Builder) -> Res<()> {
     for model in &package.models {
         let mut fields = Vec::new();
         for field in &model.fields {
-            fields.push((field.name.clone(), plain(field)));
+            fields.push((
+                field.name.clone(),
+                plain(field, is_out_of_reach(package, model)),
+            ));
         }
         add(model, fields, b).done()?;
     }
@@ -49,8 +52,13 @@ fn pairs(owned: &[(String, String)]) -> Vec<(&str, &str)> {
         .collect()
 }
 
+/// Whether nobody can fill the field in: the screens that a module adds to those of others go when it is switched off.
+fn is_out_of_reach(package: &Package, model: &ModelDecl) -> bool {
+    package.is_off && !model.is_new
+}
+
 /// The field without what an expression says.
-fn plain(decl: &FieldDecl) -> Field {
+fn plain(decl: &FieldDecl, is_out_of_reach: bool) -> Field {
     let label = decl.label.as_str();
     let mut field = match &decl.kind {
         KindDecl::Text => text(label),
@@ -72,6 +80,7 @@ fn plain(decl: &FieldDecl) -> Field {
     };
     for mark in &decl.marks {
         field = match mark.as_str() {
+            "required" if is_out_of_reach => field,
             "required" => field.required(),
             "readonly" => field.readonly(),
             "no_copy" => field.no_copy(),
@@ -152,8 +161,19 @@ pub fn declare(package: &Package, reg: &Registry, b: &mut Builder, faults: &mut 
         }
         for allow in &model.allows {
             for (letters, domain) in faults.keep(maker.allow(model, allow)).unwrap_or_default() {
-                builder = builder.permit(&allow.group, &letters, domain);
+                let letters = if package.is_off {
+                    letters.replace(['c', 'u', 'd'], "")
+                } else {
+                    letters
+                };
+                if !letters.is_empty() {
+                    builder = builder.permit(&allow.group, &letters, domain);
+                }
             }
+        }
+        // An administrator may have given rights of his own.
+        if package.is_off && model.is_new {
+            builder = builder.restrict("cud", Domain::Nothing);
         }
         for (letters, test) in &model.only {
             let domain = maker.checker(Mode::Full).domain(Some(test), &model.name);
@@ -169,7 +189,9 @@ pub fn declare(package: &Package, reg: &Registry, b: &mut Builder, faults: &mut 
     }
     for rule in &package.rules {
         faults.rule = rule.title.clone();
-        maker.rule(rule, b, faults)?;
+        if !(package.is_off && matches!(rule.what, RuleKind::Button(_))) {
+            maker.rule(rule, b, faults)?;
+        }
     }
     Ok(())
 }
@@ -194,7 +216,7 @@ impl<'p> Maker<'p> {
     }
 
     fn field(&self, model: &ModelDecl, decl: &FieldDecl, b: &mut Builder) -> Got<Field> {
-        let mut field = plain(decl);
+        let mut field = plain(decl, is_out_of_reach(self.package, model));
         let sort = self
             .checker(Mode::Full)
             .sort(decl.line, &model.name, &decl.name)?;

@@ -7,6 +7,8 @@ import {notes, requiredMark} from '../kit/parts.js';
 const NATIVE = {date: 'date', datetime: 'datetime-local', email: 'email', tel: 'tel', password: 'password', currentPassword: 'password'};
 const AUTOCOMPLETE = {password: 'new-password', currentPassword: 'current-password'};
 
+const MOST = 256 * 1024;
+
 export class InputField extends MElement {
   static tagName = 'm-input-field';
   static properties = {_text: {state: true}, _focused: {state: true}, _problem: {state: true}, _bare: {state: true}};
@@ -49,6 +51,20 @@ export class InputField extends MElement {
     this.fire('onChange');
   }
 
+  /** Hands over the text of a file exactly as it is, so that its sum stays the same. */
+  async take(file) {
+    this._problem = undefined;
+    if (!file) return this.choose('');
+    try {
+      if (file.size > MOST) throw new RangeError();
+      const text = new TextDecoder('utf-8', {fatal: true, ignoreBOM: true}).decode(await file.arrayBuffer());
+      this.choose(text);
+    } catch (error) {
+      this.choose('');
+      this._problem = error instanceof RangeError ? '파일은 256 KiB까지 올릴 수 있습니다.' : '글로 된 파일이 아닙니다.';
+    }
+  }
+
   choose(value) {
     this.before = this.p.value;
     this.edit('value', value);
@@ -79,6 +95,10 @@ export class InputField extends MElement {
   renderControl({id, describedBy, invalid}) {
     const {p, kind} = this;
     const value = String(p.value ?? '');
+    if (kind === 'file') {
+      return html`<input class="m-input" type="file" id=${id} ?disabled=${p.readonly} aria-required=${p.required ? 'true' : nothing} aria-invalid=${invalid}
+        aria-describedby=${describedBy} @change=${e => void this.take(e.target.files?.[0])}>`;
+    }
     if (kind === 'select') {
       const options = p.options ?? [];
       const known = options.some(o => o.value === value);

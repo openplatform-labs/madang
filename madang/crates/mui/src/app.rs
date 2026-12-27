@@ -197,6 +197,11 @@ impl App {
         lock(&self.shared.db).run(ctx, work)
     }
 
+    /// Writes all data into one file, and gives back when it is complete. The files can be copied then.
+    pub fn checkpoint(&self) -> Res<()> {
+        lock(&self.shared.db).checkpoint()
+    }
+
     /// The text for `res.users.password`. It takes a moment, so don't call it within `run`.
     pub fn hash(&self, password: &str) -> Res<String> {
         check_new(password)?;

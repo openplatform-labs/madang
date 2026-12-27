@@ -23,7 +23,8 @@ fn put(folder: &Path, text: &str) -> String {
 
 fn start(folder: &Path, wanted: &[&str]) -> Res<Loaded> {
     let names = standard::names_of(standard::MODULES)?;
-    assert_eq!(names.len(), standard::MODULES.len());
+    // All but the page of the modules, which nothing builds on.
+    assert_eq!(names.len() + 1, standard::MODULES.len());
     let base = Base {
         modules: standard::MODULES,
         names: &names,

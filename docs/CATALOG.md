@@ -173,7 +173,7 @@ X-Madang: 1
 |---|---|---|---|
 | `id` | `string` | 필수 |  |
 | `label` | `string` | 필수 |  |
-| `icon` | `"today" \| "lead" \| "sale" \| "purchase" \| "stock" \| "ledger" \| "base" \| "users" \| "sync" \| "company"` | 필수 |  |
+| `icon` | `"today" \| "lead" \| "sale" \| "purchase" \| "stock" \| "ledger" \| "base" \| "users" \| "sync" \| "company" \| "module"` | 필수 |  |
 | `location` | `string` | 필수 | 열 화면의 location. |
 | `count` | `integer` |  | 처리할 건수. 0이거나 없으면 표시하지 않는다. |
 | `children` | `(RailLeaf \| RailGroup)[]` |  | 현재 단계일 때만 펼쳐진다. |
@@ -720,7 +720,7 @@ X-Madang: 1
 | property | 값 | | 설명 |
 |---|---|---|---|
 | `label` | 문자열 | 필수 | 이름. |
-| `kind` | `text`, `multiline`, `number`, `money`, `date`, `datetime`, `select`, `check`, `email`, `tel`, `password`, `currentPassword` |  | 기본 text. number와 money의 값은 Decimal, date는 "2026-12-24", datetime은 회사 시간대의 "2026-12-24T14:30", check는 boolean, 나머지는 문자열. password는 새로 정하는 비밀번호, currentPassword는 확인을 위해 묻는 지금 비밀번호. |
+| `kind` | `text`, `multiline`, `number`, `money`, `date`, `datetime`, `select`, `check`, `email`, `tel`, `password`, `currentPassword`, `file` |  | 기본 text. number와 money의 값은 Decimal, date는 "2026-12-24", datetime은 회사 시간대의 "2026-12-24T14:30", check는 boolean, 나머지는 문자열. password는 새로 정하는 비밀번호, currentPassword는 확인을 위해 묻는 지금 비밀번호. |
 | `value` | `string \| boolean` | 필수, 양방향 | 값. |
 | `options` | `Option[]` |  | select의 선택지. |
 | `suffix` | 문자열 |  | 값 뒤의 단위. 예: "원", "%". |

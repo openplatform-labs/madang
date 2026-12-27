@@ -6,7 +6,7 @@ use super::kept::{Kept, KeptTable, Made};
 use super::order;
 use super::sheet::{Entry, Sheet, Table};
 use super::wire::malformed;
-use crate::a2ui::LineKind;
+use crate::a2ui::{InputKind, LineKind};
 use mbase::{Error, Json, Res};
 use mkernel::{Cmd, Kind, Tx, Vals, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -152,7 +152,11 @@ fn field(tx: &mut Tx, entry: &Entry, kept: &Kept, sent: &Json, changes: &mut Cha
         changes.refuse(entry.label());
         return Ok(());
     }
-    let value = cells::read(tx, entry.at.field, &entry.item.suffix, sent);
+    let value = if entry.item.input == Some(InputKind::File) {
+        cells::read_file(sent)
+    } else {
+        cells::read(tx, entry.at.field, &entry.item.suffix, sent)
+    };
     changes.set(Where::Field(path.clone()), value, sent)
 }
 

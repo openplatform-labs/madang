@@ -14,7 +14,8 @@ use mui::{
 const STAGES: [&str; 6] = ["crm", "sale", "purchase", "stock", "account", "base"];
 
 pub fn declare(package: &Package, reg: &Registry, s: &mut Screens, faults: &mut Faults) {
-    for menu in &package.menus {
+    let menus = package.menus.iter().filter(|_| !package.is_off);
+    for menu in menus {
         faults.rule = format!("menu {}", menu.name);
         if !STAGES.contains(&menu.stage.as_str()) {
             faults.add(menu.line, &format!("{}: 없는 단계입니다.", menu.stage));
@@ -31,7 +32,9 @@ pub fn declare(package: &Package, reg: &Registry, s: &mut Screens, faults: &mut 
         maker.form(form, s, faults);
     }
     for rule in &package.rules {
-        if let RuleKind::Button(button) = &rule.what {
+        if let RuleKind::Button(button) = &rule.what
+            && !package.is_off
+        {
             faults.rule = rule.title.clone();
             maker.dialog(&rule.model, button, s);
         }
@@ -97,15 +100,16 @@ impl Maker<'_> {
             if !self.package.menus.iter().any(|menu| menu.name == decl.menu) {
                 faults.add(decl.line, &format!("{}: 없는 메뉴입니다.", decl.menu));
             }
-            let menu = key(self.package, &decl.menu);
-            let mut view = ListView::new(&decl.model, &decl.title)
-                .stage(&menu)
-                .no_new_button();
+            let mut view = ListView::new(&decl.model, &decl.title).no_new_button();
+            // Without a stage it isn't on the rail, but the way back from a document still leads to it.
+            if !self.package.is_off {
+                view = view.stage(&key(self.package, &decl.menu));
+            }
             for part in &decl.parts {
                 view = self.in_list(view, decl, part, &filters, faults);
             }
             s.list(view);
-        } else {
+        } else if !self.package.is_off {
             s.change_list(&decl.model, |view: ListView| {
                 let mut view = view;
                 for part in &decl.parts {
@@ -163,6 +167,7 @@ impl Maker<'_> {
                     None => view,
                 }
             }
+            InList::Todo(_) | InList::New(_) if self.package.is_off => view,
             InList::Todo(name) => {
                 faults.keep(known(name));
                 view.todo(name)
@@ -188,7 +193,10 @@ impl Maker<'_> {
             s.change_form(&decl.model, |view: FormView| {
                 let mut view = view;
                 for part in &decl.parts {
-                    view = self.in_form(view, &decl.model, part, faults);
+                    // Switched off, only the way to its documents stays.
+                    if !self.package.is_off || matches!(part.what, InForm::Step(..)) {
+                        view = self.in_form(view, &decl.model, part, faults);
+                    }
                 }
                 view
             });
@@ -203,7 +211,9 @@ impl Maker<'_> {
         faults: &mut Faults,
     ) -> FormView {
         let line = part.line;
-        let view = if part.after.is_empty() {
+        // What it would stand behind may be gone.
+        let is_loose = self.package.is_off && !self.checker(Mode::User).has_made(model);
+        let view = if part.after.is_empty() || is_loose {
             view
         } else {
             view.after(&part.after)
@@ -226,6 +236,7 @@ impl Maker<'_> {
                 faults.keep(self.paths(line, model, paths));
                 view.facts(&names(paths))
             }
+            InForm::Next(_) if self.package.is_off => view,
             InForm::Next(buttons) => {
                 let mut view = view;
                 for name in buttons {

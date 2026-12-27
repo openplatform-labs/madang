@@ -8,6 +8,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 #[derive(Debug, Clone, Default)]
 pub struct StopFlag {
     raised: Arc<AtomicBool>,
+    /// The one that this is a part of.
+    above: Option<Arc<AtomicBool>>,
 }
 
 impl StopFlag {
@@ -15,12 +17,21 @@ impl StopFlag {
         StopFlag::default()
     }
 
+    /// One that is also raised whenever this one is, but not the other way round. For a server that starts again.
+    pub fn below(&self) -> StopFlag {
+        StopFlag {
+            raised: Arc::default(),
+            above: Some(Arc::clone(&self.raised)),
+        }
+    }
+
     pub fn stop(&self) {
         self.raised.store(true, Ordering::SeqCst);
     }
 
     pub fn is_stopped(&self) -> bool {
-        self.raised.load(Ordering::SeqCst)
+        let is_raised = |flag: &Arc<AtomicBool>| flag.load(Ordering::SeqCst);
+        is_raised(&self.raised) || self.above.as_ref().is_some_and(is_raised)
     }
 
     /// Stops when `input` ends, which for stdin is when the parent process is gone. With `/dev/null` that is at once.

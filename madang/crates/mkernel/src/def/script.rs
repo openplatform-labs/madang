@@ -8,9 +8,24 @@ use crate::tx::Tx;
 use crate::vals::Vals;
 use crate::value::Value;
 use mbase::Res;
+use std::fmt;
 
 /// Gets the records and the arguments of an action, as far as there are some.
 pub type ScriptFn = fn(&mut Tx, &Script, &[i64], &Vals) -> Res<Given>;
+
+/// Says whether files of modules would fit together in this program, each with whether it is switched off. Only the program
+/// knows, since it has the modules that they build on.
+pub type Judge = Box<dyn Fn(&[(String, bool)]) -> Res<()> + Send + Sync>;
+
+/// A place for a `Judge`. Without one no file fits.
+#[derive(Default)]
+pub(crate) struct Court(pub Option<Judge>);
+
+impl fmt::Debug for Court {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Court({})", self.0.is_some())
+    }
+}
 
 /// What a script gives back.
 #[derive(Debug, Clone, PartialEq)]

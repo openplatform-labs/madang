@@ -84,9 +84,13 @@ impl Faults {
 
 /// All of them in one error, one on each line.
 pub fn refuse(faults: &[Fault]) -> Error {
-    let lines: Vec<String> = faults.iter().map(|fault| fault.to_string()).collect();
     Error::Invalid(format!(
         "모듈에 문제가 있어 시작하지 않습니다.\n{}",
-        lines.join("\n")
+        lines(faults)
     ))
+}
+
+pub fn lines(faults: &[Fault]) -> String {
+    let lines: Vec<String> = faults.iter().map(|fault| fault.to_string()).collect();
+    lines.join("\n")
 }

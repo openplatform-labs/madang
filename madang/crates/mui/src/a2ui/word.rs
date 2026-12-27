@@ -75,6 +75,7 @@ words! {
         Users = "users",
         Sync = "sync",
         Company = "company",
+        Module = "module",
     }
     /// The icon on a button.
     Icon {
@@ -114,6 +115,7 @@ words! {
         Tel = "tel",
         Password = "password",
         CurrentPassword = "currentPassword",
+        File = "file",
     }
     /// The column of a table.
     CellKind {

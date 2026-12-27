@@ -5,9 +5,10 @@ use crate::{first_start, serve, standard};
 use mbase::platform::{log, spawn_named};
 use mbase::{Clock, Error, Res};
 use mhttp::{Assets, Request, Server, StopFlag};
-use mkernel::{Db, Tx};
+use mkernel::{Ctx, Db, Tx};
 use mpackage::declare::Base;
-use mpackage::store::{self, Loaded};
+use mpackage::manage;
+use mpackage::store::{self, Loaded, Undo};
 use mui::{App, Elsewhere, Module, Rules};
 use std::env::{self, VarError};
 use std::io::{self, Write};
@@ -57,8 +58,67 @@ impl Program {
         }
     }
 
-    /// First what can fail without a trace: a wrong option or a port in use must not leave a new data folder behind.
+    /// Starts, and starts again whenever the administrator has changed the modules. If the new start fails, the files become
+    /// what they were, so that the work can go on.
     fn serve(&self, config: &Config) -> Res<()> {
+        let folder = Path::new(&config.data);
+        let mut config = config.clone();
+        let stop = StopFlag::new();
+        let mut is_first = true;
+        let mut undo: Option<Undo> = None;
+        let mut failed: Option<String> = None;
+        loop {
+            let started = match self.start(&config, failed.as_deref()) {
+                Ok(started) => started,
+                Err(error) => {
+                    let Some(before) = undo.take() else {
+                        return Err(error);
+                    };
+                    for line in error.to_string().lines() {
+                        log("error", line);
+                    }
+                    log("error", "going back to the modules from before");
+                    before.restore(folder)?;
+                    failed = Some(error.user_message());
+                    continue;
+                }
+            };
+            if is_first && config.stops_with_stdin {
+                stop.stop_at_end(io::stdin())?;
+            }
+            is_first = false;
+            // The next start gets the same ports, and no permission from the command line: the administrator may have
+            // deleted that module by then.
+            config.approved.clear();
+            config.office.port = started.office.address().port();
+            if let (Some(door), Some(server)) = (&mut config.admin, &started.admin) {
+                door.port = server.address().port();
+            }
+            let has_just_settled = undo.take().is_some() || failed.take().is_some();
+            let app = started.app.admin();
+            // From before the program was stopped.
+            if !has_just_settled {
+                undo = manage::settle(&app, folder)?;
+            }
+            if undo.is_none() {
+                let round = stop.below();
+                started.run(&config, &round)?;
+                if stop.is_stopped() || !manage::wants_restart(&app)? {
+                    log("info", "stopped");
+                    return Ok(());
+                }
+                log("info", "starting again for the modules");
+                undo = manage::settle(&app, folder)?;
+            } else {
+                drop(started);
+            }
+            // The data folder is free once nobody has the ledger any more.
+            drop(app);
+        }
+    }
+
+    /// First what can fail without a trace: a wrong option or a port in use must not leave a new data folder behind.
+    fn start(&self, config: &Config, failed: Option<&str>) -> Res<Started> {
         let assets = Assets::load(&config.assets)?.with_page("index.html")?;
         let folder = Path::new(&config.data);
         let loaded = self.load(folder, &config.approved)?;
@@ -68,14 +128,14 @@ impl Program {
             .admin
             .as_ref()
             .and_then(|door| way("관리 창구로", door));
-        let admin_server = match &config.admin {
+        let admin = match &config.admin {
             Some(door) => Some(Server::bind(
                 serve::settings(door),
                 Assets::load(&config.assets)?.with_page("admin.html")?,
             )?),
             None => None,
         };
-        let server = Server::bind(serve::settings(&config.office), assets)?;
+        let office = Server::bind(serve::settings(&config.office), assets)?;
         loaded.approvals.save(folder)?;
         let db = match Db::open(folder, loaded.registry, Clock::system()) {
             Ok(db) => db,
@@ -92,35 +152,11 @@ impl Program {
             password.as_deref(),
             config.wants_demo.then_some(self.demo),
         )?;
-        let stop = StopFlag::new();
-        if config.stops_with_stdin {
-            stop.stop_at_end(io::stdin())?;
-        }
-        warn_if_open(&config.office, "");
-        let mut admin_thread = None;
-        let (tell, told) = channel();
-        if let (Some(server), Some(door)) = (admin_server, &config.admin) {
-            warn_if_open(door, "the administration: ");
-            let address = server.address();
-            admin_thread = Some(start_admin(server, app.admin(), &stop, tell)?);
-            log("info", &format!("administration at http://{address}/"));
-        }
-        log("info", &format!("ready at http://{}/", server.address()));
-        let answer = move |request: Request| serve::answer(&app, &request);
-        let ended = server.run(Box::new(answer), &stop);
-        // If this one has failed, the other must not go on alone.
-        stop.stop();
-        if let Some(thread) = admin_thread
-            && thread.join().is_err()
-        {
-            return Err(Error::Bug("the administration has failed".to_string()));
-        }
-        ended?;
-        if let Ok(error) = told.try_recv() {
-            return Err(error);
-        }
-        log("info", "stopped");
-        Ok(())
+        let own = standard::builtins(&self.modules)?;
+        app.run(&Ctx::system(), |tx| {
+            manage::tell(tx, &own, &loaded.files, failed)
+        })?;
+        Ok(Started { app, office, admin })
     }
 
     /// The modules of the program and those of the data folder, before anybody touches the data.
@@ -152,6 +188,48 @@ impl Program {
     }
 }
 
+/// Ready to answer.
+struct Started {
+    app: App,
+    office: Server,
+    admin: Option<Server>,
+}
+
+impl Started {
+    /// Answers until `stop`.
+    fn run(self, config: &Config, stop: &StopFlag) -> Res<()> {
+        let app = self.app;
+        warn_if_open(&config.office, "");
+        let mut admin_thread = None;
+        let (tell, told) = channel();
+        if let (Some(server), Some(door)) = (self.admin, &config.admin) {
+            warn_if_open(door, "the administration: ");
+            let address = server.address();
+            admin_thread = Some(start_admin(server, app.admin(), stop, tell)?);
+            log("info", &format!("administration at http://{address}/"));
+        }
+        log(
+            "info",
+            &format!("ready at http://{}/", self.office.address()),
+        );
+        let round = stop.clone();
+        let answer = move |request: Request| serve::answer(&app, &request, &round);
+        let ended = self.office.run(Box::new(answer), stop);
+        // If this one has failed, the other must not go on alone.
+        stop.stop();
+        if let Some(thread) = admin_thread
+            && thread.join().is_err()
+        {
+            return Err(Error::Bug("the administration has failed".to_string()));
+        }
+        ended?;
+        match told.try_recv() {
+            Ok(error) => Err(error),
+            Err(_) => Ok(()),
+        }
+    }
+}
+
 fn way(label: &str, door: &Door) -> Option<Elsewhere> {
     door.url.as_ref().map(|url| Elsewhere {
         label: label.to_string(),
@@ -178,7 +256,8 @@ fn start_admin(
 ) -> Res<JoinHandle<()>> {
     let stop = stop.clone();
     let thread = spawn_named("admin", FRONT_STACK_BYTES, move || {
-        let answer = move |request: Request| serve::answer(&app, &request);
+        let round = stop.clone();
+        let answer = move |request: Request| serve::answer(&app, &request, &round);
         if let Err(error) = server.run(Box::new(answer), &stop) {
             let _ = tell.send(error);
         }

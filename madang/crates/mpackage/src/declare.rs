@@ -7,9 +7,10 @@ mod names;
 mod parts;
 mod screens;
 
-use crate::fault::{Fault, Faults};
+use crate::fault::{Fault, Faults, lines};
 use crate::read::{Package, reaches, read};
-use mbase::Res;
+use mbase::{Error, Res};
+use mkernel::script::Judge;
 use mkernel::{Builder, Registry};
 use mui::{Channels, Module, Screens};
 use std::collections::BTreeSet;
@@ -20,6 +21,9 @@ pub struct Base<'m> {
     /// Their names, as `needs` gives them.
     pub names: &'m [&'m str],
 }
+
+/// Why a module can't be switched off.
+pub const REACTS: &str = "다른 문서가 바뀌면 따라 적는 규칙이 있어 중지할 수 없습니다. 중지한 동안의 변화가 이 모듈의 문서에서 빠집니다.";
 
 pub type Found<T> = Result<T, Vec<Fault>>;
 
@@ -36,7 +40,13 @@ pub fn declare(base: &Base<'_>, packages: &[Package]) -> Found<(Registry, Channe
         Ok(())
     }))?;
     let mut faults = Vec::new();
+    for package in packages.iter().filter(|it| it.is_off && it.reacts()) {
+        let mut own = Faults::of(&package.head.name);
+        own.add(package.head.line, REACTS);
+        faults.extend(own.list);
+    }
     let registry = mui::declare_models(base.modules, |b: &mut Builder| {
+        b.judge(judge(base));
         for package in packages {
             let mut own = Faults::of(&package.head.name);
             parts::declare(package, &sketch, b, &mut own)?;
@@ -59,6 +69,30 @@ pub fn declare(base: &Base<'_>, packages: &[Package]) -> Found<(Registry, Channe
         return Err(faults);
     }
     Ok((registry, whole(channels)?))
+}
+
+/// Declares the files once more, on nothing, to see whether that would work.
+fn judge(base: &Base<'_>) -> Judge {
+    let modules = base.modules.to_vec();
+    let names: Vec<String> = base.names.iter().map(|name| name.to_string()).collect();
+    Box::new(move |files: &[(String, bool)]| {
+        let names: Vec<&str> = names.iter().map(|name| name.as_str()).collect();
+        let base = Base {
+            modules: &modules,
+            names: &names,
+        };
+        let texts: Vec<String> = files.iter().map(|(text, _)| text.clone()).collect();
+        let tried = read_all(&texts).and_then(|packages| {
+            let mut packages = packages;
+            for (package, (_, is_off)) in packages.iter_mut().zip(files) {
+                package.is_off = *is_off;
+            }
+            declare(&base, &sort(&base, packages)?)
+        });
+        tried
+            .map(|_| ())
+            .map_err(|faults| Error::Invalid(lines(&faults)))
+    })
 }
 
 /// What only the program itself has noticed. It names the place, but not the line.

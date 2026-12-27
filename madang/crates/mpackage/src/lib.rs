@@ -4,6 +4,7 @@ pub mod about;
 pub mod check;
 pub mod declare;
 pub mod fault;
+pub mod manage;
 pub mod parse;
 pub mod read;
 pub mod run;

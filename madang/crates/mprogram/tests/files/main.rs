@@ -13,6 +13,8 @@ mod common;
 #[cfg(test)]
 mod load;
 #[cfg(test)]
+mod manage;
+#[cfg(test)]
 mod rules;
 #[cfg(test)]
 mod store;

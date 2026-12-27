@@ -5,7 +5,7 @@ use super::field::{DefaultSpec, OnDelete};
 use super::kind::Kind;
 use super::offer::Offer;
 use super::rules::{GroupSpec, RuleSpec, Sequence};
-use super::script::{Batch, Script, Start};
+use super::script::{Batch, Court, Script, Start};
 use super::spec::{BatchFn, InverseFn, RecordFn};
 use crate::domain::Domain;
 use mbase::{Error, Res};
@@ -37,6 +37,7 @@ pub struct Registry {
     pub(crate) offers: BTreeMap<String, Offer>,
     /// See `Builder::secret`. By model and field.
     pub(crate) secrets: BTreeSet<(String, String)>,
+    pub(crate) court: Court,
 }
 
 #[derive(Debug)]
@@ -217,6 +218,14 @@ impl Registry {
             .get(name)
             .and_then(|no| self.models.get(no.0))
             .ok_or_else(|| Error::Bug(format!("there is no model {name}")))
+    }
+
+    /// Refuses files of modules that would not fit together in this program. See `Judge`.
+    pub fn would_fit(&self, files: &[(String, bool)]) -> Res<()> {
+        match &self.court.0 {
+            Some(judge) => judge(files),
+            None => Err(Error::Bug("the program takes no files".to_string())),
+        }
     }
 
     /// What a module offers to scripts under this name.

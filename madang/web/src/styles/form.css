@@ -5,6 +5,7 @@
 }
 select.m-input { padding-inline: 5px 4px; } /* browsers add 4px before the text */
 input.m-input { height: 34px; }
+input.m-input[type='file'] { height: auto; padding-block: 6px; }
 textarea.m-input { display: block; min-height: 58px; resize: vertical; field-sizing: content; }
 .m-input:focus, .m-record:focus-within { border-color: var(--indigo); outline: 1px solid var(--indigo); outline-offset: 0; }
 .m-input[aria-invalid='true'], .m-record:has([aria-invalid='true']) { border-color: var(--bad); box-shadow: inset 0 -2px 0 var(--bad); }

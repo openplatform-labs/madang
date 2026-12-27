@@ -276,6 +276,8 @@ fn a_clerk_sees_what_waits() -> Res<()> {
 | 다른 문서의 일부인 줄의 목록 | `ListView::opens("move_id")`. 줄을 누르면 그 줄이 아니라 그것이 든 문서가 열린다 |
 | 묶기 | `.group_by(&["state", "date:month"])`. 날짜에는 `day`, `week`, `month`, `quarter`, `year`를 붙인다 |
 | 틀린 칸에 표시하기 | 제약, `unique`, 행동의 오류를 그 필드의 이름으로 시작한다: `"'할인율'은 100까지입니다."`. 폼에서는 그 칸에, 대화상자에서는 이름이 같은 답에 표시되고 커서가 간다. 품목 표의 열이면 표에 표시되고, `"'상품'을 고르십시오."`처럼 비어 있다는 말이면 그것이 빈 줄의 칸에 표시된다. `Param::table`의 열이면 표에 표시된다. 그 이름이 두 곳에 있거나 화면에 없으면 위쪽에만 보인다 |
+| 파일을 골라 그 글을 넣는 칸(UTF-8, 256 KiB까지) | `Item::new("text").input(InputKind::File)`. 필드는 여러 줄 글이다. 글자 하나 바꾸지 않고 받는다 |
+| 필드에 든 A2UI 화면을 그 자리에 그리기 | `Item::new("about").page()`. 보이기만 하는 부품인지는 필드를 적는 쪽이 검사한다 |
 | 저장한 뒤에는 못 고치는 칸 | `Item::new("code").once()` |
 | 카드 보드 | `BoardView::by("stage_id")`. 표에서 `.due()`인 날짜는 카드의 `.badges(..)`에서도 남은 날로 보인다. 옮겼을 때 할 일은 `Moves::Write`(필드 쓰기), `Moves::action`, `Moves::each` |
 | 차트 | `ChartView::bar("date:month").sum("total").series("state")`. 막대 아래에 이름이 다 들어가지 않으면 화면이 막대를 눕힌다. 기간이 아닌 것에는 `line`을 쓰지 않는다 |

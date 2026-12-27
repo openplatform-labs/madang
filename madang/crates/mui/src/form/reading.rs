@@ -157,8 +157,9 @@ fn leave_out(tx: &mut Tx, sheet: &Sheet, id: i64, look: &mut Look) -> Res<()> {
 }
 
 pub fn framed(ui: &mut Ui, section: &views::Section, children: Vec<Id>, look: &Look) -> Id {
+    let has_page = section.items.iter().any(|item| item.is_page);
     let mut frame = Section::new(children)
-        .columns(2usize)
+        .columns(if has_page { 1usize } else { 2 })
         .screen_only(look.internal_sections.contains(&section.id));
     if !section.title.is_empty() {
         frame = frame.title(section.title.as_str());
@@ -206,6 +207,10 @@ fn field(
             return Ok(Some(ui.add(path, field)));
         }
         _ => {}
+    }
+    if entry.item.is_page {
+        let text = tx.text(model, id, path)?;
+        return Ok(ui.embed(path, &text));
     }
     // A box without its tick is as empty as an input without a word.
     let is_unticked = entry.at.field.kind == Kind::Bool && !tx.flag(model, id, path)?;

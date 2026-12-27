@@ -1,0 +1,357 @@
+//! The page of the modules: what the administrator asks for there, and what the next start makes of it.
+use crate::common::{GIFT, SAMPLES, changed};
+use mbase::{Clock, DateTime, Json, Res};
+use mkernel::{Ctx, Db, Domain, Outcome, Tx, Vals, field, vals};
+use mpackage::declare::Base;
+use mpackage::manage::{self, MODEL};
+use mpackage::store::{self, FOLDER};
+use mprogram::{first_start, standard};
+use mui::testing::{Browser, HASH_ROUNDS, user};
+use mui::{App, Rules};
+use std::fs;
+use std::path::PathBuf;
+
+const NOW: i64 = 1_798_070_400;
+
+struct Place {
+    folder: PathBuf,
+    app: Option<App>,
+}
+
+impl Place {
+    fn new(name: &str) -> Place {
+        let folder = PathBuf::from(format!("{}/manage-{name}", env!("CARGO_TARGET_TMPDIR")));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).unwrap();
+        let mut place = Place { folder, app: None };
+        place.start(None).unwrap();
+        user(place.app(), "root", &["base.user", "base.system"]).unwrap();
+        place
+    }
+
+    /// As the program does it.
+    fn start(&mut self, failed: Option<&str>) -> Res<()> {
+        self.app = None;
+        let names = standard::names_of(standard::MODULES)?;
+        let base = Base {
+            modules: standard::MODULES,
+            names: &names,
+        };
+        let loaded = store::load(&base, &self.folder, &[])?;
+        loaded.approvals.save(&self.folder)?;
+        let clock = || DateTime::from_secs(NOW).map(Clock::fixed);
+        let db = Db::open(&self.folder, loaded.registry, clock()?)?;
+        let rules = Rules {
+            hash_rounds: HASH_ROUNDS,
+            ..Rules::default()
+        };
+        let app = App::new(db, loaded.channels, clock()?, rules);
+        first_start::prepare(&app, &self.folder, Some("a long password"), None)?;
+        let own = standard::builtins(standard::MODULES)?;
+        app.run(&Ctx::system(), |tx| {
+            manage::tell(tx, &own, &loaded.files, failed)
+        })?;
+        self.app = Some(app);
+        Ok(())
+    }
+
+    /// Carries the wishes out and starts again.
+    fn again(&mut self) {
+        let undo = manage::settle(self.app(), &self.folder).unwrap();
+        if undo.is_some() {
+            self.start(None).unwrap();
+        }
+    }
+
+    fn app(&self) -> &App {
+        self.app.as_ref().unwrap()
+    }
+
+    fn see<T, F: FnOnce(&mut Tx) -> Res<T>>(&self, look: F) -> T {
+        self.app().run(&Ctx::system(), look).unwrap()
+    }
+
+    fn root(&self) -> i64 {
+        self.see(|tx| Ok(tx.find("res.users", field("login").eq("root"))?.unwrap()))
+    }
+
+    fn upload(&self, text: &str) -> Res<i64> {
+        self.app().run(&Ctx::admin(self.root()), |tx| {
+            tx.create(MODEL, vals! { "text" => text })
+        })
+    }
+
+    fn id(&self, name: &str) -> i64 {
+        self.see(|tx| Ok(tx.find(MODEL, field("name").eq(name))?.unwrap()))
+    }
+
+    fn press(&self, id: i64, action: &str) -> Res<Outcome> {
+        self.app().run(&Ctx::admin(self.root()), |tx| {
+            tx.run_action(MODEL, action, &[id], &Vals::new())
+        })
+    }
+
+    fn told(&self, id: i64, path: &str) -> String {
+        self.see(|tx| tx.text(MODEL, id, path))
+    }
+
+    /// With the samples in use.
+    fn with_samples(name: &str) -> (Place, i64) {
+        let mut place = Place::new(name);
+        let id = place.upload(SAMPLES).unwrap();
+        place.press(id, "install").unwrap();
+        place.again();
+        assert_eq!(place.told(id, "state"), "on");
+        (place, id)
+    }
+
+    fn gift(&self) -> i64 {
+        self.see(|tx| {
+            let partner = tx.create("res.partner", vals! { "name" => "견본 손님" })?;
+            tx.create(GIFT, vals! { "partner_id" => partner })
+        })
+    }
+
+    fn file(&self) -> PathBuf {
+        self.folder.join(FOLDER).join("samples.mod")
+    }
+}
+
+fn refusal<T: std::fmt::Debug>(result: Res<T>) -> String {
+    result.unwrap_err().user_message()
+}
+
+#[test]
+fn a_module_comes_in_works_rests_works_again_and_goes() {
+    let mut place = Place::new("life");
+    assert_eq!(place.told(place.id("app_stock"), "state"), "builtin");
+    let id = place.upload(SAMPLES).unwrap();
+    assert_eq!(place.told(id, "state"), "waiting");
+    assert!(
+        place
+            .told(id, "permissions")
+            .contains("입출고를 만들고 완료함")
+    );
+    // Nothing is in the folder before the administrator has allowed it.
+    assert!(!place.file().exists());
+    place.press(id, "install").unwrap();
+    assert!(!place.file().exists());
+    place.again();
+    assert_eq!(fs::read_to_string(place.file()).unwrap(), SAMPLES);
+    assert_eq!(place.told(id, "state"), "on");
+    assert_eq!(place.told(id, "wish"), "");
+    let gift = place.gift();
+
+    // With data it can't go.
+    place.press(id, "remove").unwrap();
+    assert_eq!(place.told(id, "wish"), "");
+    let text = place.told(id, "trouble");
+    assert!(text.contains("견본 1건"), "{text}");
+
+    place.press(id, "stop").unwrap();
+    place.again();
+    assert_eq!(place.told(id, "state"), "off");
+    let clerk = user(place.app(), "clerk", &["samples.user"]).unwrap();
+    let as_clerk = Ctx::user(clerk);
+    let app = place.app();
+    assert_eq!(
+        app.run(&as_clerk, |tx| tx.text(GIFT, gift, "state"))
+            .unwrap(),
+        "draft"
+    );
+    assert!(
+        app.run(&as_clerk, |tx| tx.set(GIFT, gift, "done_date", tx.today()))
+            .is_err()
+    );
+    assert!(app.run(&as_clerk, |tx| tx.delete(GIFT, &[gift])).is_err());
+    assert!(
+        app.run(&as_clerk, |tx| tx.copy(GIFT, gift, Vals::new()))
+            .is_err()
+    );
+    assert!(
+        app.run(&as_clerk, |tx| Ok(tx.actions(GIFT, gift)?.len()))
+            .unwrap()
+            == 0
+    );
+
+    place.press(id, "start").unwrap();
+    place.again();
+    assert_eq!(place.told(id, "state"), "on");
+    place.see(|tx| tx.delete(GIFT, &[gift]));
+    place.press(id, "remove").unwrap();
+    place.again();
+    assert!(!place.file().exists());
+    assert_eq!(place.told(id, "state"), "gone");
+    place.see(|tx| {
+        assert!(!tx.registry().has_model(GIFT));
+        assert_eq!(tx.count("account.account", field("code").eq("SMP-EXP"))?, 0);
+        assert_eq!(
+            tx.count("res.groups", field("code").starts_with("samples."))?,
+            0
+        );
+        assert_eq!(tx.count("ir.xid", field("name").contains("samples"))?, 0);
+        assert_eq!(
+            tx.count("ir.access", field("model").starts_with("samples."))?,
+            0
+        );
+        let said: Vec<String> = tx
+            .history(MODEL, id)?
+            .into_iter()
+            .map(|it| it.body)
+            .collect();
+        let said = said.join("\n");
+        assert!(
+            said.contains("설치를 허락했습니다") && said.contains("지웠습니다"),
+            "{said}"
+        );
+        Ok(())
+    });
+    // A whole copy from before.
+    let copies: Vec<PathBuf> = fs::read_dir(place.folder.join("backups"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    assert_eq!(copies.len(), 1);
+    assert!(copies[0].join("snapshot").exists() && copies[0].join("modules/samples.mod").exists());
+    // And it can come again.
+    let id = place.upload(SAMPLES).unwrap();
+    place.press(id, "install").unwrap();
+    place.again();
+    assert_eq!(place.told(id, "state"), "on");
+}
+
+#[test]
+fn the_copy_from_before_a_deletion_is_a_whole_installation() {
+    let (mut place, id) = Place::with_samples("copy");
+    place.press(id, "remove").unwrap();
+    place.again();
+    let copy = fs::read_dir(place.folder.join("backups")).unwrap().next();
+    place.app = None;
+    let mut old = Place {
+        folder: copy.unwrap().unwrap().path(),
+        app: None,
+    };
+    old.start(None).unwrap();
+    assert_eq!(old.told(id, "state"), "on");
+}
+
+#[test]
+fn a_file_that_does_not_fit_does_not_get_in() {
+    let place = Place::new("unfit");
+    assert!(refusal(place.upload("")).contains("고르십시오"));
+    assert!(refusal(place.upload("module x")).contains("행"));
+    let broken = changed("set this.state = \"done\"", "set this.stat = \"done\"");
+    assert!(refusal(place.upload(&broken)).contains("선언한 필드에만"));
+    let id = place.upload(SAMPLES).unwrap();
+    // A second one takes the place of what still waits.
+    let next = place
+        .upload(&changed("version 1.0.0", "version 1.0.1"))
+        .unwrap();
+    assert_eq!(place.told(id, "state"), "gone");
+    place.press(next, "drop").unwrap();
+    assert_eq!(place.told(next, "state"), "gone");
+    let (place, _) = Place::with_samples("twice");
+    assert!(refusal(place.upload(SAMPLES)).contains("이미 있는 모듈"));
+}
+
+#[test]
+fn only_the_administrator_sees_the_modules() {
+    let place = Place::new("strangers");
+    let clerk = user(place.app(), "clerk", &["base.user"]).unwrap();
+    let seen = place
+        .app()
+        .run(&Ctx::user(clerk), |tx| tx.search(MODEL, Domain::All));
+    assert!(seen.is_err() || seen.unwrap().is_empty());
+    let made = place.app().run(&Ctx::user(clerk), |tx| {
+        tx.create(MODEL, vals! { "text" => SAMPLES })
+    });
+    assert!(made.is_err());
+    // Not even he writes the state himself.
+    let id = place.upload(SAMPLES).unwrap();
+    let written = place.app().run(&Ctx::admin(place.root()), |tx| {
+        tx.set(MODEL, id, "state", "on")
+    });
+    assert!(written.is_err());
+}
+
+#[test]
+fn what_was_made_since_keeps_the_module() {
+    let (mut place, id) = Place::with_samples("since");
+    place.press(id, "remove").unwrap();
+    place.gift();
+    place.again();
+    assert_eq!(place.told(id, "state"), "on");
+    assert_eq!(place.told(id, "wish"), "");
+    assert!(place.told(id, "trouble").contains("견본 1건"));
+}
+
+#[test]
+fn values_and_seeds_in_use_keep_the_module() {
+    let (place, id) = Place::with_samples("left");
+    place.see(|tx| {
+        let location = vals! { "name" => "안쪽", "kind" => "samples" };
+        tx.create("stock.location", location)
+    });
+    place.press(id, "remove").unwrap();
+    assert_eq!(place.told(id, "wish"), "");
+    let text = place.told(id, "trouble");
+    assert!(text.contains("'견본'인"), "{text}");
+}
+
+#[test]
+fn a_start_that_fails_goes_back() {
+    let (mut place, id) = Place::with_samples("back");
+    let before = fs::read_to_string(place.folder.join(store::APPROVALS)).unwrap();
+    place.press(id, "stop").unwrap();
+    let undo = manage::settle(place.app(), &place.folder).unwrap().unwrap();
+    undo.restore(&place.folder).unwrap();
+    assert_eq!(
+        fs::read_to_string(place.folder.join(store::APPROVALS)).unwrap(),
+        before
+    );
+    place.start(Some("시험")).unwrap();
+    assert_eq!(place.told(id, "state"), "on");
+    assert_eq!(place.told(id, "trouble"), "시험");
+    assert_eq!(place.told(id, "wish"), "");
+}
+
+#[test]
+fn a_module_that_follows_others_cannot_rest() {
+    let mut place = Place::new("reacts");
+    let text = format!(
+        "{}\nreact on samples.gift when state\n  if this.state == \"done\"\n    set this.done_date = today\n",
+        SAMPLES.split("\nabout\n").next().unwrap()
+    );
+    let about = SAMPLES.split("\nabout\n").nth(1).unwrap();
+    let id = place.upload(&format!("{text}\nabout\n{about}")).unwrap();
+    place.press(id, "install").unwrap();
+    place.again();
+    assert!(refusal(place.press(id, "stop")).contains("따라 적는 규칙"));
+}
+
+#[test]
+fn the_page_shows_the_file_its_rights_and_its_own_words() {
+    let place = Place::new("page");
+    let app = place.app().admin();
+    let mut root = Browser::new(&app);
+    root.start().unwrap();
+    let typed = [("login", "root"), ("password", "rootroot")];
+    root.press("main", "root", "onLogin", &typed).unwrap();
+    root.visit(&format!("list/{MODEL}")).unwrap();
+    let rows = root.data("main", "/rows").to_string();
+    assert!(
+        rows.contains("재고 금액") && rows.contains("기본 모듈"),
+        "{rows}"
+    );
+    root.visit(&format!("form/{MODEL}/new")).unwrap();
+    root.put("main", "/draft/text", Json::from(SAMPLES));
+    root.press("main", "save", "action", &[]).unwrap();
+    assert_eq!(place.told(place.id("samples"), "text"), SAMPLES);
+    let title = root.component("main", "about__how").unwrap().to_string();
+    assert!(title.contains("쓰는 차례"), "{title}");
+    root.press("main", "run_install", "action", &[]).unwrap();
+    assert_eq!(place.told(place.id("samples"), "wish"), "install");
+    assert!(!manage::wants_restart(&app).unwrap());
+    root.press("main", "run_restart", "action", &[]).unwrap();
+    assert!(manage::wants_restart(&app).unwrap());
+}

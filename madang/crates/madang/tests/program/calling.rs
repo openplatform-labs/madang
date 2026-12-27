@@ -2,7 +2,7 @@
 
 use app_hr::directory::{self, MODEL, RUN};
 use mbase::{Json, Res};
-use mhttp::{Method, Request};
+use mhttp::{Method, Request, StopFlag};
 use mkernel::*;
 use mprogram::serve::answer;
 use mprogram::standard;
@@ -78,7 +78,7 @@ fn request(token: &str, path: &str, body: &str) -> Request {
 }
 
 fn call(app: &App, token: &str, path: &str, body: &str) -> (u16, Json) {
-    let response = answer(app, &request(token, path, body));
+    let response = answer(app, &request(token, path, body), &StopFlag::new());
     let text = String::from_utf8_lossy(response.body()).to_string();
     let body = Json::parse(&text).unwrap_or(Json::Null);
     (response.status(), body)
@@ -185,13 +185,16 @@ fn only_the_token_opens_it() -> Res<()> {
     let mut request = request("", "begin", "{}");
     let cookie = house.admin.open_session(house.root)?;
     request.headers.add("Cookie", &cookie);
-    assert_eq!(answer(&house.admin, &request).status(), 401);
+    assert_eq!(
+        answer(&house.admin, &request, &StopFlag::new()).status(),
+        401
+    );
     // And the token is no login.
     let start = r#"{"messages":[],"metadata":{"rid":"r"}}"#;
     let mut request = Request::new(Method::Post, "/a2ui", start);
     let value = format!("Bearer {}", house.token);
     request.headers.add("Authorization", &value);
-    let told = answer(&house.admin, &request);
+    let told = answer(&house.admin, &request, &StopFlag::new());
     assert!(!String::from_utf8_lossy(told.body()).contains("AppShell"));
     assert_eq!(status(&house.admin, &house.token), 200);
     let other = call(&house.admin, &house.token, "users", "{}").0;
@@ -238,7 +241,7 @@ fn guessing_a_token_gets_slow() -> Res<()> {
     let from = |last: u8, token: &str| {
         let mut request = request(token, "begin", "{}");
         request.peer = IpAddr::V4(Ipv4Addr::new(192, 0, 2, last));
-        answer(&house.admin, &request).status()
+        answer(&house.admin, &request, &StopFlag::new()).status()
     };
     for _ in 0..5 {
         assert_eq!(from(1, &wrong), 401);

@@ -10,6 +10,7 @@ import {find, focusFirstError, focusScreen, focusStart, remember, restore} from 
 import {LocationBar, fromHash} from './history.js';
 import {merge, writes} from './merge.js';
 import {report} from './pending.js';
+import {showTextAsItIs} from './plain.js';
 import {watchScannedText} from './scans.js';
 import {Transport} from './transport.js';
 import {programName} from '../kit/wordmark.js';
@@ -20,6 +21,8 @@ const STEPS = new Set(['nav.open', 'list.open', 'command.run']);
 const CHECKS_FORM = new Set(['form.save', 'record.action', 'dialog.submit']);
 const slot = name => document.querySelector(`[data-slot="${name}"]`);
 const main = slot('main');
+
+showTextAsItIs(document);
 
 const processor = new MessageProcessor([createCatalog()], undefined, {
   version: '1.0',
