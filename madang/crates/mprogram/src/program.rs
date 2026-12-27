@@ -1,11 +1,13 @@
 //! A program from its modules to its end.
 
 use crate::config::{self, Config, Door, Wish};
-use crate::{first_start, serve};
+use crate::{first_start, serve, standard};
 use mbase::platform::{log, spawn_named};
 use mbase::{Clock, Error, Res};
 use mhttp::{Assets, Request, Server, StopFlag};
 use mkernel::{Db, Tx};
+use mpackage::declare::Base;
+use mpackage::store::{self, Loaded};
 use mui::{App, Elsewhere, Module, Rules};
 use std::env::{self, VarError};
 use std::io::{self, Write};
@@ -35,7 +37,10 @@ impl Program {
         match self.run() {
             Ok(()) => ExitCode::SUCCESS,
             Err(error) => {
-                log("error", &error.to_string());
+                // A module can have many mistakes, one on each line.
+                for line in error.to_string().lines() {
+                    log("error", line);
+                }
                 ExitCode::FAILURE
             }
         }
@@ -55,7 +60,9 @@ impl Program {
     /// First what can fail without a trace: a wrong option or a port in use must not leave a new data folder behind.
     fn serve(&self, config: &Config) -> Res<()> {
         let assets = Assets::load(&config.assets)?.with_page("index.html")?;
-        let (registry, mut channels) = mui::declare(&self.modules)?;
+        let folder = Path::new(&config.data);
+        let loaded = self.load(folder, &config.approved)?;
+        let mut channels = loaded.channels;
         channels.admin.elsewhere = way("업무 창구로", &config.office);
         channels.office.elsewhere = config
             .admin
@@ -69,8 +76,14 @@ impl Program {
             None => None,
         };
         let server = Server::bind(serve::settings(&config.office), assets)?;
-        let folder = Path::new(&config.data);
-        let db = Db::open(folder, registry, Clock::system())?;
+        loaded.approvals.save(folder)?;
+        let db = match Db::open(folder, loaded.registry, Clock::system()) {
+            Ok(db) => db,
+            Err(error) => {
+                loaded.approvals.put_back(folder)?;
+                return Err(error);
+            }
+        };
         let app = App::new(db, channels, Clock::system(), Rules::default());
         let password = variable("MADANG_ADMIN_PASSWORD")?;
         first_start::prepare(
@@ -110,6 +123,20 @@ impl Program {
         Ok(())
     }
 
+    /// The modules of the program and those of the data folder, before anybody touches the data.
+    fn load(&self, folder: &Path, approved: &[(String, String)]) -> Res<Loaded> {
+        let names = standard::names_of(&self.modules)?;
+        let base = Base {
+            modules: &self.modules,
+            names: &names,
+        };
+        let loaded = store::load(&base, folder, approved)?;
+        for (level, line) in &loaded.news {
+            log(level, line);
+        }
+        Ok(loaded)
+    }
+
     fn new_password(&self, folder: &str) -> Res<()> {
         let folder = Path::new(folder);
         if !folder.is_dir() {
@@ -118,9 +145,9 @@ impl Program {
                 folder.display()
             )));
         }
-        let (registry, views) = mui::declare(&self.modules)?;
-        let db = Db::open(folder, registry, Clock::system())?;
-        let app = App::new(db, views, Clock::system(), Rules::default());
+        let loaded = self.load(folder, &[])?;
+        let db = Db::open(folder, loaded.registry, Clock::system())?;
+        let app = App::new(db, loaded.channels, Clock::system(), Rules::default());
         first_start::replace(&app, folder)
     }
 }

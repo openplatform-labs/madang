@@ -3,8 +3,10 @@
 use super::action::Action;
 use super::field::{DefaultSpec, OnDelete};
 use super::kind::Kind;
+use super::offer::Offer;
 use super::rules::{GroupSpec, RuleSpec, Sequence};
-use super::spec::{BatchFn, InverseFn, RecordFn, SeedFn};
+use super::script::{Batch, Script, Start};
+use super::spec::{BatchFn, InverseFn, RecordFn};
 use crate::domain::Domain;
 use mbase::{Error, Res};
 use std::collections::{BTreeMap, BTreeSet};
@@ -30,7 +32,11 @@ pub struct Registry {
     pub(crate) groups: Vec<GroupSpec>,
     pub(crate) rules: BTreeMap<String, RuleSpec>,
     pub(crate) sequences: Vec<Sequence>,
-    pub(crate) seeds: Vec<SeedFn>,
+    pub(crate) seeds: Vec<Start>,
+    pub(crate) scripts: Vec<Script>,
+    pub(crate) offers: BTreeMap<String, Offer>,
+    /// See `Builder::secret`. By model and field.
+    pub(crate) secrets: BTreeSet<(String, String)>,
 }
 
 #[derive(Debug)]
@@ -174,7 +180,7 @@ pub(crate) struct ComputeDef {
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Run {
-    Function(BatchFn),
+    Function(Batch),
     /// Copies the value at the end of the path of a stored related field.
     Related(FieldNo),
 }
@@ -192,13 +198,13 @@ pub(crate) enum CheckRule {
     Unique(usize),
     Company(FieldNo),
     Limit(FieldNo),
-    Function(BatchFn),
+    Function(Batch),
 }
 
 #[derive(Debug)]
 pub(crate) struct HookDef {
     pub model: ModelNo,
-    pub run: BatchFn,
+    pub run: Batch,
 }
 
 impl Registry {
@@ -211,6 +217,18 @@ impl Registry {
             .get(name)
             .and_then(|no| self.models.get(no.0))
             .ok_or_else(|| Error::Bug(format!("there is no model {name}")))
+    }
+
+    /// What a module offers to scripts under this name.
+    pub fn offer(&self, name: &str) -> Option<&Offer> {
+        self.offers.get(name)
+    }
+
+    /// Whether not everybody who may read the record may learn this value of it.
+    pub fn is_secret(&self, model: &str, field: &str) -> bool {
+        let named = (model.to_string(), field.to_string());
+        let has_groups = |def: &FieldDef| def.groups.is_some();
+        self.secrets.contains(&named) || self.field(model, field).is_ok_and(has_groups)
     }
 
     pub fn models(&self) -> &[ModelDef] {
@@ -348,6 +366,11 @@ impl FieldDef {
     /// Shows another field and has no value of its own.
     pub(crate) fn is_alias(&self) -> bool {
         !self.path.is_empty() && !self.stored
+    }
+
+    /// Whether nobody can make a record without saying what this is.
+    pub fn has_to_be_given(&self) -> bool {
+        self.required && self.default.is_none() && !self.is_computed()
     }
 
     pub fn is_computed(&self) -> bool {

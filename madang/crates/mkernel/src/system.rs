@@ -256,7 +256,7 @@ pub(crate) fn sync(tx: &mut Tx) -> Res<()> {
         )?;
     }
     for seed in &tx.registry().seeds {
-        seed(tx)?;
+        tx.call_start(*seed)?;
     }
     Ok(())
 }

@@ -78,6 +78,9 @@ fn what_makes_no_sense_is_refused_with_a_reason() {
         // Nobody could connect by any other name than localhost.
         (vec!["--bind", "0.0.0.0"], "--host"),
         (vec!["--stop-with-stdin=yes"], "--stop-with-stdin=yes"),
+        // Without the sum nobody knows which file was meant.
+        (vec!["--approve-module", "samples"], "SHA-256"),
+        (vec!["--approve-module", "samples:12ab"], "SHA-256"),
     ] {
         match with(&args, &[]) {
             Err(Error::Invalid(text)) => assert!(text.contains(reason), "{args:?}: {text}"),
@@ -87,6 +90,10 @@ fn what_makes_no_sense_is_refused_with_a_reason() {
     assert_eq!(with(&["--port", "x", "--help"], &[]).ok(), Some(Wish::Help));
     let reset = with(&["--new-admin-password", "--data", "/a"], &[]);
     assert_eq!(reset.ok(), Some(Wish::NewPassword("/a".to_string())));
+    let sum = "A".repeat(64);
+    let approving = config(&["--approve-module", &format!("samples:{sum}")], &[]);
+    let known = ("samples".to_string(), sum.to_lowercase());
+    assert_eq!(approving.approved, [known]);
     let open = config(&["--bind", "0.0.0.0", "--host", "10.0.0.5"], &[]);
     assert!(open.office.bind.is_unspecified());
 }

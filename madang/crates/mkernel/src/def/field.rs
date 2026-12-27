@@ -1,4 +1,5 @@
 use super::kind::Kind;
+use super::script::Batch;
 use super::spec::{BatchFn, DefaultFn, InverseFn};
 use crate::domain::{Domain, Operand};
 
@@ -34,13 +35,14 @@ pub struct Field {
 pub(crate) enum DefaultSpec {
     Is(Operand),
     From(DefaultFn),
+    Script(usize),
     /// The next number of this sequence. A draft stays without one.
     Number(String),
 }
 
 #[derive(Debug, Clone)]
 pub(crate) struct FieldCompute {
-    pub run: BatchFn,
+    pub run: Batch,
     pub deps: Vec<String>,
     pub reads: Vec<String>,
 }
@@ -179,6 +181,12 @@ impl Field {
         self
     }
 
+    /// A script of `Builder::script` gives it, with the rights of the user.
+    pub fn default_scripted(mut self, script: usize) -> Field {
+        self.default = Some(DefaultSpec::Script(script));
+        self
+    }
+
     /// New records get the next number of this sequence.
     pub fn numbered(mut self, sequence: &str) -> Field {
         self.default = Some(DefaultSpec::Number(sequence.to_string()));
@@ -188,7 +196,16 @@ impl Field {
     /// Computed whenever something in `deps` changes. `deps` are paths from this model such as `line_ids.qty`. The
     /// function gives the result with `Tx::assign` and leaves the value as it is where it assigns none. If one
     /// function fills several fields, declare it with `ModelBuilder::compute`.
-    pub fn compute(mut self, run: BatchFn, deps: &[&str]) -> Field {
+    pub fn compute(self, run: BatchFn, deps: &[&str]) -> Field {
+        self.computed(Batch::Function(run), deps)
+    }
+
+    /// The same with a script of `Builder::script`.
+    pub fn compute_scripted(self, script: usize, deps: &[&str]) -> Field {
+        self.computed(Batch::Script(script), deps)
+    }
+
+    fn computed(mut self, run: Batch, deps: &[&str]) -> Field {
         self.compute = Some(FieldCompute {
             run,
             deps: deps.iter().map(|dep| dep.to_string()).collect(),

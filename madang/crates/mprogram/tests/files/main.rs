@@ -1,0 +1,20 @@
+//! Modules that come as files: which ones get in, and what they can and can't do. They are here since only a program has
+//! the modules that they build on.
+#![allow(
+    clippy::unwrap_used,
+    clippy::unwrap_in_result,
+    clippy::panic,
+    clippy::indexing_slicing,
+    clippy::arithmetic_side_effects
+)]
+
+#[cfg(test)]
+mod common;
+#[cfg(test)]
+mod load;
+#[cfg(test)]
+mod rules;
+#[cfg(test)]
+mod store;
+#[cfg(test)]
+mod work;

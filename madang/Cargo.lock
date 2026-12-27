@@ -147,6 +147,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "mpackage"
+version = "0.1.0"
+dependencies = [
+ "mbase",
+ "mkernel",
+ "mui",
+]
+
+[[package]]
 name = "mprogram"
 version = "0.1.0"
 dependencies = [
@@ -161,6 +170,7 @@ dependencies = [
  "mbase",
  "mhttp",
  "mkernel",
+ "mpackage",
  "mui",
 ]
 

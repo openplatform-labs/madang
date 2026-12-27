@@ -1,8 +1,10 @@
 # 모듈 파일 쓰기
 
-**초안 2(2026-12-27). 이것을 읽는 프로그램은 아직 없다.** [파일 모듈 설계](PACKAGES.md) 1단계의 문서다. 제조를 이 언어로 적어 보고, 되면 실행기를 만든다.
+**초안 3(2026-12-27). 마당이 이 파일을 읽고 돌린다. 실험 중이라 언어는 바뀔 수 있다**([파일 모듈 설계](PACKAGES.md)). 이 문서의 견본 모듈은 [통째로](../madang/crates/mprogram/tests/files/samples.mod) 있고, 그 옆의 시험이 하나씩 돌려 본다.
 
-모듈은 `이름.mod` 파일 하나다. 글자(UTF-8)이고 256 KiB까지다. 마당은 파일을 시작할 때 읽고, 틀린 이름, 형식, 권한을 **모두** 찾아 줄 번호와 함께 보인 뒤 시작을 거부한다.
+모듈은 `이름.mod` 파일 하나다. 글자(UTF-8)이고 256 KiB까지다. 마당은 파일을 시작할 때 읽고, 틀린 이름, 형식, 권한을 **모두** 찾아 줄 번호와 함께 보인 뒤 시작을 거부한다. 읽을 수 없는 줄이 있으면 그것부터 보이고, 이름과 형식과 권한은 모두 읽힌 뒤에 본다.
+
+**넣는 법:** 자료 폴더의 `modules/이름.mod`에 두고 마당을 시작한다. 허락하지 않은 파일은 쓰지 않고, 필요한 권한과 함께 `--approve-module 이름:SHA-256`을 보인다. 그것을 붙여 다시 시작하면 돈다. 파일을 고치면 SHA-256이 달라지므로 다시 허락해야 한다.
 
 파일은 네 부분이고 이 차례로 적는다.
 
@@ -32,6 +34,8 @@ module samples "견본 나눠 주기"
   needs app_stock, app_valuation
   reads product.product: is_stocked, unit_id
   reads stock.warehouse: company_id
+  reads stock.move: return_of_id
+  reads account.account: type, company_id
   extends stock.location, stock.value, stock.transfer, stock.move
   seeds stock.location, account.account
   opens account.account
@@ -48,6 +52,9 @@ module samples "견본 나눠 주기"
 | `seeds 모델, …` | 마당의 모델에 처음 자료를 심는다 |
 | `opens 모델, …` | 이 모듈의 그룹에게 마당의 문서를 읽게 한다. 조건은 `extend`의 `allow`에 적는다. `read`만 된다 |
 | `uses 호출, …` | 마당의 업무를 부른다: `stock.transfer`, `stock.cost` |
+
+- `res.users`, `res.groups`, `ir.`로 시작하는 모델은 심거나 보이게 할 수 없고, 그룹에 관리자의 권한(`base.system`)을 넣을 수 없다. 누가 무엇을 할 수 있는지는 사람이 정한다.
+- 원가처럼 아무나 볼 수 없는 필드는 적어도 지키기, 반응, `= 식`, 선언의 조건에서 읽지 못한다. 버튼에서는 사용자가 볼 수 있을 때만 읽힌다.
 
 자기 모델은 적지 않는다. 마당의 모델과 필드의 이름은 모듈마다의 API 문서에 있고, 다음 버전에도 남는 것은 [약속의 목록](../madang/crates/mprogram/tests/PROMISES.md)에 있다.
 
@@ -107,6 +114,8 @@ model samples.gift "견본"
 
 ```
 extend stock.transfer
+  field samples_gift_id link samples.gift "견본" readonly carried on_delete refuse
+extend stock.move
   field samples_gift_id link samples.gift "견본" readonly carried on_delete refuse
 extend stock.location
   option kind samples "견본"
@@ -265,7 +274,7 @@ react on sale.order when state
 - **잇기:** `and`, `or`, `not`. 왼쪽부터 보고 정해지면 멈춘다.
 - **셈:** `+`, `-`, `*`, `/`와 괄호. 정수는 필요하면 수가 된다. 0으로 나누거나 너무 크면 거절된다. `round(값, 자릿수)`는 반올림(0.5는 0에서 먼 쪽), `round(값, this.currency_id)`는 통화의 단위다.
 - **목록:** `each x in 목록: 식`은 `sum(…)`, `all(…)`, `any(…)`의 안, `rows`, `lines`에만 적는다. `count(목록)`, `first(목록)`(없으면 `empty`), `min(a, b)`, `max(a, b)`.
-- **찾기:** `find 모델 where 조건 order "…"`. 조건의 이름은 찾는 모델의 필드이고, 바깥 문서는 `this.`나 `let`의 이름으로 적는다. 볼 수 있는 것만 나온다. 결과는 32건까지이고 넘으면 거절된다. 하나만 쓸 때는 `first(find …)`이며 이때는 차례의 첫 하나만 읽으므로 넘어도 된다.
+- **찾기:** `find 모델 where 조건 order "…"`. 조건의 이름은 찾는 모델의 필드이고, 바깥 문서는 `this.`나 `let`의 이름으로 적는다. 볼 수 있는 것만 나온다. 결과는 32건까지이고 넘으면 거절된다. 하나만 쓸 때는 `first(find …)`이며 이때는 차례의 첫 하나만 읽으므로 넘어도 된다. 호출이나 셈의 결과에는 `.필드`를 바로 붙이지 못한다. `let`으로 이름을 붙인 뒤 읽는다.
 - 선언의 `where`, `limit`은 이름을 바로 적는다(`state == "draft"`). 연결은 지날 수 있지만 `sum`, `find`는 쓰지 못한다. `limit`에서 `this`는 고르는 쪽의 문서다.
 
 없는 것: `while`, 재귀, 사용자가 만드는 함수, 글을 자르고 잇기, 시각, 파일, 네트워크, 마당의 필드 쓰기, 전표 쓰기.

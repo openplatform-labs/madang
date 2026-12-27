@@ -50,6 +50,7 @@ pub fn register(b: &mut Builder) -> Res<()> {
     product::register(b)?;
     partner::register(b)?;
     entry::register(b)?;
+    b.secret(entry::LINE, &["debit", "credit", "balance"]);
     currency::register(b)?;
     matching::register(b)?;
     payment::register(b)?;

@@ -51,7 +51,7 @@ impl Tx<'_> {
                 CheckRule::Unique(unique) => self.check_unique(model, *unique, &ids)?,
                 CheckRule::Company(field) => self.check_company(model, *field, &ids)?,
                 CheckRule::Limit(field) => self.check_limit(model, *field, &ids)?,
-                CheckRule::Function(run) if !ids.is_empty() => run(self, &ids)?,
+                CheckRule::Function(run) if !ids.is_empty() => self.call_batch(*run, &ids)?,
                 CheckRule::Function(_) => {}
             }
         }
@@ -148,7 +148,7 @@ impl Tx<'_> {
         Ok(())
     }
 
-    fn check_limit(&mut self, model: &ModelDef, field: FieldNo, ids: &[i64]) -> Res<()> {
+    pub(super) fn check_limit(&mut self, model: &ModelDef, field: FieldNo, ids: &[i64]) -> Res<()> {
         let def = self.reg.def(field)?;
         let Some(limit) = &def.limit else {
             return Ok(());

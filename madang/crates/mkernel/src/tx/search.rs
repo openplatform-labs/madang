@@ -223,6 +223,11 @@ impl Tx<'_> {
         let table = self.store.table(model)?;
         let candidates = self.few_candidates(plan, table.rows.len())?;
         let count = candidates.as_ref().map_or(table.rows.len(), Vec::len);
+        if self.most_rows.is_some_and(|most| count > most) {
+            return Err(Error::Invalid(
+                "찾을 것이 너무 많습니다. 모듈의 찾는 조건을 좁혀야 합니다.".to_string(),
+            ));
+        }
         let sight = self.sight(guards, count);
         let mut quick = Vec::new();
         let mut slow = Vec::new();

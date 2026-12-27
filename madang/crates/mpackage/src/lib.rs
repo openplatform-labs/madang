@@ -1,0 +1,13 @@
+//! Modules that come as files. `docs/MODULE_LANGUAGE.md` describes the language.
+
+pub mod about;
+pub mod check;
+pub mod declare;
+pub mod fault;
+pub mod parse;
+pub mod read;
+pub mod run;
+pub mod store;
+pub mod text;
+
+pub use fault::{Fault, Faults};

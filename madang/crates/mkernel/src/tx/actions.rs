@@ -115,7 +115,7 @@ impl<'a> Tx<'a> {
         self.run_steps(&model.before, action, ids)?;
         let before = self.sudo;
         self.sudo |= action.sudo;
-        let outcome = (action.run)(self, ids, args);
+        let outcome = self.call_press(action.run, ids, args);
         self.sudo = before;
         let outcome = outcome?;
         self.run_steps(&model.after, action, ids)?;

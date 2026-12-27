@@ -11,6 +11,7 @@ mod line;
 pub mod location;
 pub mod lot;
 pub mod moves;
+pub mod offers;
 mod pick;
 pub mod plan;
 mod product;
@@ -63,6 +64,7 @@ pub fn register(b: &mut Builder) -> Res<()> {
     unit::register(b)?;
     reorder::register(b)?;
     setting::register(b)?;
+    offers::register(b);
     b.seed(seed);
     Ok(())
 }

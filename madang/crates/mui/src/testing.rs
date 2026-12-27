@@ -4,9 +4,9 @@ mod browser;
 
 pub use browser::Browser;
 
-use crate::app::{App, Module, Rules, declare};
+use crate::app::{App, Channels, Module, Rules, declare};
 use mbase::{Clock, DateTime, Res};
-use mkernel::{Ctx, Db, Tx};
+use mkernel::{Ctx, Db, Registry, Tx};
 use std::path::Path;
 
 /// 2026-12-24 09:00 in Korea.
@@ -27,6 +27,11 @@ pub fn open_in(modules: &[Module], folder: &Path) -> Res<App> {
 
 fn start(modules: &[Module], folder: Option<&Path>) -> Res<App> {
     let (registry, views) = declare(modules)?;
+    open_with(registry, views, folder)
+}
+
+/// The same with declarations that not only modules have made. Without a folder it stays in memory.
+pub fn open_with(registry: Registry, views: Channels, folder: Option<&Path>) -> Res<App> {
     let now = DateTime::from_secs(NOW)?;
     let db = match folder {
         Some(folder) => Db::open(folder, registry, Clock::fixed(now))?,

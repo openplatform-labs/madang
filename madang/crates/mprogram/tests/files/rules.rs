@@ -1,0 +1,241 @@
+//! What rules can say, and what they can't find out.
+use crate::common::{GIFT, SAMPLES, START, changed, faults, load, shop};
+use mbase::{Dec, Error, Json, Res};
+use mkernel::{Cmd, Ctx, Outcome, Tx, Vals, vals};
+use mui::App;
+use mui::testing::{Browser, open_with, user};
+
+const VISITS: &str = include_str!("visits.mod");
+const VISIT: &str = "visits.visit";
+
+fn app() -> (App, i64) {
+    let (registry, views) = load(&[VISITS]).unwrap_or_else(|_| panic!("{}", faults(&[VISITS])));
+    let app = open_with(registry, views, None).unwrap();
+    let clerk = user(&app, "clerk", &["visits.user"]).unwrap();
+    (app, clerk)
+}
+
+fn visit(tx: &mut Tx, partner: i64, minutes: i64) -> Res<i64> {
+    let note = vals! { "name" => "하나", "number" => 1 };
+    let notes = vec![Cmd::Create(note)];
+    tx.create(
+        VISIT,
+        vals! { "name" => "만남", "partner_id" => partner, "minutes" => minutes, "note_ids" => notes },
+    )
+}
+
+fn refused<T: std::fmt::Debug>(result: Result<T, Error>) -> String {
+    result.unwrap_err().user_message()
+}
+
+#[test]
+fn a_button_asks_finds_and_makes() {
+    let (app, clerk) = app();
+    let (partner, first) = app
+        .run(&Ctx::system(), |tx: &mut Tx| {
+            let partner = tx.create("res.partner", vals! { "name" => "손님" })?;
+            visit(tx, partner, 90)?;
+            Ok((partner, visit(tx, partner, 20)?))
+        })
+        .unwrap();
+    app.run(&Ctx::user(clerk), |tx: &mut Tx| {
+        assert_eq!(tx.dec(VISIT, first, "hours")?, Dec::parse("0.33")?);
+        assert_eq!(tx.dec(VISIT, first, "rate")?, Dec::parse("0.5")?);
+        assert_eq!(tx.date(VISIT, first, "day")?, Some(tx.today()));
+        assert_eq!(tx.text(VISIT, first, "kind")?, "first_time");
+        Ok(())
+    })
+    .unwrap();
+    let ask = |answers: Vals| {
+        app.run(&Ctx::user(clerk), |tx: &mut Tx| {
+            let shown = tx.run_action(VISIT, "again", &[first], &Vals::new())?;
+            let Outcome::Dialog { mut args, .. } = shown else {
+                panic!("{shown:?}");
+            };
+            for name in ["reason", "minutes"] {
+                args.put(name, answers.value(name));
+            }
+            tx.run_action(VISIT, "again_confirm", &[first], &args)
+        })
+    };
+    assert_eq!(
+        refused(ask(vals! { "minutes" => 500 })),
+        "'까닭'을(를) 적으십시오."
+    );
+    ask(vals! { "minutes" => 500, "reason" => "견적" }).unwrap();
+    app.run(&Ctx::system(), |tx: &mut Tx| {
+        let next = tx.link(VISIT, first, "next_id")?.unwrap();
+        assert_eq!(tx.int(VISIT, next, "minutes")?, 90);
+        assert_eq!(tx.text(VISIT, next, "reason")?, "견적");
+        assert_eq!(tx.links(VISIT, next, "note_ids")?.len(), 1);
+        assert_eq!(tx.text(VISIT, first, "kind")?, "again");
+        assert_eq!(tx.int("res.partner", partner, "visits_count")?, 3);
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[test]
+fn a_reaction_follows_every_change() {
+    let (app, _) = app();
+    app.run(&Ctx::system(), |tx: &mut Tx| {
+        let partner = tx.create("res.partner", vals! { "name" => "손님" })?;
+        assert_eq!(tx.link("res.partner", partner, "visits_last_id")?, None);
+        tx.set("res.partner", partner, "active", false)?;
+        let last = tx.link("res.partner", partner, "visits_last_id")?.unwrap();
+        assert_eq!(tx.text(VISIT, last, "name")?, "거래를 멈춤");
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[test]
+fn a_guard_looks_at_the_lines_too() {
+    let (app, _) = app();
+    let write = |number: i64| {
+        app.run(&Ctx::system(), |tx: &mut Tx| {
+            let partner = tx.create("res.partner", vals! { "name" => "손님" })?;
+            let made = visit(tx, partner, 5)?;
+            let notes = tx.links(VISIT, made, "note_ids")?;
+            tx.write("visits.note", &notes, vals! { "number" => number })
+        })
+    };
+    write(10).unwrap();
+    assert_eq!(refused(write(0)), "'차례'는 1부터입니다.");
+    assert_eq!(refused(write(11)), "차례가 너무 큽니다.");
+}
+
+#[test]
+fn the_screens_of_a_module_work_like_all_others() {
+    let shop = shop(SAMPLES);
+    let mut page = Browser::of(&shop.app, shop.clerk).unwrap();
+    page.visit(&format!("form/{GIFT}/{}", shop.gift)).unwrap();
+    let form = Json::Arr(page.components("main").to_vec()).to_string();
+    assert!(form.contains("보내기"), "{form}");
+    // It has its name, but it belongs to the dialog.
+    assert!(!form.contains("send_confirm"), "{form}");
+    // Only the manager sees the account.
+    assert!(!form.contains("판촉비 계정"), "{form}");
+    page.press("main", "run_send", "action", &[]).unwrap();
+    let shown = page.data("dialog", "").to_string();
+    for part in ["견본품", "2 "] {
+        assert!(shown.contains(part), "{shown}");
+    }
+    assert!(
+        !shown.contains("1250") && !shown.contains("1,250"),
+        "{shown}"
+    );
+    page.press("dialog", "run_send_confirm", "action", &[])
+        .unwrap();
+    assert!(!page.has("dialog"), "{}", page.data("dialog", "/notice"));
+    assert_eq!(page.notice(), "견본을 보냈습니다.");
+    assert_eq!(shop.stock(), (10, 12_500));
+}
+
+/// The button takes the goods in again, for what they have cost and `more`.
+fn returned(more: &str) -> String {
+    let text = changed(
+        "    stock.transfer(out,\n",
+        "    let went = stock.transfer(out,\n",
+    );
+    let text = text.replace(
+        "  uses stock.transfer\n",
+        "  uses stock.transfer, stock.cost\n",
+    );
+    let end = "    set this.state = \"done\"\n";
+    let back = format!(
+        "    private
+      let total = stock.cost(went)
+      stock.transfer(in,
+        warehouse: this.warehouse_id,
+        place: seed.outside,
+        counter: this.account_id,
+        origin: this.name,
+        set: (samples_gift_id: this),
+        lines: each l in this.line_ids: (product: l.product_id, quantity: 1, unit: l.product_id.unit_id, amount: {more}))
+"
+    );
+    text.replace(end, &format!("{back}{end}"))
+}
+
+#[test]
+fn a_hidden_amount_goes_where_nobody_sees_it() {
+    let shop = shop(&returned("total + 100"));
+    shop.send().unwrap();
+    assert_eq!(shop.stock(), (11, 15_100));
+}
+
+#[test]
+fn a_refusal_does_not_tell_the_hidden_amount() {
+    for more in [
+        "total - 99999",
+        "total / 3",
+        "total / (1 - 1)",
+        "total * 999999999999999",
+    ] {
+        let shop = shop(&returned(more));
+        let text = refused(shop.send());
+        for digits in ["2500", "2,500", "97499", "97,499", "833"] {
+            assert!(!text.contains(digits), "{more}: {text}");
+        }
+        assert_eq!(shop.stock(), (12, 15_000), "{more}");
+    }
+}
+
+#[test]
+fn hidden_amounts_do_not_decide_anything() {
+    let text = returned("total");
+    let after = "      let total = stock.cost(went)\n";
+    for more in [
+        "      require total > 0 else \"없음\"\n",
+        "      if total > 0\n        let a = 1\n",
+        "      set this.done_date = today\n",
+        "      let found = first(find samples.gift where total_quantity == total)\n",
+    ] {
+        let all = faults(&[&text.replace(after, &format!("{after}{more}"))]);
+        assert!(all.starts_with("samples → button send"), "{more}: {all}");
+    }
+    let out = text.replace(
+        "    set this.state = \"done\"\n",
+        "    set this.state = \"done\"\n    require total > 0 else \"없음\"\n",
+    );
+    assert!(faults(&[&out]).contains("total"));
+    let open = changed(
+        START,
+        &format!("{START}    let a = stock.cost(this.transfer_ids)\n"),
+    );
+    let open = open.replace(
+        "  uses stock.transfer\n",
+        "  uses stock.transfer, stock.cost\n",
+    );
+    assert!(faults(&[&open]).contains("private"));
+}
+
+#[test]
+fn broken_files_give_messages_and_never_end_the_program() {
+    for text in [SAMPLES, VISITS] {
+        let letters: Vec<char> = text.chars().collect();
+        // Cut anywhere.
+        for end in (0..letters.len()).step_by(97) {
+            let part: String = letters[..end].iter().collect();
+            let _ = load(&[&part]);
+        }
+        // A line missing, and a line twice.
+        let lines: Vec<&str> = text.lines().collect();
+        for skip in (0..lines.len()).step_by(3) {
+            let mut less = lines.clone();
+            let line = less.remove(skip);
+            let _ = load(&[&less.join("\n")]);
+            less.insert(skip / 2, line);
+            let _ = load(&[&less.join("\n")]);
+        }
+    }
+    let deep = format!("    require {}1 > 0 else \"가\"\n", "(".repeat(5_000));
+    assert!(!faults(&[&changed(START, &deep)]).is_empty());
+    let long = format!("    require {}1 > 0 else \"가\"\n", "1 + ".repeat(20_000));
+    let _ = faults(&[&changed(START, &long)]);
+    let ones = format!("    require {}1 > 0 else \"가\"\n", "one ".repeat(20_000));
+    assert!(!faults(&[&changed(START, &ones)]).is_empty());
+    let nots = format!("    require {}yes else \"가\"\n", "not ".repeat(20_000));
+    assert!(!faults(&[&changed(START, &nots)]).is_empty());
+}

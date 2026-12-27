@@ -117,6 +117,7 @@ impl<'a> Tx<'a> {
                     whole(def, values)
                 }
                 DefaultSpec::From(run) => self.sudo(|tx| run(tx))?,
+                DefaultSpec::Script(no) => self.call_default(*no)?,
                 DefaultSpec::Number(code) => {
                     numbers.push((def, code));
                     continue;

@@ -2,6 +2,7 @@
 
 use super::action::Action;
 use super::field::Field;
+use super::script::Batch;
 use crate::def::Outcome;
 use crate::domain::Domain;
 use crate::tx::Tx;
@@ -28,10 +29,10 @@ pub(crate) struct ModelSpec {
     pub search_by: Vec<String>,
     pub parent: Option<String>,
     pub uniques: Vec<UniqueSpec>,
-    pub constraints: Vec<(Vec<String>, BatchFn)>,
+    pub constraints: Vec<(Vec<String>, Batch)>,
     pub onchanges: Vec<(Vec<String>, RecordFn)>,
-    pub on_create: Vec<BatchFn>,
-    pub on_change: Vec<(Vec<String>, BatchFn)>,
+    pub on_create: Vec<Batch>,
+    pub on_change: Vec<(Vec<String>, Batch)>,
     pub on_delete: Vec<BatchFn>,
     pub actions: Vec<Action>,
     pub before: Vec<(String, BatchFn)>,
@@ -44,7 +45,7 @@ pub(crate) struct ModelSpec {
 #[derive(Debug, Clone)]
 pub(crate) struct ComputeSpec {
     pub fields: Vec<String>,
-    pub run: BatchFn,
+    pub run: Batch,
     pub deps: Vec<String>,
     pub reads: Vec<String>,
 }

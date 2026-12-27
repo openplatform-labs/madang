@@ -4,8 +4,10 @@ pub(crate) mod action;
 pub(crate) mod builder;
 pub(crate) mod field;
 pub(crate) mod kind;
+pub(crate) mod offer;
 pub(crate) mod registry;
 pub(crate) mod rules;
+pub mod script;
 pub(crate) mod spec;
 
 pub use action::{Action, Outcome};

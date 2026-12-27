@@ -258,7 +258,7 @@ impl Linker {
                 let mut sequences = self.reg.sequences.iter();
                 def.kind.is_text() && sequences.any(|sequence| sequence.code == *code)
             }
-            Some(DefaultSpec::From(_)) | None => true,
+            Some(DefaultSpec::From(_) | DefaultSpec::Script(_)) | None => true,
         };
         if !fits {
             self.problem(&name, "기본값이 필드에 맞지 않거나 없는 번호를 씁니다.");

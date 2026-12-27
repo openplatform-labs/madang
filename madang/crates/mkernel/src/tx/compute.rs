@@ -148,7 +148,7 @@ impl Tx<'_> {
             lasting,
         });
         let result = self.sudo(|tx| match def.run {
-            Run::Function(run) => run(tx, ids),
+            Run::Function(run) => tx.call_batch(run, ids),
             Run::Related(field) => tx.copy_related(field, ids),
         });
         let Some(frame) = self.frames.pop() else {

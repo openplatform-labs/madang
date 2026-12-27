@@ -1,11 +1,13 @@
 use super::action::Action;
 use super::field::Field;
+use super::offer::{Arg, Offer};
 use super::registry::Registry;
 use super::rules::{GroupSpec, RuleSpec, Sequence};
+use super::script::{Batch, Script, Start};
 use super::spec::{BatchFn, ComputeSpec, ModelSpec, RecordFn, SeedFn, UniqueSpec};
 use crate::domain::Domain;
 use mbase::Res;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Collects what the modules declare, in the order of the modules. Mistakes are collected too, and `build` reports
 /// them all at once.
@@ -16,7 +18,10 @@ pub struct Builder {
     pub(crate) groups: Vec<GroupSpec>,
     pub(crate) rules: Vec<RuleSpec>,
     pub(crate) sequences: Vec<Sequence>,
-    pub(crate) seeds: Vec<SeedFn>,
+    pub(crate) seeds: Vec<Start>,
+    pub(crate) scripts: Vec<Script>,
+    pub(crate) offers: BTreeMap<String, Offer>,
+    pub(crate) secrets: BTreeSet<(String, String)>,
     pub(crate) problems: Vec<String>,
     /// Takes what is declared on a model that doesn't exist.
     lost: ModelSpec,
@@ -91,7 +96,41 @@ impl Builder {
 
     /// Runs at every start, in the order of the modules. Use `Tx::seed` in it, which makes a record only once.
     pub fn seed(&mut self, run: SeedFn) {
-        self.seeds.push(run);
+        self.seeds.push(Start::Function(run));
+    }
+
+    /// The same with a script.
+    pub fn seed_scripted(&mut self, script: usize) {
+        self.seeds.push(Start::Script(script));
+    }
+
+    /// Keeps a rule that came as data, and gives the number by which declarations name it.
+    pub fn script(&mut self, script: Script) -> usize {
+        self.scripts.push(script);
+        self.scripts.len().saturating_sub(1)
+    }
+
+    /// Lets scripts call a function of this module.
+    pub fn offer(&mut self, offer: Offer) {
+        self.offers.insert(offer.name.clone(), offer);
+    }
+
+    /// Adds an argument to what an earlier module offers.
+    pub fn offer_more(&mut self, name: &str, arg: Arg) {
+        match self.offers.get_mut(name) {
+            Some(offer) => offer.args.push(arg),
+            None => self
+                .problems
+                .push(format!("{name}: 먼저 내놓은 호출이 없습니다.")),
+        }
+    }
+
+    /// Values that a script must never read where it reads more than the user may, since what it does would tell them. The
+    /// same goes for every field with `Field::groups`.
+    pub fn secret(&mut self, model: &str, fields: &[&str]) {
+        for field in fields {
+            self.secrets.insert((model.to_string(), field.to_string()));
+        }
     }
 
     /// Links and checks everything. The error lists all problems, one on each line.
@@ -158,7 +197,7 @@ impl ModelBuilder<'_> {
         });
         self.spec.computes.push(ComputeSpec {
             fields: names(fields),
-            run,
+            run: Batch::Function(run),
             deps: names(deps),
             reads: names(reads),
         });
@@ -208,6 +247,14 @@ impl ModelBuilder<'_> {
     /// Checked before a commit for new records and for those where something in `deps` changed. `deps` are paths as
     /// in `compute`, so a change to a line can check its document. The function only reads.
     pub fn constraint(self, deps: &[&str], check: BatchFn) -> Self {
+        let check = Batch::Function(check);
+        self.spec.constraints.push((names(deps), check));
+        self
+    }
+
+    /// The same with a script of `Builder::script`.
+    pub fn constraint_scripted(self, deps: &[&str], script: usize) -> Self {
+        let check = Batch::Script(script);
         self.spec.constraints.push((names(deps), check));
         self
     }
@@ -221,12 +268,20 @@ impl ModelBuilder<'_> {
 
     /// After records were created with all their lines.
     pub fn on_create(self, run: BatchFn) -> Self {
-        self.spec.on_create.push(run);
+        self.spec.on_create.push(Batch::Function(run));
         self
     }
 
     /// After one of the fields got another value, by a write or by a computation. Not for new records.
     pub fn on_change(self, fields: &[&str], run: BatchFn) -> Self {
+        let run = Batch::Function(run);
+        self.spec.on_change.push((names(fields), run));
+        self
+    }
+
+    /// The same with a script of `Builder::script`.
+    pub fn on_change_scripted(self, fields: &[&str], script: usize) -> Self {
+        let run = Batch::Script(script);
         self.spec.on_change.push((names(fields), run));
         self
     }

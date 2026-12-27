@@ -14,6 +14,8 @@ mod vals;
 mod value;
 
 pub use db::Db;
+pub use def::offer::{Arg, ArgKind, Gives, Offer, OfferFn};
+pub use def::script;
 pub use def::{
     Access, Action, Builder, Field, FieldDef, Kind, ModelBuilder, ModelDef, Outcome, Registry,
     Sequence, boolean, choice, date, datetime, decimal, integer, many2many, many2one, money,

@@ -23,6 +23,7 @@ mod route;
 mod save;
 mod savepoint;
 mod scan;
+mod script;
 mod search;
 mod seed;
 mod setting;
@@ -131,6 +132,9 @@ pub struct Tx<'a> {
     failed: Option<Error>,
     /// Whether mistakes that users can live with are refused, or only logged.
     strict: bool,
+    spent: script::Spent,
+    /// How many records a search may look at.
+    most_rows: Option<usize>,
 }
 
 /// What is still to be done before a commit.
@@ -197,6 +201,8 @@ impl<'a> Tx<'a> {
             mode: Mode::Normal,
             failed: None,
             strict,
+            spent: script::Spent::default(),
+            most_rows: None,
         };
         tx.enter(ctx)?;
         tx.sudo = ctx.sudo;
@@ -373,7 +379,7 @@ impl<'a> Tx<'a> {
             };
             let ids = self.existing(hook.model, ids)?;
             if !ids.is_empty() {
-                self.sudo(|tx| (hook.run)(tx, &ids))?;
+                self.sudo(|tx| tx.call_batch(hook.run, &ids))?;
             }
         }
         Ok(())

@@ -1,3 +1,4 @@
+use super::script::Press;
 use super::spec::ActionFn;
 use crate::domain::Domain;
 use crate::vals::Vals;
@@ -8,7 +9,7 @@ pub struct Action {
     pub name: String,
     pub label: String,
     pub question: String,
-    pub(crate) run: ActionFn,
+    pub(crate) run: Press,
     pub(crate) when: Domain,
     pub(crate) groups: Vec<String>,
     pub(crate) sudo: bool,
@@ -47,6 +48,15 @@ impl Outcome {
 
 impl Action {
     pub fn new(name: &str, label: &str, run: ActionFn) -> Action {
+        Action::with(name, label, Press::Function(run))
+    }
+
+    /// Runs a script of `Builder::script`.
+    pub fn scripted(name: &str, label: &str, script: usize) -> Action {
+        Action::with(name, label, Press::Script(script))
+    }
+
+    fn with(name: &str, label: &str, run: Press) -> Action {
         Action {
             name: name.to_string(),
             label: label.to_string(),

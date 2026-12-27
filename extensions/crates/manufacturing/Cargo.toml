@@ -20,3 +20,4 @@ app_valuation = { path = "../../platform/crates/app_valuation" }
 
 [dev-dependencies]
 mprogram = { path = "../../platform/crates/mprogram" }
+mpackage = { path = "../../platform/crates/mpackage" }

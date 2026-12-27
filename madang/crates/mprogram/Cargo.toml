@@ -14,6 +14,7 @@ mbase = { path = "../mbase" }
 mkernel = { path = "../mkernel" }
 mhttp = { path = "../mhttp" }
 mui = { path = "../mui" }
+mpackage = { path = "../mpackage" }
 app_base = { path = "../app_base" }
 app_hr = { path = "../app_hr" }
 app_stock = { path = "../app_stock" }

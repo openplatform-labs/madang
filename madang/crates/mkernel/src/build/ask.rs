@@ -12,6 +12,12 @@ impl Registry {
         self.groups.iter().any(|group| group.code.as_str() == code)
     }
 
+    /// The field that names the records of the model, if there is one.
+    pub fn title_of(&self, model: &str) -> Res<Option<&str>> {
+        let title = self.model(model)?.title.map(|title| self.def(title));
+        Ok(title.transpose()?.map(|title| title.name.as_str()))
+    }
+
     /// Whether a condition on records of this model fits its fields.
     pub fn check_condition(&self, model: &str, condition: &Domain) -> Res<()> {
         let model = self.model(model)?.no;

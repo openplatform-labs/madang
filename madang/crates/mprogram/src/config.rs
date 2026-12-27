@@ -18,6 +18,9 @@ pub const USAGE: &str = " [옵션]
   --admin-url 주소   브라우저에서 관리 창구를 여는 주소. 업무 창구에서 관리자의 사용자 메뉴에 나온다. (MADANG_ADMIN_URL)
   --no-admin         관리 창구를 열지 않는다.
   --demo             처음 시작할 때 지어낸 회사의 자료를 넣는다. 쓰던 자료에는 넣지 않는다.
+  --approve-module 이름:SHA-256
+                     자료 폴더의 modules/이름.mod를 허락하고 시작한다. 여러 번 적을 수 있다. 허락하지 않은 파일은
+                     쓰지 않고, 필요한 권한과 여기에 적을 값을 시작할 때 보인다.
   --stop-with-stdin  표준 입력이 끝나면 하던 요청을 마치고 멈춘다.
   --new-admin-password
                      관리자의 비밀번호를 잊었을 때 쓴다. 새로 만들어 자료 폴더의 admin-password에 적고 끝낸다.
@@ -51,6 +54,8 @@ pub struct Config {
     /// Whether a new installation begins with an invented company, to try the program out.
     pub wants_demo: bool,
     pub stops_with_stdin: bool,
+    /// The modules that the administrator allows with this start: name and SHA-256 of the file.
+    pub approved: Vec<(String, String)>,
 }
 
 /// An address to listen at.
@@ -85,6 +90,7 @@ pub fn read<F: Fn(&str) -> Res<Option<String>>>(args: &[String], var: F) -> Res<
         has_admin: true,
         wants_demo: false,
         stops_with_stdin: false,
+        approved: Vec::new(),
     };
     let mut wants_password = false;
     let mut rest = args.iter();
@@ -148,6 +154,7 @@ struct Texts {
     has_admin: bool,
     wants_demo: bool,
     stops_with_stdin: bool,
+    approved: Vec<String>,
 }
 
 struct DoorTexts {
@@ -177,6 +184,7 @@ impl Texts {
             "--data" => Place::One(&mut self.data),
             "--assets" => Place::One(&mut self.assets),
             "--bind" => Place::One(&mut self.office.bind),
+            "--approve-module" => Place::Many(&mut self.approved),
             "--port" => Place::One(&mut self.office.port),
             "--host" => Place::Many(&mut self.office.hosts),
             "--office-url" => Place::One(&mut self.office.url),
@@ -205,6 +213,10 @@ impl Texts {
                 admin.port
             )));
         }
+        let mut approved = Vec::new();
+        for text in &self.approved {
+            approved.push(approval(text)?);
+        }
         Ok(Config {
             data: folder(self.data, DATA)?,
             assets: folder(self.assets, "assets")?,
@@ -212,6 +224,7 @@ impl Texts {
             admin,
             wants_demo: self.wants_demo,
             stops_with_stdin: self.stops_with_stdin,
+            approved,
         })
     }
 }
@@ -261,6 +274,19 @@ fn folder(text: Option<String>, usual: &str) -> Res<String> {
         None => Ok(usual.to_string()),
         Some(text) if text.trim().is_empty() => Err(refuse("폴더 이름이 비어 있습니다.")),
         Some(text) => Ok(text),
+    }
+}
+
+/// The SHA-256 stands there so that the file that is allowed is the one whose permissions were shown.
+fn approval(text: &str) -> Res<(String, String)> {
+    let is_sum = |sum: &str| sum.len() == 64 && sum.chars().all(|it: char| it.is_ascii_hexdigit());
+    match text.split_once(':') {
+        Some((name, sum)) if !name.is_empty() && is_sum(sum) => {
+            Ok((name.to_string(), sum.to_ascii_lowercase()))
+        }
+        _ => Err(refuse(&format!(
+            "{text}: --approve-module에는 이름:SHA-256을 적으십시오. 허락 없이 시작하면 적을 값이 보입니다."
+        ))),
     }
 }
 

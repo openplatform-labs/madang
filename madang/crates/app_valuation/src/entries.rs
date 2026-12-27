@@ -4,6 +4,7 @@ use crate::{must, side};
 use app_account::category::{Purpose, account_for};
 use app_account::{READER, account, entry, settings};
 use app_base::product;
+use app_stock::offers::TRANSFER;
 use app_stock::value::{self, MODEL};
 use app_stock::{MANAGER, moves, transfer};
 use mbase::{Dec, Error, Res};
@@ -51,6 +52,8 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
                 .help("물건이 오간 업무가 정한 계정입니다. 재고 계정의 반대쪽에 적습니다."),
         )
         .done()?;
+    let counter = ArgKind::Link(account::MODEL.to_string());
+    b.offer_more(TRANSFER, Arg::new("counter", counter).key(COUNTER));
     let readers = [MANAGER, READER];
     b.extend(MODEL)
         .field(

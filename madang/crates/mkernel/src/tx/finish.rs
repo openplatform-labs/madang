@@ -76,6 +76,7 @@ impl Tx<'_> {
                     super::create::whole(def, values)
                 }
                 Some(DefaultSpec::From(run)) => run(self)?,
+                Some(DefaultSpec::Script(no)) => self.call_default(*no)?,
                 // Old documents have no number of this kind.
                 Some(DefaultSpec::Number(_)) | None => continue,
             };

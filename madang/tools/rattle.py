@@ -96,6 +96,8 @@ def generate(workspace, out):
         shutil.rmtree(out)
     if (workspace / "web/src").exists():  # Some tests read the catalog.
         shutil.copytree(workspace / "web/src", out / "web/src")
+    if (workspace / "packages").exists():  # And some a module that is a file.
+        shutil.copytree(workspace / "packages", out / "packages")
     manifest, folders = [], folders_of(workspace)
     for name, folder in folders.items():
         shutil.copytree(folder, out / "crates" / name, ignore=shutil.ignore_patterns("target"))

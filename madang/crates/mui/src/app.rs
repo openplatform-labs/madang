@@ -42,22 +42,41 @@ pub struct Channels {
 
 /// The declarations of all modules, checked. The error of either step lists all its problems.
 pub fn declare(modules: &[Module]) -> Res<(Registry, Channels)> {
+    let registry = declare_models(modules, |_: &mut Builder| Ok(()))?;
+    let views = declare_screens(modules, &registry, |_: &mut Screens| {})?;
+    Ok((registry, views))
+}
+
+/// The first half of `declare`. `more` adds what no `Module` has, since it was read from files.
+pub fn declare_models<F: FnOnce(&mut Builder) -> Res<()>>(
+    modules: &[Module],
+    more: F,
+) -> Res<Registry> {
     let mut models = Builder::new();
     form::saved::register(&mut models)?;
     for module in modules {
         (module.models)(&mut models)?;
     }
-    let registry = models.build()?;
+    more(&mut models)?;
+    models.build()
+}
+
+/// The second half. `more` adds screens to the office.
+pub fn declare_screens<F: FnOnce(&mut Screens)>(
+    modules: &[Module],
+    registry: &Registry,
+    more: F,
+) -> Res<Channels> {
     let (mut office, mut admin) = (Screens::new(), Screens::new());
     for module in modules {
         (module.screens)(&mut office);
         (module.admin)(&mut admin);
     }
-    let views = Channels {
-        office: office.build(&registry)?,
-        admin: admin.build(&registry)?,
-    };
-    Ok((registry, views))
+    more(&mut office);
+    Ok(Channels {
+        office: office.build(registry)?,
+        admin: admin.build(registry)?,
+    })
 }
 
 #[derive(Debug, Clone, Copy)]
