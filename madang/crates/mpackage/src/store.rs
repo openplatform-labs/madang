@@ -8,7 +8,7 @@ use mbase::crypto::{sha256, to_hex};
 use mbase::{Error, Json, Res};
 use mkernel::Registry;
 use mui::Channels;
-use std::fs::{self, File};
+use std::fs::{self, File, OpenOptions};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
@@ -562,7 +562,15 @@ impl Approvals {
 /// There is always a whole file, the old one or the new one.
 pub(crate) fn replace(folder: &Path, name: &str, text: &str) -> Res<()> {
     let new = folder.join(format!("{name}.new"));
-    let mut file = File::create(new.as_path())?;
+    // From a start that was cut off, or a link that somebody has put there: what it leads to must stay as it is.
+    match fs::remove_file(new.as_path()) {
+        Err(error) if error.kind() != ErrorKind::NotFound => return Err(Error::from(error)),
+        _ => {}
+    }
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(new.as_path())?;
     file.write_all(text.as_bytes())?;
     file.sync_all()?;
     fs::rename(new.as_path(), folder.join(name))?;

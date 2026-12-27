@@ -400,6 +400,21 @@ fn a_folder_becomes_the_same_bundle_each_time() {
 }
 
 #[test]
+fn a_link_in_the_folder_does_not_lead_the_bundle_away() {
+    let folder = source("led");
+    let other = folder.join("README.md");
+    for name in ["out.madang", "out.madang.new"] {
+        fs::write(&other, "mine").unwrap();
+        symlink(&other, folder.join(name)).unwrap();
+        assert_eq!(packed(&folder, &[]).unwrap().sha256, SUM);
+        assert_eq!(fs::read_to_string(&other).unwrap(), "mine", "{name}");
+        let about = fs::symlink_metadata(folder.join("out.madang")).unwrap();
+        assert!(about.is_file());
+        assert!(fs::symlink_metadata(folder.join("out.madang.new")).is_err());
+    }
+}
+
+#[test]
 fn a_folder_that_could_not_start_becomes_nothing() {
     let refusal = |folder: &Path, others: &[&Path]| {
         let Err(error) = packed(folder, others) else {
