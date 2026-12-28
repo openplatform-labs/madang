@@ -68,7 +68,7 @@ cargo run --release -p madang -- --data ~/madang-data
 | 무엇 | 결과 |
 |---|---|
 | 컴파일 | 서버의 crate 16개 모두와 실행 파일을 진짜 Rattle 컴파일러로 만들었다. **이 빌드는 증명을 검사하지 않는다** |
-| 시험 | Rattle로 컴파일한 시험 1,504개가 모두 통과했다. 일부러 죽여 보는 시험처럼 Rattle로 돌릴 수 없는 몇 개는 빠진다 |
+| 시험 | Rattle로 컴파일한 시험 1,524개가 모두 통과했다. 일부러 죽여 보는 시험처럼 Rattle로 돌릴 수 없는 몇 개는 빠진다 |
 | 화면 | Rattle로 만든 프로그램에서 기본 화면 시험과 업무 흐름 여덟 가지(판매, 구매, 반품과 환불, 선급금, 외화, 입사와 퇴사, 사원 동기화, LDAP 서버에서 로그인까지)가 끝까지 됐다 |
 | **증명** | `ledger_core`의 함수 **다섯 개뿐이다**: 다음 번호(`next_number`), 차변과 대변이 같은가(`is_balanced`), 반올림(`split_half_up`), 남김없는 배분(`allocate`), 허용된 상태 변화(`can_move`) |
 
@@ -98,7 +98,7 @@ cargo build --release -p madang && node web/test/e2e-flow.mjs   # 문의에서 �
 | [connectors/ldap/README.md](connectors/ldap/README.md) | AD/LDAP의 사원을 마당에 보내는 프로그램 |
 | [docs/ADMIN.md](docs/ADMIN.md) | 관리 창구: 다른 포트, 로그인, 권한, 화면, 다른 프로그램이 부르는 관리 API |
 | [docs/PLATFORM.md](docs/PLATFORM.md) | 확장 전략: 무엇을 어디서 더하고, 무엇을 하지 않으며, 어떤 차례로 확인하는가 |
-| [docs/PACKAGES.md](docs/PACKAGES.md) | 파일 모듈 설계: 다시 빌드하지 않고 모듈을 넣는 실험, 모듈 관리, GitHub 저장소를 쓰는 스토어. 관리 창구에서 파일을 올려 넣고, 중지하고, 지울 수 있다. 스토어는 아직 없다 |
+| [docs/PACKAGES.md](docs/PACKAGES.md) | 파일 모듈 설계: 다시 빌드하지 않고 모듈을 넣는 실험, 모듈 관리, GitHub 저장소를 쓰는 스토어. 관리 창구에서 스토어나 파일로 넣고, 중지하고, 지울 수 있다 |
 | [docs/BUNDLES.md](docs/BUNDLES.md) | 모듈을 폴더로 만들고 묶음 하나로 나눠 주기. 관리 화면에서 올린다 |
 | [docs/UPDATES.md](docs/UPDATES.md) | 쓰는 중인 모듈을 자료를 둔 채 새 버전으로 바꾸고 되돌리는 규칙. 관리 화면에서 바꿀 수 있고, 바꾼 뒤에 돌아가는 화면은 아직 없다 |
 | [docs/MODULE_LANGUAGE.md](docs/MODULE_LANGUAGE.md) | 모듈 파일 쓰기: 선언, 규칙, A2UI 자기소개. 이 언어로 제조와 프로젝트를 만들었다 |

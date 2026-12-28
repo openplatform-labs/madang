@@ -2,8 +2,9 @@ use crate::head::Reject;
 use std::sync::Arc;
 
 /// ARCHITECTURE.md section 8. If the renderer ever needs less, write the reason down there first.
-const SECURITY: &str = "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; \
-    connect-src 'self'; img-src 'self' data:; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; \
+const POLICY: &str = "Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; \
+    connect-src 'self'";
+const SECURITY: &str = "; img-src 'self' data:; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; \
     form-action 'none'\r\n\
     X-Content-Type-Options: nosniff\r\n\
     Referrer-Policy: same-origin\r\n\
@@ -92,6 +93,7 @@ impl Response {
         date: &str,
         keeps: bool,
         is_head: bool,
+        fetches: &str,
     ) -> (Vec<u8>, Option<Arc<Vec<u8>>>) {
         let status = if (200..600).contains(&self.status) {
             self.status
@@ -111,6 +113,11 @@ impl Response {
         }
         for (name, value) in &self.headers {
             head.push_str(&format!("{name}: {value}\r\n"));
+        }
+        head.push_str(POLICY);
+        if !fetches.is_empty() {
+            head.push(' ');
+            head.push_str(fetches);
         }
         head.push_str(SECURITY);
         head.push_str("\r\n");

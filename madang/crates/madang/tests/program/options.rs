@@ -183,3 +183,42 @@ fn a_bundle_needs_a_folder_and_a_place() {
         );
     }
 }
+
+#[test]
+fn a_store_is_made_or_looked_at() {
+    let from = "--from=someone/else@76197d2f283a99c4c2e51650523d8ff1c5aab4f6:a/b.mod=copy/b.mod";
+    let gone = "--withdraw=madang/note@1.0.0=글을 잃습니다.";
+    let all = ["--make-store", "a", "--store-name=trial", from, gone];
+    match with(&all, &[]) {
+        Ok(Wish::Store(wish)) => {
+            assert_eq!((wish.folder.as_str(), wish.only_looks), ("a", false));
+            assert_eq!(wish.name.as_deref(), Some("trial"));
+            assert_eq!(wish.from.len(), 1);
+            assert_eq!(wish.from[0].1, "copy/b.mod");
+            let (module, version, why) = &wish.withdraw[0];
+            assert_eq!(
+                (module.as_str(), version.as_str()),
+                ("madang/note", "1.0.0")
+            );
+            assert_eq!(why, "글을 잃습니다.");
+        }
+        other => panic!("{other:?}"),
+    }
+    for wrong in [
+        vec!["--make-store", "a", "--check-store", "a"],
+        vec!["--check-store", "a", "--store-name", "b"],
+        vec!["--check-store", "a", gone],
+        vec!["--store-title", "b"],
+        // A branch can be moved to another file.
+        vec![
+            "--make-store",
+            "a",
+            "--from=someone/else@main:a/b.mod=b.mod",
+        ],
+        vec!["--make-store", "a", "--from=someone/else"],
+        vec!["--make-store", "a", "--withdraw=madang/note@1.0.0"],
+    ] {
+        let refused = with(&wrong, &[]);
+        assert!(matches!(refused, Err(Error::Invalid(_))), "{wrong:?}");
+    }
+}

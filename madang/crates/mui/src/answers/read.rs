@@ -153,7 +153,11 @@ fn read_one(tx: &mut Tx, param: &Param, answer: &Json) -> Res<Input> {
     if let ParamKind::Table(columns) = &param.kind {
         return read_table(tx, columns, answer);
     }
-    let value = read_value(tx, param, answer)?;
+    let value = match param.kind {
+        // Its sum counts, so not even a space is taken off.
+        ParamKind::Download => Value::Text(answer.as_str().unwrap_or("").to_string()),
+        _ => read_value(tx, param, answer)?,
+    };
     if param.is_required && value.is_empty() {
         return Err(Error::Invalid(blame::lacks(&param.label)));
     }
@@ -209,7 +213,10 @@ fn read_value(tx: &mut Tx, param: &Param, answer: &Json) -> Res<Value> {
             }
             Value::Refs(ids.into_iter().collect())
         }
-        ParamKind::Table(_) | ParamKind::NewPassword | ParamKind::CurrentPassword => Value::Null,
+        ParamKind::Table(_)
+        | ParamKind::Download
+        | ParamKind::NewPassword
+        | ParamKind::CurrentPassword => Value::Null,
     })
 }
 

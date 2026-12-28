@@ -160,6 +160,7 @@ JSON Schema는 `web/src/catalog.json`이고 `web/tools/`의 정의에서 만든�
 - 창구가 둘이다: 업무(8900)와 관리(8901). 자료와 규칙과 로그인 지연은 하나이고 세션과 쿠키는 따로다. `Ctx`가 창구를 알고, kernel이 업무에서는 `base.system`을 빼고 관리에서는 `base.system`과 `base.user`만 남긴다. 화면 묶음도 따로여서, 관리 화면의 주소는 업무 창구에 없는 화면이다. 다른 프로그램은 관리 창구의 `/api/`를 토큰으로 부른다. 토큰은 무작위 32바이트이고 해시만 두며, 틀리면 로그인처럼 늦춘다. [관리 창구](ADMIN.md)
 - 비밀번호는 8자 이상이고 PBKDF2를 600,000번 돌린다. 원가처럼 감출 필드는 `groups`로 막고, 사용자는 막힌 필드로 정렬하거나 조건을 걸 수도 없다. 프로그램이 스스로 정한 조건은 예외다.
 - 응답 헤더: CSP `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`. 렌더러 때문에 완화가 필요하면 이유를 문서에 남긴다.
+- **완화 하나:** 관리 창구의 `connect-src`에만 `https://raw.githubusercontent.com`이 더 있다. 서버에 HTTPS가 없어 [모듈 스토어](PACKAGES.md#7-스토어)의 목록과 파일을 관리자의 브라우저가 받기 때문이다. 읽기만 되는 주소이고, 스크립트와 그림은 거기서 받지 않는다. 쿠키와 `Referer`를 보내지 않는다. 받은 글은 마당이 모두 검사한다. 업무 창구는 그대로다.
 - 첫 실행 때 관리자 비밀번호는 `MADANG_ADMIN_PASSWORD`로 받거나 무작위로 만들어 데이터 폴더의 권한 0600 파일에 쓴다. 기본 비밀번호를 두지 않는다.
 
 ## 9. 검증

@@ -123,6 +123,7 @@ where
 | `map.range::<str, _>(p..)` | `map.range(p.to_string()..).take_while(\|(k, _)\| k.starts_with(p))` |
 | 복합 색인 조회 | `BTreeSet<(String, i64)>`에 `range((k.clone(), i64::MIN)..=(k, i64::MAX))` |
 | `sort_by(\|a, b\| a.name.cmp(b.name))` | `a.name.cmp(&b.name)`. 저장소도 이렇게 쓴다(`T/first_programs/grades/src/main.rt:53`). clippy `needless_borrow`는 끈다 |
+| `path_buf.join(name)` | `path_buf.as_path().join(name)`. `PathBuf`가 `Path`의 메서드를 물려받지 않는다. `subset_lint`는 이것을 찾지 못한다 |
 | `arc_dyn.as_ref()`로 `&dyn T` 만들기 | `&Arc<dyn T>`를 그대로 넘기고 메서드를 바로 호출한다 (`DR:125`) |
 | `\|w\| name == w` (w가 `&str`) | 클로저 매개변수에 타입을 쓴다: `\|w: &str\|` (`DR:160` 이하) |
 | `println!(..)` | `let _ = writeln!(io::stderr(), ..);` |

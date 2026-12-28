@@ -32,6 +32,8 @@ pub struct Config {
     pub request_ms: u64,
     /// For a whole answer.
     pub write_ms: u64,
+    /// The one other origin that the pages may read from, or nothing. ARCHITECTURE.md section 8 has the reasons.
+    pub fetches: String,
     /// Gets the access log line by line, on a thread of its own.
     pub access_log: Box<dyn Fn(&str) + Send>,
 }
@@ -49,6 +51,7 @@ impl Config {
             idle_ms: 60_000,
             request_ms: 20_000,
             write_ms: 60_000,
+            fetches: String::new(),
             access_log: Box::new(|line: &str| log("access", line)),
         }
     }
@@ -116,6 +119,7 @@ impl Server {
                 request_ms: config.request_ms,
                 write_ms: config.write_ms,
             },
+            fetches: config.fetches,
             max_connections: config.connections.max(1),
             max_jobs,
             // A quarter stays free for others, or one busy client could have everyone else refused.

@@ -59,6 +59,13 @@ enum Received {
     End,
 }
 
+/// What goes on every answer.
+pub struct Seal<'a> {
+    pub date: &'a str,
+    /// See `Config::fetches`.
+    pub fetches: &'a str,
+}
+
 /// One client. The socket never blocks, so `turn` returns at once.
 #[derive(Debug)]
 pub struct Conn {
@@ -112,8 +119,15 @@ impl Conn {
         }
     }
 
-    pub fn reply(&mut self, response: Response, is_head: bool, keeps: bool, date: &str, now: u64) {
-        let (head, shared) = response.into_wire(date, keeps, is_head);
+    pub fn reply(
+        &mut self,
+        response: Response,
+        is_head: bool,
+        keeps: bool,
+        seal: &Seal<'_>,
+        now: u64,
+    ) {
+        let (head, shared) = response.into_wire(seal.date, keeps, is_head, seal.fetches);
         self.since = now;
         self.phase = Phase::Writing(Outgoing {
             head,

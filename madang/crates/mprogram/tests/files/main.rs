@@ -19,7 +19,10 @@ mod load;
 #[cfg(test)]
 mod manage;
 #[cfg(test)]
+mod market;
+#[cfg(test)]
 mod rules;
+mod shop;
 #[cfg(test)]
 mod store;
 mod updates;

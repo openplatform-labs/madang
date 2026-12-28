@@ -342,7 +342,11 @@ fn the_page_can_change_the_files_of_a_bundle_and_undo_it() {
     };
     let change = |change: Change| store::change(&folder, &[("samples".to_string(), change)]);
     put(&folder, "samples.mod", SAMPLES);
-    let undo = change(Change::Install(whole())).unwrap();
+    let undo = change(Change::Install {
+        text: whole(),
+        store: String::new(),
+    })
+    .unwrap();
     assert_eq!(files(), ["samples.madang"]);
     let loaded = start(&folder, &[]).unwrap();
     assert!(loaded.registry.has_model("samples.gift"));
@@ -351,7 +355,11 @@ fn the_page_can_change_the_files_of_a_bundle_and_undo_it() {
         (files(), approvals(&folder)),
         (vec!["samples.mod".to_string()], String::new())
     );
-    change(Change::Install(whole())).unwrap();
+    change(Change::Install {
+        text: whole(),
+        store: String::new(),
+    })
+    .unwrap();
     change(Change::Stop).unwrap();
     assert_eq!(start(&folder, &[]).unwrap().files[0].state, "off");
     let undo = change(Change::Remove).unwrap();

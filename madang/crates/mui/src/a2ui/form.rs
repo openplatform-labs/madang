@@ -12,6 +12,8 @@ components! {
     /// The value is text, also for numbers and dates, and a `bool` for `InputKind::Check`.
     InputField = "InputField" (L label: Text = "label", V value: InputAt = "value") {
         kind: InputKind = "kind",
+        /// Where the browser gets the value of `InputKind::Download`.
+        source: String = "source",
         options: At<Vec<SelectOption>> = "options",
         suffix: Text = "suffix",
         digits: usize = "digits",

@@ -7,6 +7,7 @@ use mbase::platform::log;
 use mhttp::{Method, Request, Response, StopFlag};
 use mkernel::{Channel, Ctx, Domain};
 use mpackage::manage;
+use mpackage::market::ADDRESS;
 use mui::App;
 use std::net::SocketAddr;
 use std::sync::mpsc::Sender;
@@ -14,6 +15,13 @@ use std::sync::mpsc::Sender;
 pub fn settings(door: &Door) -> mhttp::Config {
     let mut settings = mhttp::Config::new(SocketAddr::new(door.bind, door.port));
     settings.hosts.extend(door.hosts.iter().cloned());
+    settings
+}
+
+/// The browser of the administrator reads the stores of modules, since the program itself speaks no HTTPS.
+pub fn of_admin(door: &Door) -> mhttp::Config {
+    let mut settings = settings(door);
+    settings.fetches = ADDRESS.to_string();
     settings
 }
 

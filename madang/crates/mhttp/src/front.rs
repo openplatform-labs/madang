@@ -1,6 +1,6 @@
 use crate::access::{AccessLog, Entry};
 use crate::assets::Assets;
-use crate::conn::{Conn, Event, Exchange, Limits};
+use crate::conn::{Conn, Event, Exchange, Limits, Seal};
 use crate::date::http_date;
 use crate::head::Reject;
 use crate::inbox::{Arrived, Rules};
@@ -30,6 +30,8 @@ pub struct Front {
     pub assets: Assets,
     pub rules: Rules,
     pub limits: Limits,
+    /// See `Config::fetches`.
+    pub fetches: String,
     pub max_connections: usize,
     /// Requests that may run or wait for a worker.
     pub max_jobs: usize,
@@ -196,7 +198,11 @@ impl Front {
 
     fn refuse(&mut self, conn: &mut Conn, reject: Reject) {
         self.log.refused(reject.status, reject.why);
-        conn.reply(refusal(reject), false, false, &date(), self.state.now);
+        let seal = Seal {
+            date: &date(),
+            fetches: &self.fetches,
+        };
+        conn.reply(refusal(reject), false, false, &seal, self.state.now);
     }
 
     fn answer(&mut self, conn: &mut Conn, exchange: &Exchange, response: Response) {
@@ -212,7 +218,11 @@ impl Front {
             millis: self.state.now.saturating_sub(exchange.started),
         });
         let keeps = exchange.keeps && !self.state.is_stopping;
-        conn.reply(response, exchange.is_head, keeps, &date(), self.state.now);
+        let seal = Seal {
+            date: &date(),
+            fetches: &self.fetches,
+        };
+        conn.reply(response, exchange.is_head, keeps, &seal, self.state.now);
     }
 
     /// Sleeps for `millis`, but not past the next answer of a worker.

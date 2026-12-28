@@ -18,12 +18,13 @@ impl Checker<'_> {
                 kind,
                 ParamKind::Multiline
                     | ParamKind::Table(_)
+                    | ParamKind::Download
                     | ParamKind::NewPassword
                     | ParamKind::CurrentPassword
             )
         };
         if !view.params.iter().all(|param| fits(&param.kind)) {
-            self.problem("보고서에는 긴 글, 표, 비밀번호 입력을 쓸 수 없습니다.");
+            self.problem("보고서에는 긴 글, 표, 파일, 비밀번호 입력을 쓸 수 없습니다.");
         }
     }
 }

@@ -21,7 +21,7 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
         .action(
             of_admin(Action::new("install", "허락하고 설치", install))
                 .visible_when(is(WAITING))
-                .ask("이 모듈을 허락할까요? 누가 만들었는지 마당이 확인하지 못했고, 화면에 적힌 권한으로 재고와 장부를 바꿀 수 있습니다."),
+                .ask("이 모듈을 허락할까요? 함께 받은 모듈도 함께 설치됩니다. 누가 만들었는지 마당이 확인하지 못했고, 화면에 적힌 권한으로 재고와 장부를 바꿀 수 있습니다."),
         )
         .action(of_admin(Action::new("start", "다시 켜기", start)).visible_when(is(STOPPED)))
         .action(
@@ -92,7 +92,9 @@ fn take(tx: &mut Tx, ids: &[i64]) -> Res<()> {
                     "{name}: 이미 있는 모듈입니다. 다시 시작하면 적용할 일이 있으면 그것을 먼저 하십시오."
                 )));
             }
-            put_away(tx, known, "새로 올린 파일이 대신합니다.")?;
+            for id in shop::together(tx, known)? {
+                put_away(tx, id, "새로 올린 파일이 대신합니다.")?;
+            }
         }
         let mut files: Vec<(String, bool)> = Vec::new();
         for planned in planned(tx)? {
@@ -163,30 +165,42 @@ pub(super) fn put_away(tx: &mut Tx, id: i64, why: &str) -> Res<()> {
     Ok(())
 }
 
+const NOTED: &str = "적어 두었습니다. 마당을 다시 시작하면 적용됩니다.";
+
 /// Notes the wish, if the program could start with it.
 fn wish(tx: &mut Tx, id: i64, wish: &str, words: &str) -> Res<Outcome> {
     tx.write(MODEL, &[id], vals! { "wish" => wish, "trouble" => "" })?;
     try_out(tx)?;
     tx.post(MODEL, id, words)?;
-    Ok(Outcome::Notice(
-        "적어 두었습니다. 마당을 다시 시작하면 적용됩니다.".to_string(),
-    ))
+    Ok(Outcome::Notice(NOTED.to_string()))
 }
 
+/// One permission for all that came together: the page has shown what each of them may do.
 fn install(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
-    let id = one(ids)?;
     let (by, now) = (tx.uid(), tx.now());
-    let vals = vals! { "allowed_by" => by, "allowed_at" => now };
-    tx.write(MODEL, &[id], vals)?;
-    let words = format!(
-        "설치를 허락했습니다. {}/{} {}\nSHA-256: {}\n{}",
-        tx.text(MODEL, id, "maker")?,
-        tx.text(MODEL, id, "name")?,
-        tx.text(MODEL, id, "version")?,
-        tx.text(MODEL, id, "sha256")?,
-        tx.text(MODEL, id, "permissions")?
-    );
-    wish(tx, id, INSTALL, &words)
+    let together = shop::together(tx, one(ids)?)?;
+    for id in &together {
+        let vals = vals! {
+            "allowed_by" => by,
+            "allowed_at" => now,
+            "wish" => INSTALL,
+            "trouble" => "",
+        };
+        tx.write(MODEL, &[*id], vals)?;
+    }
+    try_out(tx)?;
+    for id in together {
+        let words = format!(
+            "설치를 허락했습니다. {}/{} {}\nSHA-256: {}\n{}",
+            tx.text(MODEL, id, "maker")?,
+            tx.text(MODEL, id, "name")?,
+            tx.text(MODEL, id, "version")?,
+            tx.text(MODEL, id, "sha256")?,
+            tx.text(MODEL, id, "permissions")?
+        );
+        tx.post(MODEL, id, &words)?;
+    }
+    Ok(Outcome::Notice(NOTED.to_string()))
 }
 
 fn start(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
@@ -272,7 +286,9 @@ fn users_of(tx: &mut Tx, id: i64, package: &Package, only_in_use: bool) -> Res<V
 }
 
 fn drop_file(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
-    put_away(tx, one(ids)?, "허락하지 않고 치웠습니다.")?;
+    for id in shop::together(tx, one(ids)?)? {
+        put_away(tx, id, "허락하지 않고 치웠습니다.")?;
+    }
     Ok(Outcome::Notice(
         "치웠습니다. 자료 폴더에 직접 넣은 파일이면 거기에서도 지우십시오.".to_string(),
     ))
@@ -280,19 +296,29 @@ fn drop_file(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
 
 fn keep(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
     let id = one(ids)?;
-    let mut vals = vals! { "wish" => Value::Null };
     let wish = tx.text(MODEL, id, "wish")?;
     if wish == EXCHANGE {
         update::keep_old(tx)?;
     }
-    if wish == INSTALL {
-        vals.put("allowed_by", Value::Null);
-        vals.put("allowed_at", Value::Null);
+    let is_new = wish == INSTALL;
+    let together = if is_new {
+        shop::together(tx, id)?
+    } else {
+        vec![id]
+    };
+    for id in &together {
+        let mut vals = vals! { "wish" => Value::Null };
+        if is_new {
+            vals.put("allowed_by", Value::Null);
+            vals.put("allowed_at", Value::Null);
+        }
+        tx.write(MODEL, &[*id], vals)?;
     }
-    tx.write(MODEL, &[id], vals)?;
     // Another wish may have counted on this one.
     try_out(tx)?;
-    tx.post(MODEL, id, "하지 않기로 했습니다.")?;
+    for id in together {
+        tx.post(MODEL, id, "하지 않기로 했습니다.")?;
+    }
     Ok(Outcome::Done)
 }
 

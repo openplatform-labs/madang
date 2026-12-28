@@ -116,6 +116,7 @@ words! {
         Password = "password",
         CurrentPassword = "currentPassword",
         File = "file",
+        Download = "download",
     }
     /// The column of a table.
     CellKind {

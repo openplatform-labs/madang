@@ -8,6 +8,7 @@ pub mod compare;
 pub mod declare;
 pub mod fault;
 pub mod manage;
+pub mod market;
 pub mod pack;
 pub mod parse;
 pub mod read;

@@ -205,12 +205,13 @@ impl<'a> Checker<'a> {
                         !matches!(
                             column.kind,
                             ParamKind::Table(_)
+                                | ParamKind::Download
                                 | ParamKind::NewPassword
                                 | ParamKind::CurrentPassword
                         )
                     };
                     if !columns.iter().all(is_flat) {
-                        self.problem("표 입력의 열에는 표와 비밀번호를 쓸 수 없습니다.");
+                        self.problem("표 입력의 열에는 표와 파일, 비밀번호를 쓸 수 없습니다.");
                     }
                     if !(param.help.is_empty() && param.placeholder.is_empty()) {
                         self.problem(&format!(

@@ -146,7 +146,13 @@ pub fn load(base: &Base<'_>, folder: &Path, wanted: &[(String, String)]) -> Res<
         };
         package.is_off = state == STOPPED;
         package.sum = file.sha256.clone();
-        let fresh = approval(&package, &file.sha256, state);
+        let mut fresh = approval(&package, &file.sha256, state);
+        // The file can't say where it came from.
+        if let Some(before) = known.and_then(|place| approvals.now.get(place))
+            && before.sha256 == file.sha256
+        {
+            fresh.store = before.store.clone();
+        }
         if known.is_none() {
             new.push(file.name.clone());
         }
@@ -276,45 +282,102 @@ fn tell(file: &Found, package: &Package, faults: &[Fault], news: &mut Vec<(&'sta
     ));
 }
 
+/// What the head of a module asks for, in the words of the head.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Asks {
+    pub uses: Vec<String>,
+    /// As `model: field, field`.
+    pub reads: Vec<String>,
+    pub extends: Vec<String>,
+    pub seeds: Vec<String>,
+    pub opens: Vec<String>,
+    /// As `group: group, group`. Whoever gets the first gets the rights of the others too.
+    pub groups: Vec<String>,
+}
+
+impl Asks {
+    pub fn of(package: &Package) -> Asks {
+        let head = &package.head;
+        let mut asks = Asks {
+            uses: head.uses.clone(),
+            extends: head.extends.clone(),
+            seeds: head.seeds.clone(),
+            opens: head.opens.clone(),
+            ..Asks::default()
+        };
+        for (model, fields) in &head.reads {
+            asks.reads.push(format!("{model}: {}", fields.join(", ")));
+        }
+        for group in &package.groups {
+            let is_own = |code: &&String| package.groups.iter().any(|own| own.code == **code);
+            let others = group.includes.iter().filter(|code| !is_own(code));
+            let others: Vec<&str> = others.map(|code| code.as_str()).collect();
+            if !others.is_empty() {
+                asks.groups
+                    .push(format!("{}: {}", group.code, others.join(", ")));
+            }
+        }
+        asks
+    }
+
+    /// With the names that they have in the list of a store.
+    pub fn parts(&self) -> [(&'static str, &[String]); 6] {
+        [
+            ("uses", self.uses.as_slice()),
+            ("reads", self.reads.as_slice()),
+            ("extends", self.extends.as_slice()),
+            ("seeds", self.seeds.as_slice()),
+            ("opens", self.opens.as_slice()),
+            ("groups", self.groups.as_slice()),
+        ]
+    }
+
+    pub fn places(&mut self) -> [(&'static str, &mut Vec<String>); 6] {
+        [
+            ("uses", &mut self.uses),
+            ("reads", &mut self.reads),
+            ("extends", &mut self.extends),
+            ("seeds", &mut self.seeds),
+            ("opens", &mut self.opens),
+            ("groups", &mut self.groups),
+        ]
+    }
+
+    /// For the administrator.
+    pub fn lines(&self) -> Vec<String> {
+        let mut found = Vec::new();
+        for name in &self.uses {
+            let what = match name.as_str() {
+                "stock.transfer" => "입출고를 만들고 완료함",
+                "stock.cost" => "완료한 출고의 재고 금액을 읽음",
+                _ => "마당의 업무를 부름",
+            };
+            found.push(format!("{what} ({name})"));
+        }
+        for line in &self.reads {
+            let (model, fields) = line.split_once(": ").unwrap_or((line.as_str(), ""));
+            found.push(format!("{model}을(를) 읽음: {fields}"));
+        }
+        for (what, models) in [
+            ("필드, 규칙, 화면을 더함", &self.extends),
+            ("처음 자료를 넣음", &self.seeds),
+            ("이 모듈의 그룹에게 보임", &self.opens),
+        ] {
+            if !models.is_empty() {
+                found.push(format!("{what}: {}", models.join(", ")));
+            }
+        }
+        for line in &self.groups {
+            let (group, others) = line.split_once(": ").unwrap_or((line.as_str(), ""));
+            found.push(format!("{group} 그룹이 이 권한을 가짐: {others}"));
+        }
+        found
+    }
+}
+
 /// What the module asks for, in the words that the administrator sees.
 pub fn permissions(package: &Package) -> Vec<String> {
-    let head = &package.head;
-    let mut found = Vec::new();
-    for name in &head.uses {
-        let what = match name.as_str() {
-            "stock.transfer" => "입출고를 만들고 완료함",
-            "stock.cost" => "완료한 출고의 재고 금액을 읽음",
-            _ => "마당의 업무를 부름",
-        };
-        found.push(format!("{what} ({name})"));
-    }
-    for (model, fields) in &head.reads {
-        found.push(format!("{model}을(를) 읽음: {}", fields.join(", ")));
-    }
-    for (what, models) in [
-        ("필드, 규칙, 화면을 더함", &head.extends),
-        ("처음 자료를 넣음", &head.seeds),
-        ("이 모듈의 그룹에게 보임", &head.opens),
-    ] {
-        if !models.is_empty() {
-            found.push(format!("{what}: {}", models.join(", ")));
-        }
-    }
-    // Whoever gets the group gets these rights too.
-    for group in &package.groups {
-        let is_own = |code: &&String| package.groups.iter().any(|own| own.code == **code);
-        let others: Vec<&str> = group
-            .includes
-            .iter()
-            .filter(|code| !is_own(code))
-            .map(|code| code.as_str())
-            .collect();
-        if !others.is_empty() {
-            let others = others.join(", ");
-            found.push(format!("{} 그룹이 이 권한을 가짐: {others}", group.code));
-        }
-    }
-    found
+    Asks::of(package).lines()
 }
 
 /// In the order of their names, so that the same files always give the same program.
@@ -416,7 +479,11 @@ fn parse(text: &str) -> Res<Vec<Approval>> {
 #[derive(Debug, Clone)]
 pub enum Change {
     /// Writes this text, with permission.
-    Install(String),
+    Install {
+        text: String,
+        /// Empty if it didn't come from one.
+        store: String,
+    },
     /// The same for a module that is there. One that is stopped stays so.
     Update(String),
     Stop,
@@ -467,7 +534,7 @@ fn write(folder: &Path, changes: &[(String, Change)], before: Option<String>) ->
     for (name, change) in changes {
         let known = now.iter_mut().find(|approval| approval.name == *name);
         match (change, known) {
-            (Change::Install(text) | Change::Update(text), known) => {
+            (Change::Install { text, .. } | Change::Update(text), known) => {
                 let state = match known.map(|approval| approval.state.as_str()) {
                     Some(STOPPED) if matches!(change, Change::Update(_)) => STOPPED,
                     _ => IN_USE,
@@ -483,7 +550,13 @@ fn write(folder: &Path, changes: &[(String, Change)], before: Option<String>) ->
                 check(own.list)?;
                 let sum = to_hex(&sha256(text.as_bytes()));
                 now.retain(|approval| approval.name != *name);
-                now.push(approval(&package, &sum, state));
+                let mut approval = approval(&package, &sum, state);
+                if let Change::Install { store, .. } = change
+                    && !store.is_empty()
+                {
+                    approval.store = store.clone();
+                }
+                now.push(approval);
             }
             (Change::Stop, Some(approval)) => approval.state = STOPPED.to_string(),
             (Change::Start, Some(approval)) => approval.state = IN_USE.to_string(),

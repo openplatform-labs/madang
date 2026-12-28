@@ -1,6 +1,8 @@
 //! Where the data is and how the server listens. A flag wins over its variable, and that over the default.
 
 use mbase::{Error, Res};
+use mpackage::market::list::{Spot, is_word, version};
+use mpackage::market::make;
 use std::net::{IpAddr, Ipv4Addr};
 
 /// What follows the name of the program.
@@ -26,6 +28,16 @@ pub const USAGE: &str = " [옵션]
   --output 파일      묶음을 적을 곳. 이름은 .madang으로 끝난다. 있던 파일은 바뀐다.
   --with-module 파일
                      묶을 모듈이 기대는 다른 모듈의 파일. 검사할 때만 쓴다. 여러 번 적을 수 있다.
+  --make-store 폴더
+                     폴더의 modules에 있는 모듈로 스토어의 목록 store.json을 만들거나 고치고 끝낸다.
+  --check-store 폴더
+                     store.json이 파일과 맞는지 보고 끝낸다. 아무것도 적지 않는다.
+  --store-name 이름, --store-title 제목
+                     새 스토어의 이름(영문 소문자)과 제목. 제목은 나중에 바꿀 수 있다.
+  --from 소유자/저장소@커밋:경로=파일
+                     다른 저장소에 있는 모듈. 파일은 거기서 받아 둔 것이다. 여러 번 적을 수 있다.
+  --withdraw 제작자/이름@버전=까닭
+                     낸 버전을 거둬들인다. 여러 번 적을 수 있다.
   --stop-with-stdin  표준 입력이 끝나면 하던 요청을 마치고 멈춘다.
   --new-admin-password
                      관리자의 비밀번호를 잊었을 때 쓴다. 새로 만들어 자료 폴더의 admin-password에 적고 끝낸다.
@@ -45,6 +57,8 @@ pub enum Wish {
     /// A new password for the administrator of this data folder.
     NewPassword(String),
     Bundle(Bundle),
+    /// The list of a store.
+    Store(make::Wish),
     Help,
 }
 
@@ -109,6 +123,7 @@ pub fn read<F: Fn(&str) -> Res<Option<String>>>(args: &[String], var: F) -> Res<
         bundle: None,
         output: None,
         others: Vec::new(),
+        store: StoreTexts::default(),
     };
     let mut wants_password = false;
     let mut rest = args.iter();
@@ -149,6 +164,9 @@ pub fn read<F: Fn(&str) -> Res<Option<String>>>(args: &[String], var: F) -> Res<
     if wants_password {
         return Ok(Wish::NewPassword(folder(found.data, DATA)?));
     }
+    if let Some(wish) = found.store.check()? {
+        return Ok(Wish::Store(wish));
+    }
     match (found.bundle.take(), found.output.take()) {
         (Some(folder), Some(to)) => {
             let others = found.others;
@@ -188,6 +206,17 @@ struct Texts {
     bundle: Option<String>,
     output: Option<String>,
     others: Vec<String>,
+    store: StoreTexts,
+}
+
+#[derive(Default)]
+struct StoreTexts {
+    make: Option<String>,
+    look: Option<String>,
+    name: Option<String>,
+    title: Option<String>,
+    from: Vec<String>,
+    withdraw: Vec<String>,
 }
 
 struct DoorTexts {
@@ -221,6 +250,12 @@ impl Texts {
             "--bundle-module" => Place::One(&mut self.bundle),
             "--output" => Place::One(&mut self.output),
             "--with-module" => Place::Many(&mut self.others),
+            "--make-store" => Place::One(&mut self.store.make),
+            "--check-store" => Place::One(&mut self.store.look),
+            "--store-name" => Place::One(&mut self.store.name),
+            "--store-title" => Place::One(&mut self.store.title),
+            "--from" => Place::Many(&mut self.store.from),
+            "--withdraw" => Place::Many(&mut self.store.withdraw),
             "--port" => Place::One(&mut self.office.port),
             "--host" => Place::Many(&mut self.office.hosts),
             "--office-url" => Place::One(&mut self.office.url),
@@ -262,6 +297,71 @@ impl Texts {
             stops_with_stdin: self.stops_with_stdin,
             approved,
         })
+    }
+}
+
+impl StoreTexts {
+    fn check(&mut self) -> Res<Option<make::Wish>> {
+        let only_looks = self.look.is_some();
+        let has_more = self.name.is_some() || self.title.is_some() || !self.withdraw.is_empty();
+        let folder = match (self.make.take(), self.look.take()) {
+            (Some(folder), None) => folder,
+            (None, Some(folder)) if !has_more => folder,
+            (None, None) if !has_more && self.from.is_empty() => return Ok(None),
+            _ => {
+                return Err(refuse(
+                    "--make-store나 --check-store 하나만 적으십시오. 이름, 제목, 거둬들임은 --make-store에만 씁니다.",
+                ));
+            }
+        };
+        let mut wish = make::Wish {
+            folder,
+            name: self.name.take(),
+            title: self.title.take(),
+            only_looks,
+            ..make::Wish::default()
+        };
+        if let Some(name) = wish.name.as_ref().filter(|name| !is_word(name)) {
+            return Err(refuse(&format!(
+                "{name}: 스토어의 이름은 영문 소문자, 숫자, _로 적으십시오."
+            )));
+        }
+        for text in &self.from {
+            wish.from.push(origin(text)?);
+        }
+        for text in &self.withdraw {
+            wish.withdraw.push(withdrawal(text)?);
+        }
+        Ok(Some(wish))
+    }
+}
+
+fn origin(text: &str) -> Res<(Spot, String)> {
+    let parts = text.split_once('@').and_then(|(repository, rest)| {
+        let (commit, rest) = rest.split_once(':')?;
+        let (path, file) = rest.split_once('=')?;
+        Some((repository, commit, path, file))
+    });
+    let Some((repository, commit, path, file)) = parts else {
+        return Err(refuse(&format!(
+            "{text}: --from에는 소유자/저장소@커밋:경로=파일을 적으십시오."
+        )));
+    };
+    Ok((Spot::other(repository, commit, path)?, file.to_string()))
+}
+
+fn withdrawal(text: &str) -> Res<(String, String, String)> {
+    let parts = text.split_once('=').and_then(|(which, why)| {
+        let (name, version) = which.split_once('@')?;
+        Some((name, version, why.trim()))
+    });
+    match parts {
+        Some((name, number, why)) if !why.is_empty() => {
+            Ok((name.to_string(), version(number)?, why.to_string()))
+        }
+        _ => Err(refuse(&format!(
+            "{text}: --withdraw에는 제작자/이름@버전=까닭을 적으십시오."
+        ))),
     }
 }
 

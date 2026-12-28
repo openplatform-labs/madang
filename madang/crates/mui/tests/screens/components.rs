@@ -388,6 +388,7 @@ fn form(ui: &mut Ui, here: &Place) -> Vec<Id> {
     let input = InputField::new("방법", ui.put(paths::draft::<String>("how"), text("all")))
         .kind(InputKind::Select)
         .options(ui.put(At::new("/hows"), vec![option("all", "모두")]))
+        .source("https://raw.githubusercontent.com/a/b/HEAD/c")
         .suffix("원")
         .digits(2usize)
         .placeholder("고르십시오")

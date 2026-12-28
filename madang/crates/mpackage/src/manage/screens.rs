@@ -9,6 +9,86 @@ const STAGE: &str = "modules";
 
 pub(super) fn admin(s: &mut Screens) {
     s.stage(STAGE, "모듈", StageIcon::Module);
+    modules(s);
+    stores(s);
+    shop::dialogs(s);
+}
+
+fn stores(s: &mut Screens) {
+    s.list(
+        ListView::new(OFFER, "스토어의 모듈")
+            .stage(STAGE)
+            .groups(&[ADMINS])
+            .columns(&["label", "state", "version", "maker"])
+            .column(Column::new("summary").hide_narrow())
+            .column(Column::new("store_id").hide_narrow())
+            .facet_each("state")
+            .no_new_button()
+            .not_searched()
+            .empty("아직 없습니다. '스토어'를 열어 '목록 읽기'를 누르십시오."),
+    );
+    let tones = [
+        (shop::OPEN, Tone::Info),
+        (shop::USED, Tone::Good),
+        (shop::NEWER, Tone::Warn),
+    ];
+    s.tones(OFFER, "state", &tones);
+    s.form(
+        FormView::new(OFFER)
+            .no_create()
+            .no_copy()
+            .no_delete()
+            .facts(&["state", "version", "maker", "store_id"])
+            .next("fetch")
+            .hide("take_file")
+            .warning(
+                Tone::Warn,
+                "스토어가 말하는 것입니다. 받은 다음에 마당이 파일에서 직접 읽어 다시 보여 줍니다.",
+                field("state").eq(shop::OPEN),
+            )
+            .section(
+                Section::new("why", "알릴 것")
+                    .when(field("why").is_set())
+                    .item(Item::new("why").wide()),
+            )
+            .section(
+                Section::new("main", "모듈")
+                    .item(Item::new("summary").wide())
+                    .item(Item::new("needs").wide().when(field("needs").is_set()))
+                    .item(Item::new("permissions").wide())
+                    .item(Item::new("versions").wide())
+                    .item(Item::new("sha256").wide()),
+            ),
+    );
+    s.list(
+        ListView::new(STORE, "스토어")
+            .stage(STAGE)
+            .groups(&[ADMINS])
+            .columns(&["repo", "title", "revision", "read_at"])
+            .new_button("스토어 더하기")
+            .not_searched()
+            .empty("스토어가 없습니다."),
+    );
+    s.form(
+        FormView::new(STORE)
+            .no_copy()
+            .next("read")
+            .hide("take_list")
+            .warning(
+                Tone::Info,
+                "아직 목록을 읽지 않았습니다. '목록 읽기'를 누르면 이 브라우저가 GitHub에서 받아 마당에 넘깁니다.",
+                field("read_at").is_empty(),
+            )
+            .section(
+                Section::new("main", "스토어")
+                    .item(Item::new("repo").wide())
+                    .fields(&["title", "revision", "read_at"]),
+            ),
+    );
+    s.button(STORE, "read", Button::new().icon(Icon::Refresh));
+}
+
+fn modules(s: &mut Screens) {
     let tones = [
         (WAITING, Tone::Warn),
         (UPDATE, Tone::Info),
@@ -117,6 +197,12 @@ pub(super) fn admin(s: &mut Screens) {
                 .item(Item::new("losses").wide()),
         )
         .section(
+            Section::new("others", "함께 설치하는 모듈")
+                .note("이 모듈이 기대는 것이거나 함께 받은 것입니다. 한 번에 허락하고 한 번에 설치합니다.")
+                .when(field("others").is_set())
+                .item(Item::new("others").wide()),
+        )
+        .section(
             Section::new("permissions", "필요한 권한")
                 .note("마당이 파일의 머리에서 읽은 것입니다. 여기에 없는 것은 하지 못합니다.")
                 .when(field("permissions").is_set())
@@ -137,6 +223,7 @@ pub(super) fn admin(s: &mut Screens) {
             Section::new("proof", "파일")
                 .when(field("sha256").is_set())
                 .item(Item::new("sha256").wide())
+                .item(Item::new("store").when(field("store").is_set()))
                 .fields(&["allowed_by", "allowed_at"]),
         );
     s.form(form);

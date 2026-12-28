@@ -7,8 +7,8 @@ use crate::parse::Cursor;
 use crate::text::Line;
 
 /// What this program understands.
-const LANGUAGE: &str = "1";
-const PLATFORM: &str = "1";
+pub(crate) const LANGUAGE: &str = "1";
+pub(crate) const PLATFORM: &str = "1";
 /// The names of the modules of the program begin with these.
 const TAKEN: [&str; 14] = [
     "res", "ir", "base", "hr", "crm", "stock", "account", "sale", "purchase", "product", "uom",
@@ -118,7 +118,7 @@ fn version(at: &mut Cursor<'_>, parts: usize) -> Got<String> {
     Ok(text)
 }
 
-fn numbers(version: &str) -> Vec<u32> {
+pub(crate) fn numbers(version: &str) -> Vec<u32> {
     let parts = version.split('.');
     parts
         .map(|part: &str| part.parse::<u32>().unwrap_or(0))

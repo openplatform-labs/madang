@@ -1,19 +1,18 @@
 import {html, nothing} from 'lit';
 import {live} from 'lit/directives/live.js';
 import {groupDigits, isDecimal, readDecimal} from '../kit/decimal.js';
+import {download, MOST} from '../kit/download.js';
 import {MElement} from '../kit/element.js';
 import {notes, requiredMark} from '../kit/parts.js';
 
 const NATIVE = {date: 'date', datetime: 'datetime-local', email: 'email', tel: 'tel', password: 'password', currentPassword: 'password'};
 const AUTOCOMPLETE = {password: 'new-password', currentPassword: 'current-password'};
 
-const MOST = 512 * 1024;
-
 export class InputField extends MElement {
   static tagName = 'm-input-field';
-  static properties = {_text: {state: true}, _focused: {state: true}, _problem: {state: true}, _bare: {state: true}};
+  static properties = {_text: {state: true}, _focused: {state: true}, _problem: {state: true}, _bare: {state: true}, _step: {state: true}};
 
-  accessibilityTarget() { return this.querySelector('input, select, textarea'); }
+  accessibilityTarget() { return this.querySelector('input, select, textarea, button'); }
   get kind() { return this.p.kind ?? 'text'; }
   get numeric() { return this.kind === 'number' || this.kind === 'money'; }
 
@@ -65,6 +64,45 @@ export class InputField extends MElement {
     }
   }
 
+  updated(changed) {
+    super.updated(changed);
+    if (this.kind === 'download' && this.p.source !== this.fetched) void this.download();
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.leaving?.abort();
+  }
+
+  /** Starts by itself: the button that opened the dialog has asked for it. */
+  async download() {
+    this.leaving?.abort();
+    const {signal} = this.leaving = new AbortController();
+    this.fetched = this.p.source;
+    this._problem = undefined;
+    this._step = 'busy';
+    try {
+      const text = await download(this.fetched, signal);
+      if (signal.aborted) return;
+      this.choose(text);
+      this._step = 'done';
+      this.dispatchEvent(new CustomEvent('m-ready', {bubbles: true}));
+    } catch (error) {
+      if (signal.aborted) return;
+      this.choose('');
+      this._step = 'failed';
+      this._problem = error.message;
+    }
+  }
+
+  renderDownload(id, problem) {
+    const {p} = this;
+    const says = {busy: '받는 중입니다.', done: '받았습니다. 마당이 검사합니다.', failed: '받지 못했습니다.'};
+    return html`<p class="m-download" role="status">${p.help ? html`<strong>${p.help}</strong> ` : nothing}${says[this._step] ?? ''}</p>
+      ${notes(id, problem)}
+      ${this._step === 'busy' ? nothing : html`<button type="button" class="m-button" @click=${this.download}>다시 받기</button>`}`;
+  }
+
   choose(value) {
     this.before = this.p.value;
     this.edit('value', value);
@@ -76,6 +114,7 @@ export class InputField extends MElement {
     const id = `${this.domId}-input`;
     const problem = p.error || this._problem || p.validationErrors?.[0];
     const attributes = {id, describedBy: [problem && `${id}-error`, p.help && `${id}-help`].filter(Boolean).join(' ') || nothing, invalid: problem ? 'true' : nothing};
+    if (kind === 'download') return this.renderDownload(id, problem);
     if (kind === 'check') {
       return html`<div class="m-check-field"><label><input type="checkbox" id=${id} .checked=${live(p.value === true)} ?disabled=${p.readonly}
         aria-invalid=${attributes.invalid} aria-describedby=${attributes.describedBy} @change=${e => this.choose(e.target.checked)}>

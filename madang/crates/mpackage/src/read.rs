@@ -5,6 +5,7 @@ mod model;
 mod rule;
 mod screen;
 
+pub(crate) use head::{LANGUAGE, PLATFORM, numbers};
 pub use head::{is_newer, reaches};
 
 use crate::bundle::{self, Piece};

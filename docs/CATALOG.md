@@ -720,7 +720,8 @@ X-Madang: 1
 | property | 값 | | 설명 |
 |---|---|---|---|
 | `label` | 문자열 | 필수 | 이름. |
-| `kind` | `text`, `multiline`, `number`, `money`, `date`, `datetime`, `select`, `check`, `email`, `tel`, `password`, `currentPassword`, `file` |  | 기본 text. number와 money의 값은 Decimal, date는 "2026-12-24", datetime은 회사 시간대의 "2026-12-24T14:30", check는 boolean, 나머지는 문자열. password는 새로 정하는 비밀번호, currentPassword는 확인을 위해 묻는 지금 비밀번호. |
+| `kind` | `text`, `multiline`, `number`, `money`, `date`, `datetime`, `select`, `check`, `email`, `tel`, `password`, `currentPassword`, `file`, `download` |  | 기본 text. number와 money의 값은 Decimal, date는 "2026-12-24", datetime은 회사 시간대의 "2026-12-24T14:30", check는 boolean, 나머지는 문자열. password는 새로 정하는 비밀번호, currentPassword는 확인을 위해 묻는 지금 비밀번호. file은 고른 파일의 글, download는 브라우저가 `source`에서 스스로 받은 글이고, 받으면 대화상자의 기본 버튼을 누른다. |
+| `source` | 문자열 (고정) |  | download가 받을 주소. `https://raw.githubusercontent.com/`로 시작하는 것만 받는다. |
 | `value` | `string \| boolean` | 필수, 양방향 | 값. |
 | `options` | `Option[]` |  | select의 선택지. |
 | `suffix` | 문자열 |  | 값 뒤의 단위. 예: "원", "%". |

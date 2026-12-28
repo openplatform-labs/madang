@@ -8,6 +8,7 @@ mod acts;
 mod left;
 mod screens;
 mod settle;
+mod shop;
 mod tell;
 mod update;
 
@@ -17,6 +18,7 @@ use mui::{App, Module};
 
 pub use left::left;
 pub use settle::settle;
+pub use shop::{OFFER, OFFICIAL, STORE};
 pub use tell::{Builtin, tell};
 pub use update::{agree, forget_trial, try_new_versions, wants_trial};
 
@@ -34,7 +36,9 @@ const WAITING: &str = "waiting";
 const GONE: &str = "gone";
 /// Another version of a module that is there.
 const UPDATE: &str = "update";
-const STATES: [(&str, &str); 7] = [
+/// Has come from a store while others that belong to it are still on their way.
+const GATHERED: &str = "gathered";
+const STATES: [(&str, &str); 8] = [
     (NEW, "올리는 중"),
     (WAITING, "허락 필요"),
     (crate::store::IN_USE, "사용 중"),
@@ -42,6 +46,7 @@ const STATES: [(&str, &str); 7] = [
     (BUILTIN, "기본 모듈"),
     (GONE, "지움"),
     (UPDATE, "새 버전"),
+    (GATHERED, "받는 중"),
 ];
 const INSTALL: &str = "install";
 const STOP: &str = "stop";
@@ -77,6 +82,11 @@ fn models(b: &mut Builder) -> Res<()> {
         .field("about", multiline("소개").readonly())
         .field("files", multiline("들어 있는 파일").readonly())
         .field("sha256", text("파일의 SHA-256").readonly())
+        // Where it came from. Empty for a file that somebody has put there or uploaded.
+        .field("store", text("받은 스토어").readonly())
+        // What has come together is allowed together.
+        .field("batch", text("함께 받은 묶음").readonly())
+        .field("others", multiline("함께 설치하는 모듈").readonly())
         .field("state", choice("상태", &STATES).readonly().default(NEW))
         .field("wish", choice("다시 시작하면", &WISHES).readonly())
         .field("trouble", multiline("하지 못한 까닭").readonly())
@@ -100,7 +110,8 @@ fn models(b: &mut Builder) -> Res<()> {
         .logged()
         .permit(ADMINS, "cr", Domain::All)
         .done()?;
-    acts::register(b)
+    acts::register(b)?;
+    shop::models(b)
 }
 
 /// Whether the administrator has asked for a new start.

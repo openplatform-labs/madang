@@ -8,6 +8,7 @@ use mhttp::{Assets, Request, Server, StopFlag};
 use mkernel::{Ctx, Db, Tx};
 use mpackage::declare::Base;
 use mpackage::manage;
+use mpackage::market::make::{self, Made, make};
 use mpackage::pack::{Packed, pack};
 use mpackage::store::{self, Loaded, Undo};
 use mui::{App, Elsewhere, Module, Rules};
@@ -57,6 +58,7 @@ impl Program {
             Wish::Serve(config) => self.serve(&config),
             Wish::NewPassword(folder) => self.new_password(&folder),
             Wish::Bundle(bundle) => self.bundle(&bundle),
+            Wish::Store(wish) => self.store(&wish),
             Wish::Help => {
                 let usage = format!("사용법: {}{}", self.name, config::USAGE);
                 Ok(io::stdout().write_all(usage.as_bytes())?)
@@ -74,6 +76,17 @@ impl Program {
         let (folder, to) = (Path::new(&wish.folder), Path::new(&wish.to));
         let done = pack(&base, folder, &wish.others, to)?;
         Ok(io::stdout().write_all(told(&wish.to, &done).as_bytes())?)
+    }
+
+    /// Makes or checks the list of a store.
+    fn store(&self, wish: &make::Wish) -> Res<()> {
+        let names = standard::names_of(&self.modules)?;
+        let base = Base {
+            modules: &self.modules,
+            names: &names,
+        };
+        let done = make(&base, wish)?;
+        Ok(io::stdout().write_all(listed(wish, &done).as_bytes())?)
     }
 
     /// Starts, and starts again whenever the administrator has changed the modules. If the new start fails, the files become
@@ -165,7 +178,7 @@ impl Program {
             .and_then(|door| way("관리 창구로", door));
         let admin = match &config.admin {
             Some(door) => Some(Server::bind(
-                serve::settings(door),
+                serve::of_admin(door),
                 Assets::load(&config.assets)?.with_page("admin.html")?,
             )?),
             None => None,
@@ -388,4 +401,14 @@ fn told(to: &str, done: &Packed) -> String {
         }
     }
     text
+}
+
+fn listed(wish: &make::Wish, done: &Made) -> String {
+    let what = match (wish.only_looks, done.is_changed) {
+        (true, _) => "목록이 파일과 맞습니다.",
+        (false, true) => "목록을 고쳤습니다.",
+        (false, false) => "바뀐 것이 없어 목록을 그대로 두었습니다.",
+    };
+    let lines = done.lines.join("\n  ");
+    format!("{what} 개정 {}\n  {lines}\n", done.revision)
 }

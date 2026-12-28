@@ -52,10 +52,15 @@ export class Dialog extends MElement {
     button?.click();
   }
 
+  /** A download is complete. Whoever closed the dialog meanwhile wants nothing sent. */
+  onReady() {
+    if (!this.closed) this.querySelector('footer .m-button-primary')?.click();
+  }
+
   render() {
     const {title, note, size = 'medium', child, actions = []} = this.p;
     const id = `${this.domId}-title`;
-    return html`<dialog class="m-dialog m-dialog-${size}" aria-labelledby=${id} @cancel=${this.close} @keydown=${this.onKey}>
+    return html`<dialog class="m-dialog m-dialog-${size}" aria-labelledby=${id} @cancel=${this.close} @keydown=${this.onKey} @m-ready=${this.onReady}>
       <header><h2 id=${id}>${title}</h2><button type="button" class="m-icon-button" data-close aria-label="닫기" @click=${this.close}>${icon('close')}</button></header>
       ${note ? html`<p class="m-dialog-note">${note}</p>` : nothing}
       ${child ? html`<div class="m-dialog-body">${this.renderNode(child)}</div>` : nothing}

@@ -42,13 +42,20 @@ pub fn tell(tx: &mut Tx, own: &[Builtin], files: &[Seen], failed: Option<&str>) 
             put_away(tx, id, "지웠습니다.")?;
         }
     }
+    // Somebody has stopped halfway.
+    let halfway = shop::every(field("state").eq(GATHERED));
+    let halfway = tx.search(MODEL, halfway)?;
+    if !halfway.is_empty() {
+        tx.delete(MODEL, &halfway)?;
+    }
     update::close(tx)?;
     if let Some(why) = failed {
         for id in tx.search(MODEL, field("wish").is_set())? {
             fail(tx, id, &Error::Invalid(why.to_string()))?;
         }
     }
-    Ok(())
+    shop::greet(tx)?;
+    shop::refresh(tx)
 }
 
 /// Takes a wish off that couldn't be granted.
@@ -85,6 +92,13 @@ fn save(tx: &mut Tx, name: &str, vals: Vals) -> Res<i64> {
     }
 }
 
+/// The file isn't the one that came from there.
+fn forget_store(vals: &mut Vals) {
+    for name in ["store", "batch", "others"] {
+        vals.put(name, "");
+    }
+}
+
 /// A file that somebody has put there or changed, and nobody has allowed.
 fn found(tx: &mut Tx, file: &Seen) -> Res<()> {
     let known = known(tx, &file.name)?;
@@ -102,6 +116,7 @@ fn found(tx: &mut Tx, file: &Seen) -> Res<()> {
     if !vals.has("label") {
         vals.put("label", file.name.as_str());
     }
+    forget_store(&mut vals);
     vals.put("state", WAITING);
     vals.put("trouble", file.faults.as_str());
     let id = match known {
@@ -144,6 +159,12 @@ fn in_place(tx: &mut Tx, file: &Seen, state: &str) -> Res<()> {
     if is_granted {
         vals.put("wish", Value::Null);
         vals.put("trouble", "");
+        // From here on each of them goes its own way.
+        vals.put("batch", "");
+        vals.put("others", "");
+    }
+    if file.sha256 != before.2 {
+        forget_store(&mut vals);
     }
     let id = save(tx, &file.name, vals)?;
     let is_new = field("state")

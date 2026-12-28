@@ -106,6 +106,14 @@ fn input(
             let input = InputField::new(param.label.as_str(), at).kind(InputKind::Check);
             return Ok(ui.add(name, dressed(input, param, is_marked, on_change)));
         }
+        ParamKind::Download => {
+            let at = ui.put(paths::answer::<String>(name), String::new());
+            let input = InputField::new(param.label.as_str(), at)
+                .kind(InputKind::Download)
+                .source(values.text(&format!("{name}_url")))
+                .help(values.text(&format!("{name}_note")).as_str());
+            return Ok(ui.add(name, input.error(paths::error(name))));
+        }
         ParamKind::Text => (InputKind::Text, false),
         ParamKind::Multiline => (InputKind::Multiline, true),
         ParamKind::Number { .. } => (InputKind::Number, false),

@@ -265,6 +265,14 @@ fn every_answer_has_the_security_headers() {
 }
 
 #[test]
+fn only_a_server_that_says_so_lets_its_pages_read_elsewhere() {
+    let running = start(|config| config.fetches = "https://files.example".to_string());
+    let answer = ask(&running, &get("/none")).unwrap();
+    let wanted = "; connect-src 'self' https://files.example; img-src 'self' data:; ";
+    assert!(answer.head.contains(wanted), "{}", answer.head);
+}
+
+#[test]
 fn the_application_can_not_break_the_framing() {
     let running = start(|_| {});
     let answer = ask(&running, &get("/evil")).unwrap();

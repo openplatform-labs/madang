@@ -50,6 +50,8 @@ pub enum ParamKind {
     Table(Vec<Param>),
     /// A new password. The action gets its hash, which is made before the database is locked.
     NewPassword,
+    /// A text that the browser gets from elsewhere, see `Param::download`.
+    Download,
     /// The password of the user, checked before the action runs. The action doesn't get it.
     CurrentPassword,
 }
@@ -120,6 +122,13 @@ impl Param {
 
     pub fn table(name: &str, label: &str, columns: Vec<Param>) -> Param {
         Param::new(name, label, ParamKind::Table(columns))
+    }
+
+    /// The browser gets the text by itself and then presses the button. The address is in the arguments of the dialog under
+    /// this name with `_url`, and what to say of it under that with `_note`. Only the browser knows where the text really
+    /// came from, so the action has to check it.
+    pub fn download(name: &str, label: &str) -> Param {
+        Param::new(name, label, ParamKind::Download).required()
     }
 
     pub fn new_password(name: &str, label: &str) -> Param {

@@ -16,6 +16,7 @@ struct Wish {
     name: String,
     what: String,
     text: String,
+    store: String,
 }
 
 /// Changes the files as the wishes say. The program has to start again if this gives something, and to `restore` it if that
@@ -72,6 +73,7 @@ fn wishes(tx: &mut Tx) -> Res<Vec<Wish>> {
             name: tx.text(MODEL, id, "name")?,
             what: tx.text(MODEL, id, "wish")?,
             text: tx.text(MODEL, id, "text")?,
+            store: tx.text(MODEL, id, "store")?,
         });
     }
     Ok(found)
@@ -82,7 +84,10 @@ fn grant(app: &App, folder: &Path, wishes: &[Wish]) -> Res<Undo> {
     let mut changes = Vec::new();
     for wish in wishes {
         let change = match wish.what.as_str() {
-            INSTALL => Change::Install(wish.text.clone()),
+            INSTALL => Change::Install {
+                text: wish.text.clone(),
+                store: wish.store.clone(),
+            },
             STOP => Change::Stop,
             START => Change::Start,
             REMOVE => Change::Remove,
