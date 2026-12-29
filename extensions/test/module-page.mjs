@@ -25,7 +25,7 @@ const out = join(target, isBundle ? 'module-page-bundle' : 'module-page');
 const password = randomUUID();
 const sum = path => createHash('sha256').update(readFileSync(path)).digest('hex');
 const isHere = !process.argv[2].endsWith('.sh');
-const CONFIRM = 'dialog[open] footer .m-button:last-of-type';
+const CONFIRM = 'dialog[open] > .dialog-actions > :last-child:is(button), dialog[open] > .dialog-actions > :last-child button';
 let server;
 let page;
 let place;
@@ -131,7 +131,7 @@ async function stop() {
 /** Gives the administrator the rights of the module. Returns the page of the user. */
 async function makeManager(person) {
   await person.visit('list/res.users');
-  const id = await person.page.js(`[...document.querySelectorAll('m-data-table tr[data-id]')].find(r => r.textContent.includes('admin'))?.dataset.id`);
+  const id = await person.page.js(`[...document.querySelectorAll('madang-table tr[data-id]')].find(r => readable(r).includes('admin'))?.dataset.id`);
   await person.visit(`form/res.users/${id}`);
   await person.press('edit');
   await person.fill({group_ids: '제조 관리자'});
@@ -190,7 +190,7 @@ await run({
       }
       await person.visit(made[0]);
       await person.press('run_finish');
-      await person.click('dialog[open] .m-button-primary');
+      await person.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
       await person.settled();
       await person.reads({state: '완료'});
       orders = [bom, ...made];
@@ -238,7 +238,7 @@ await run({
     await boss(async person => {
       await person.visit(orders[2]);
       await person.press('run_finish');
-      await person.click('dialog[open] .m-button-primary');
+      await person.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
       await person.settled();
       await person.reads({state: '완료'});
     }, true);

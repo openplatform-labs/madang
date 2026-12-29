@@ -68,7 +68,7 @@ await office.work({
     made.refund = await sales.saved('account.move');
     await sales.reads({kind: '매출 환불', state: '초안'});
     // 10 of the clips at 2,000
-    assert.equal((await sales.texts('m-totals dd'))[2], '₩22,000');
+    assert.equal((await sales.texts('madang-totals dd'))[2], '₩22,000');
     await sales.shot('8-refund');
   },
 

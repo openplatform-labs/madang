@@ -80,11 +80,11 @@ await office.work({
     const [, paper] = await account.lines('item_ids');
     await account.fillLine(paper, {unit_price: '18500'});
     // 102 boxes at 300 more, with tax
-    assert.equal((await account.texts('m-totals dd'))[2], '₩2,264,900');
+    assert.equal((await account.texts('madang-totals dd'))[2], '₩2,264,900');
     await account.save();
     await account.saved('account.move');
     await account.shot('11-gaps');
-    assert.match((await account.texts('m-notice')).join(' '), /발주한 내용과 다릅니다/);
+    assert.match((await account.texts('madang-notice')).join(' '), /발주한 내용과 다릅니다/);
   },
 
   async 'the bill is right, so it is posted and paid'() {

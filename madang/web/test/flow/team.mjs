@@ -13,7 +13,7 @@ export async function openTeam(name, logins) {
   return {office, team};
 }
 
-const queue = title => `[...document.querySelectorAll('.m-queue')].find(q => q.querySelector('h2').textContent.trim() === ${JSON.stringify(title)})`;
+const queue = title => `[...document.querySelectorAll('.work-queue')].find(q => readable(q.querySelector('h2')) === ${JSON.stringify(title)})`;
 
 /** What people do again and again in this part of the checks. */
 function withWork(person, office) {
@@ -25,16 +25,16 @@ function withWork(person, office) {
     },
     /** Reads the home screen anew. */
     async today() {
-      await person.click('.m-rail a[href="#/home"]');
+      await person.click('.rail a[href="#/home"]');
       await person.shown('home');
     },
     /** The button in the header that stands out: the next thing to do. */
-    next: () => person.text('m-page-header .m-button-primary'),
+    next: () => person.text('madang-page-header [data-header-action="primary"] button'),
     /** The number in the title of a document. */
     number: async () => (await person.title()).match(/\S+-\d+/)[0],
     /** A row of the sums below the lines, counted from 0: untaxed, tax, total. */
-    amount: async place => number((await person.texts('m-totals dd'))[place]),
-    async run(button = '.m-button-primary') {
+    amount: async place => number((await person.texts('madang-totals dd'))[place]),
+    async run(button = '[data-kind="primary"]:not(dialog:not([open]) *)') {
       await person.click(`dialog[open] ${button}`);
       await person.page.wait(`!document.querySelector('dialog[open]')`);
       await person.settled();
@@ -42,25 +42,25 @@ function withWork(person, office) {
     /** The ids of the lines in a table of a form or a dialog. */
     lines: field => person.page.js(`[...document.querySelectorAll('${person.at(field)} [data-row]')].map(e => e.dataset.row)`),
     /** The lines of such a table as text. */
-    rowsOf: field => person.page.js(`[...document.querySelectorAll('${person.at(field)} [data-row]')].map(r => [...r.children].map(c => c.textContent.trim()).join(' '))`),
+    rowsOf: field => person.page.js(`[...document.querySelectorAll('${person.at(field)} [data-row]')].map(r => [...r.children].map(c => readable(c)).join(' '))`),
     /** Opens the row with these words in the list on the screen. */
     async openRow(words) {
-      const id = await person.page.js(`[...document.querySelectorAll('m-data-table tr[data-id]')].find(r => r.textContent.includes(${JSON.stringify(words)}))?.dataset.id`);
+      const id = await person.page.js(`[...document.querySelectorAll('madang-table tr[data-id]')].find(r => readable(r).includes(${JSON.stringify(words)}))?.dataset.id`);
       assert.ok(id, `no ${words} in the list`);
-      await person.click(`m-data-table tr[data-id="${id}"] td:not(:has(input))`);
+      await person.click(`madang-table tr[data-id="${id}"] td:not(:has(input))`);
     },
     /** How many wait in the queue with this title on the home screen. */
-    waiting: title => person.page.js(`(q => !q ? 0 : Number(q.querySelector('.m-queue-count').textContent.replace(/\\D/g, '')))(${queue(title)})`),
+    waiting: title => person.page.js(`(q => !q ? 0 : Number(readable(q.querySelector('header strong')).replace(/\\D/g, '')))(${queue(title)})`),
     /** Presses the button of the row with these words in a queue on the home screen, or opens its document with `a`. */
     async take(title, words, what = '[data-action]') {
-      const found = await person.page.js(`(q => { const row = [...q.querySelectorAll('li[data-id]')].find(e => e.textContent.includes(${JSON.stringify(words)}));
-        row?.querySelector(${JSON.stringify(what)}).setAttribute('data-taken', ''); return row ? '' : q.textContent; })(${queue(title)})`);
+      const found = await person.page.js(`(q => { const row = [...q.querySelectorAll('li[data-id]')].find(e => readable(e).includes(${JSON.stringify(words)}));
+        row?.querySelector(${JSON.stringify(what)}).setAttribute('data-taken', ''); return row ? '' : readable(q); })(${queue(title)})`);
       assert.equal(found, '', `no ${words} in "${title}"`);
       await person.click('[data-taken]');
     },
     /** Opens what a figure on the home screen has counted. */
     async follow(title) {
-      const found = await person.page.js(`(a => { a?.setAttribute('data-taken', ''); return Boolean(a); })([...document.querySelectorAll('.m-stat-link')].find(a => a.textContent.trim() === ${JSON.stringify(title)}))`);
+      const found = await person.page.js(`(a => { a?.setAttribute('data-taken', ''); return Boolean(a); })([...document.querySelectorAll('madang-stat h3 a')].find(a => readable(a) === ${JSON.stringify(title)}))`);
       assert.ok(found, `no figure "${title}"`);
       await person.click('[data-taken]');
     },
@@ -72,7 +72,7 @@ const number = words => Number((words || '0').replace(/[^\d.-]/g, ''));
 
 /** The rows of the table on the screen by the text of their first cell, the last one being its totals. */
 const tableOf = async person => new Map(await person.page.js(
-  `[...document.querySelectorAll('m-data-table tbody tr, m-data-table tfoot tr')].map(r => [...r.children].map(c => c.textContent.trim())).map(c => [c[0], c])`));
+  `[...document.querySelectorAll('madang-table tbody tr, madang-table tfoot tr')].map(r => [...r.children].map(c => readable(c))).map(c => [c[0], c])`));
 
 const balanceIn = (trial, code) => {
   const row = [...trial.values()].find(cells => cells[0].startsWith(code)) ?? [];
@@ -97,7 +97,7 @@ export async function booksAgree(accountant) {
   await accountant.shot('books-trial');
 
   await accountant.visit('list/stock.value');
-  const goods = number(await accountant.text('m-data-table .m-totals-row td.m-num:not(:empty)'));
+  const goods = number(await accountant.text('madang-table .totals-row td.num:has(.record-sum)'));
   assert.equal(goods, balance(ACCOUNT.goods), 'goods in stock and in the books');
 
   for (const [side, sign] of [['receivable', 1], ['payable', -1]]) {

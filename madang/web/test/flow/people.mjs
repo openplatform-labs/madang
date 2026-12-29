@@ -77,9 +77,9 @@ await office.work({
     assert.match(await admin.toast(), /계정을 막았습니다/);
     await admin.shot('left');
     await newcomer.page.js(`window.location.hash = '#/list/hr.employee'`);
-    await newcomer.shows('.m-login', 15000);
+    await newcomer.shows('.login', 15000);
     await newcomer.signIn('newcomer', PASSWORD);
-    assert.match(await newcomer.text('.m-login .m-error'), /맞지 않습니다/);
+    assert.match(await newcomer.text('#login-error'), /맞지 않습니다/);
     newcomer.page.logs.length = 0;
   },
 

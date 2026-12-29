@@ -15,7 +15,7 @@ const CHECK: Module = Module {
     admin: mui::no_screens,
 };
 
-pub const ALL: &[Module] = &[app_base::MODULE, TRADE, CHECK];
+pub const ALL: &[Module] = &[app_base::MODULE, TRADE, CHECK, mpackage::manage::MODULE];
 
 fn trade(b: &mut Builder) -> Res<()> {
     order::register(b)?;

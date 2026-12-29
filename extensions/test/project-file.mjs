@@ -52,7 +52,7 @@ async function newProject(who, name, isPrivate = false) {
 }
 
 async function confirm(who) {
-  await who.click('dialog[open] .m-button-primary');
+  await who.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
   await who.page.wait(`!document.querySelector('dialog[open]')`);
   await who.settled();
 }
@@ -67,7 +67,7 @@ async function newTask(who, place, name) {
 /** The address of a document that this person sees in a list. */
 async function place(who, model, name) {
   await who.visit(`list/${model}`);
-  const found = await who.page.js(`[...document.querySelectorAll('m-data-table tr[data-id]')].find(r => r.textContent.includes(${JSON.stringify(name)}))?.dataset.id`);
+  const found = await who.page.js(`[...document.querySelectorAll('madang-table tr[data-id]')].find(r => readable(r).includes(${JSON.stringify(name)}))?.dataset.id`);
   assert.ok(found, `${name} is not in ${model}`);
   return `form/${model}/${found}`;
 }
@@ -81,7 +81,7 @@ async function edit(who, at, values) {
 
 /** What the screen says against it. Then the change is dropped. */
 async function refused(who, words) {
-  const said = [await who.text('m-notice'), await who.toast(), ...(await who.errors())].join(' ');
+  const said = [await who.text('madang-notice'), await who.toast(), ...(await who.errors())].join(' ');
   assert.match(said, words);
   await who.open();
   await who.shown('home');
@@ -111,16 +111,16 @@ async function sees(who, secret, expected) {
     const model = at.split('/')[1];
     await who.visit(`list/${model}`);
     assert.equal((await who.text('body')).includes(name), expected, `${name} in the list`);
-    await who.page.click('.m-command input');
+    await who.page.click('.command cds-ng-search');
     await who.page.type(name);
     await who.page.sleep(400);
     await who.settled();
-    assert.equal((await who.texts('.m-command .m-hit')).join().includes(name), expected, `${name} in the command line`);
+    assert.equal((await who.texts('.command-hits [role=option]')).join().includes(name), expected, `${name} in the command line`);
     await who.page.key('Escape');
     await who.page.js(`window.location.hash = '#/${at}'`);
     await who.page.sleep(200);
     await who.settled();
-    assert.equal((await who.text('body')).replace(/.*m-command/, '').includes(name), expected, `${name} at its address`);
+    assert.equal((await who.text('#main')).includes(name), expected, `${name} at its address`);
     await who.visit('home');
   }
 }
@@ -138,11 +138,11 @@ const checks = {
       await root.fill({name, login, email: `${login}@mosang.example`, group_ids: group});
       await root.save();
       await root.saved('res.users');
-      await root.click('m-notice button');
+      await root.click('madang-notice button');
       await root.shows('dialog[open]');
       await root.page.click('dialog[open] input');
       await root.page.type(password);
-      await root.click('dialog[open] .m-button-primary');
+      await root.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
       await root.page.wait(`!document.querySelector('dialog[open]')`);
     }
     // One after another, as the program refuses to check many passwords at the same time.
@@ -165,7 +165,7 @@ const checks = {
     await ga.saved(TASK);
     for (const facet of ['remaining', 'mine', 'overdue']) {
       await da.visit(`list/${TASK}?facets=${facet}`);
-      assert.match(await da.text('m-data-table'), /시안 그리기/, facet);
+      assert.match(await da.text('madang-table'), /시안 그리기/, facet);
     }
     await press(da, at, 'start');
     await da.reads({state: '진행 중'});
@@ -194,7 +194,7 @@ const checks = {
     await refused(da, /0보다 커야/);
     await ra.visit(third);
     await ra.press('run_delete');
-    if (await ra.count('dialog[open]')) await ra.click('dialog[open] footer .m-button');
+    if (await ra.count('dialog[open]')) await ra.click('dialog[open] > .dialog-actions button');
     await ga.visit('home');
     await ga.visit(project);
     await ga.reads({total_hours: '2'});
@@ -293,7 +293,7 @@ const checks = {
     await spend(da, '비밀 초안', '3');
     const time = await id(da, TIME);
     await da.visit(`list/${TIME}`);
-    const label = (await da.text('m-data-table')).match(/PT-\d+(?=\s*비밀 초안)/)[0];
+    const label = (await da.text('madang-table')).match(/PT-\d+(?=\s*비밀 초안)/)[0];
     const secret = [[at, '비밀 기획안'], [task, '비밀 초안'], [milestone, '비밀 검수일'], [time, label]];
     await sees(da, secret, true);
     await sees(ma, secret, false);

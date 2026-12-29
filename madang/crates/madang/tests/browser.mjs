@@ -12,9 +12,9 @@ const address = await it.ready;
 const page = await launch(join(work, 'chrome'));
 await page.size(1280);
 
-const text = selector => page.js(`document.querySelector(${JSON.stringify(selector)})?.textContent.replace(/\\s+/g, ' ').trim()`);
+const text = selector => page.js(`readable(document.querySelector(${JSON.stringify(selector)}))`);
 const shown = location => page.wait(
-  `document.querySelector('m-app-shell')?.p.location === ${JSON.stringify(location)} && document.getElementById('progress').hidden`);
+  `document.getElementById('main')?.dataset.location === ${JSON.stringify(location)} && document.getElementById('progress').hidden`);
 /** With the strictest checks of the renderer. */
 const open = location => page.open(`${address}/?strict#/${location}`);
 const signIn = async password => {
@@ -34,14 +34,14 @@ const write = async name => {
 };
 const signInAgainAndSave = async name => {
   await page.key('s', 4);
-  await page.wait(`document.querySelector('m-dialog .m-login')`);
+  await page.wait(`document.querySelector('madang-dialog .login')`);
   await page.sleep(100);
   await signIn(PASSWORD);
-  await page.wait(`!document.querySelector('m-dialog')`);
+  await page.wait(`!document.querySelector('madang-dialog')`);
   assert.equal(await page.js(`document.querySelector(${JSON.stringify(NAME)}).value`), name);
   await page.key('s', 4);
   await page.wait(`/^#\\/form\\/res\\.partner\\/\\d+/.test(location.hash)`);
-  assert.ok((await text('m-page-header h1')).includes(name));
+  assert.ok((await text('madang-page-header h1')).includes(name));
 };
 /** The page has logged nothing that it shouldn't, and the server neither. */
 const clean = () => {
@@ -52,26 +52,26 @@ const clean = () => {
 await run({
   async 'signing in opens the home screen'() {
     await open('home');
-    await page.wait(`document.querySelector('.m-login')`);
+    await page.wait(`document.querySelector('.login')`);
     await signIn('wrong');
-    await page.wait(`document.querySelector('.m-login .m-error').textContent.includes('맞지 않습니다')`);
+    await page.wait(`readable(document.querySelector('#login-error'))?.includes('맞지 않습니다')`);
     await page.wait(`document.getElementById('progress').hidden`);
     await page.type(PASSWORD);
     await page.key('Enter');
     await shown('home');
-    assert.equal(await text('m-page-header h1'), '오늘');
-    assert.ok(await page.js(`document.querySelectorAll('.m-rail a').length`) > 1);
+    assert.equal(await text('madang-page-header h1'), '오늘');
+    assert.ok(await page.js(`document.querySelectorAll('.rail a').length`) > 1);
     clean();
   },
 
   async 'the command line opens the screen of a module by its initial consonants'() {
-    await page.click('.m-command input');
+    await page.click('.command cds-ng-search');
     await page.type('ㄱㄹㅊ');
-    await page.wait(`document.querySelector('.m-hit')?.textContent.includes('거래처')`);
+    await page.wait(`readable(document.querySelector('.command-hits [role=option]'))?.includes('거래처')`);
     await page.key('Enter');
     await shown('list/res.partner');
-    assert.equal(await text('m-page-header h1'), '거래처');
-    await page.click('.m-rail a[href="#/home"]');
+    assert.equal(await text('madang-page-header h1'), '거래처');
+    await page.click('.rail a[href="#/home"]');
     await shown('home');
     clean();
   },
@@ -90,19 +90,19 @@ await run({
     it = start([...args, '--port', new URL(address).port]);
     await it.ready;
     await signInAgainAndSave('온누리');
-    await page.click('.m-crumbs a');
+    await page.click('.doc-crumbs a');
     await shown('list/res.partner');
     for (const name of ['누리상사', '온누리']) {
-      await page.wait(`[...document.querySelectorAll('tr[data-id]')].some(row => row.textContent.includes(${JSON.stringify(name)}))`);
+      await page.wait(`[...document.querySelectorAll('tr[data-id]')].some(row => readable(row).includes(${JSON.stringify(name)}))`);
     }
     clean();
   },
 
   async 'signing out forgets the screen'() {
-    await page.click('.m-user-button');
+    await page.click('.account summary');
     await page.click('[data-logout]');
-    await page.wait(`document.querySelector('.m-login')`);
-    assert.equal(await page.js(`document.querySelectorAll('m-app-shell').length`), 0);
+    await page.wait(`document.querySelector('.login')`);
+    assert.equal(await page.js(`document.querySelectorAll('madang-shell').length`), 0);
     clean();
   },
 }, () => page.close());

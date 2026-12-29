@@ -16,12 +16,12 @@ const dialog = {
     await boss.fill(values);
   },
   async run() {
-    await boss.click('dialog[open] .m-button-primary');
+    await boss.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
     await page.wait(`!document.querySelector('dialog[open]')`);
     await boss.settled();
   },
 };
-const totals = () => boss.texts('m-totals dd');
+const totals = () => boss.texts('madang-totals dd');
 
 await office.work({
   async 'the day begins with what waits, each with its next step'() {
@@ -29,7 +29,7 @@ await office.work({
     await boss.signIn('admin', office.password);
     await boss.shown('home');
     await boss.shot('1-home');
-    assert.equal(await boss.count('m-work-queue li[data-id]'), 2);
+    assert.equal(await boss.count('madang-queue li[data-id]'), 2);
     boss.quiet();
   },
 
@@ -52,7 +52,7 @@ await office.work({
 
   async 'a confirmed order brings its delivery and what a later module adds'() {
     await boss.press('run_confirm');
-    const flow = await boss.text('m-flow-strip');
+    const flow = await boss.text('madang-flow');
     for (const words of ['주문', '검수', '납품', '청구', '검수 전', '준비']) assert.ok(flow.includes(words), `no ${words} in ${flow}`);
     assert.equal(await boss.count(boss.at('edit')), 0, 'a confirmed order is locked');
     await boss.shot('5-confirmed');
@@ -61,15 +61,15 @@ await office.work({
 
   async 'a dialog of the home queue says why it can not go on, and goes on later'() {
     await boss.visit('home');
-    const row = `m-work-queue li[data-id]:has(a[href*="trade.delivery"]):nth-of-type(3)`;
+    const row = `madang-queue li[data-id]:has(a[href*="trade.delivery"]):nth-of-type(3)`;
     assert.match(await boss.text(row), /구름다리/);
     await boss.shot('6-home');
     await boss.click(`${row} [data-action]`);
     await dialog.fill({carrier: '가상택배', boxes: '2'});
-    await boss.click('dialog[open] .m-button-primary');
-    assert.match(await boss.text('dialog[open] m-notice'), /검수에 합격해야/);
+    await boss.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
+    assert.match(await boss.text('dialog[open] madang-notice'), /검수에 합격해야/);
     await boss.shot('7-refused');
-    await boss.click('dialog[open] [data-close]');
+    await boss.click('dialog[open] .dialog-close');
     await boss.visit('list/trade.check');
     await boss.click('tr[data-id] td');
     await boss.press('edit');
@@ -107,12 +107,12 @@ await office.work({
   async 'a card on the board asks the question of its action'() {
     await boss.visit('list/trade.order?view=board');
     await boss.shot('12-board');
-    await page.hover?.('.m-card');
-    await boss.click('.m-card-slot .m-card-move');
-    await boss.click('.m-move-menu [data-to="cancel"]');
+    await page.hover?.('.board-card');
+    await boss.click('.board-slot .board-move');
+    await boss.click('.board-move-menu:popover-open [data-to="cancel"]');
     assert.match(await boss.text('dialog[open]'), /이 주문을 취소할까요/);
     await boss.shot('13-question', {full: false});
-    await boss.click('dialog[open] footer .m-button');
+    await boss.click('dialog[open] > .dialog-actions button');
     await boss.visit('list/trade.order?view=chart');
     await boss.shot('14-chart');
     boss.quiet();
@@ -127,7 +127,7 @@ await office.work({
     const some = (await boss.rows()).length;
     assert.ok(some > 0 && some < all, `${some} of ${all} rows`);
     await boss.shot('16-report-partner');
-    await boss.click('m-data-table tr[data-id] td');
+    await boss.click('madang-table tr[data-id] td');
     assert.match(await boss.location(), /^list\/trade\.order/);
     await boss.shot('17-orders-of-product');
     boss.quiet();

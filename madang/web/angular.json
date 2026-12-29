@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "cli": { "analytics": false },
+  "projects": {
+    "madang": {
+      "projectType": "application",
+      "root": "",
+      "sourceRoot": "src",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "src/main.ts", "index": false, "loader": {".svg": "text"}, "tsConfig": "tsconfig.json",
+            "styles": ["src/app.scss"], "outputPath": {"base": "dist", "browser": ""},
+            "outputHashing": "none", "sourceMap": false,
+            "optimization": { "scripts": true, "styles": { "minify": true, "inlineCritical": false }, "fonts": false },
+            "extractLicenses": true
+          }
+        }
+      }
+    }
+  }
+}

@@ -116,6 +116,7 @@ dependencies = [
  "mcalc",
  "mhttp",
  "mkernel",
+ "mpackage",
  "mprogram",
  "mui",
 ]

@@ -1,0 +1,211 @@
+@if (host.failedQuery()) {
+  <div class="notice failure" role="alert">
+    <p>목록을 불러오지 못했습니다. 이전 결과를 보고 있습니다.</p>
+    <button type="button" class="madang-button" (click)="host.retryQuery()">다시 불러오기</button>
+  </div>
+}
+@if (selection().length) {
+  <div class="batch" aria-label="고른 행" role="region">
+    <p role="status">{{selection().length}}개 고름</p>
+    <button type="button" class="madang-button" data-kind="ghost" (click)="write('selection', [])">고르기 취소</button>
+    @for (action of bulkActions(); track $index) {
+      <a2ui-component-host [componentKey]="action" [surfaceId]="surfaceId()"/>
+    }
+  </div>
+}
+@if (cards()) {
+  @if (!empty()) {
+    <ul class="module-cards" aria-label="스토어의 모듈">
+      @for (row of rows(); track row.id) {
+        <li>
+          <button class="module-card" type="button" [attr.data-module-id]="row.id" (click)="open(row.id,'label')">
+            <span class="module-card-head">
+              <strong>{{cardText(row,'label')}}</strong><madang-icon name="next"/>
+            </span>
+            <madang-tag [badge]="cardStatus(row)"/>
+            @if (cardText(row,'summary'); as summary) {<span class="module-summary">{{summary}}</span>}
+            <span class="module-meta">
+              @for (field of storeFields; track field.field) {
+                @if (cardText(row,field.field); as text) {<span><small>{{field.label}}</small>{{text}}</span>}
+              }
+            </span>
+          </button>
+        </li>
+      }
+    </ul>
+  }
+} @else if (!figures() || !empty()) {
+@if(figures() && figuresOverflow()){<p class="figure-hint" [id]="id('-hint')">표를 좌우로 밀어 모든 열을 볼 수 있습니다.</p>}
+<div #scroll class="table-scroll" tabindex="0" role="region" aria-label="목록 결과" [attr.aria-busy]="pending()"
+    [attr.aria-describedby]="figures() && figuresOverflow() ? id('-hint') : null">
+  @if(!figures()){<div class="record-tools">
+    @if (selectable() && ids().length) {
+      <label><input type="checkbox" class="cds--checkbox" id="select-page-mobile"
+        [checked]="selectedHere() === ids().length" [indeterminate]="selectedHere() > 0 && selectedHere() < ids().length"
+        (change)="pickPage($any($event.target).checked)"><span class="cds--checkbox-label">이 쪽 모두 고르기</span></label>
+    }
+    @if (canSort()) {
+      <label><span>정렬</span><select [value]="sortValue()" (change)="query({sort:$any($event.target).value,offset:0})">
+        <option value="">기본 순서</option>
+        @for (col of columns(); track col.field) {
+          @if (col.sortable) {
+            <option [value]="col.field+' asc'" [selected]="sortOrder(col) === 'ascending'">{{col.label}} 오름차순</option>
+            <option [value]="col.field+' desc'" [selected]="sortOrder(col) === 'descending'">{{col.label}} 내림차순</option>
+          }
+        }
+      </select></label>
+    }
+  </div>
+  }
+  <table #table [attr.data-shape]="figures()?'figures':'records'" role="grid" class="cds--data-table cds--data-table--sm" aria-label="목록"
+    [attr.aria-multiselectable]="selectable() ? 'true' : null">
+    <thead role="rowgroup"><tr role="row">
+      @if (selectable()) {
+        <th class="check" scope="col">
+          <input type="checkbox" id="select-page" class="cds--checkbox" [disabled]="!ids().length"
+            [checked]="!!ids().length && selectedHere() === ids().length"
+            [indeterminate]="selectedHere() > 0 && selectedHere() < ids().length"
+            (change)="pickPage($any($event.target).checked)">
+          <label for="select-page" class="cds--checkbox-label"><span class="sr-only">이 쪽의 행 모두 고르기</span></label>
+        </th>
+      }
+      @for (col of columns(); track col.field) {
+        <th scope="col" [class.num]="numeric(col)" [class.figure-text]="figures() && figureText(col)"
+          [class.column-hide-narrow]="!figures() && col.hideNarrow && !$first" [attr.aria-sort]="sortOrder(col)">
+          @if (col.sortable) {
+            <button class="sort" type="button" [attr.data-sort]="col.field" (click)="sort(col.field)">
+              <span>{{col.label}}</span><madang-icon class="sort-icon" [name]="sortIcon(col)"/>
+            </button>
+          } @else if (figures()) {
+            @for (word of col.label.split(' '); track $index) {<span class="figure-heading-word">{{word}}</span>{{ $last ? '' : ' ' }}}
+          } @else { {{col.label}} }
+        </th>
+      }
+    </tr></thead>
+    @if (groups(); as sections) {
+      @for (group of sections; track group.key) {
+        <tbody role="rowgroup">
+          <tr role="row" class="group-row">
+            <th scope="row" [attr.colspan]="sumStart(group.totals ?? {}) - narrowLeading(group.totals ?? {}).length + (selectable() ? 1 : 0)">
+              <button type="button" [attr.data-group]="group.key" [attr.aria-expanded]="openGroups().includes(group.key)"
+                (click)="toggleGroup(group.key)">
+                <span aria-hidden="true">{{openGroups().includes(group.key) ? '▾' : '▸'}}</span>
+                {{group.label}} <small>{{group.count}}건</small>
+              </button>
+            </th>
+            @for (col of narrowLeading(group.totals ?? {}); track col.field) {<td class="column-hide-narrow record-empty" role="gridcell"></td>}
+            @for (col of columns().slice(sumStart(group.totals ?? {})); track col.field) {
+              <ng-container [ngTemplateOutlet]="sumCell" [ngTemplateOutletContext]="{col,value:group.totals?.[col.field]}"/>
+            }
+          </tr>
+          @if (openGroups().includes(group.key)) {
+            @for (row of group.rows ?? []; track row.id) {
+              <ng-container [ngTemplateOutlet]="rowTemplate" [ngTemplateOutletContext]="{$implicit: row}"/>
+            }
+          }
+        </tbody>
+      }
+    } @else {
+      <tbody role="rowgroup">
+        @for (row of rows(); track row.id) {
+          <ng-container [ngTemplateOutlet]="rowTemplate" [ngTemplateOutletContext]="{$implicit: row}"/>
+        }
+      </tbody>
+    }
+    @if (hasTotals() && !empty()) {
+      <tfoot role="rowgroup"><tr role="row" class="totals-row">
+        <th scope="row" [attr.colspan]="sumStart(totals()) - narrowLeading(totals()).length + (selectable() ? 1 : 0)">합계</th>
+        @for (col of narrowLeading(totals()); track col.field) {<td class="column-hide-narrow record-empty" role="gridcell"></td>}
+        @for (col of columns().slice(sumStart(totals())); track col.field) {
+          <ng-container [ngTemplateOutlet]="sumCell" [ngTemplateOutletContext]="{col,value:totals()[col.field]}"/>
+        }
+      </tr></tfoot>
+    }
+  </table>
+</div>
+}
+@if (empty()) {
+  <div class="empty" [attr.role]="figures() ? 'status' : null"><p>{{value('emptyText','보여 줄 것이 없습니다.')}}</p>
+    @if (cards()) {
+      <a class="madang-button empty-action" [href]="href('list/ir.module.store')"
+        (click)="host.follow($event,'list/ir.module.store')">스토어 열기 <madang-icon name="next"/></a>
+    }
+    @if (emptyAction(); as button) {<a2ui-component-host [componentKey]="button" [surfaceId]="surfaceId()"/>}
+  </div>
+}
+@if (!groups() && value('limit',0) && value('total',0) > value('limit',0)) {
+  <nav class="pager" aria-label="쪽">
+    <span role="status">{{value('offset',0) + 1}}–{{value('offset',0) + ids().length}} / {{value('total',0)}}건</span>
+    <button class="madang-button" data-kind="ghost" data-page="prev" type="button" aria-label="이전 쪽"
+      [attr.aria-disabled]="value('offset',0) === 0" (click)="page(-1)"><madang-icon class="pager-prev" name="next"/></button>
+    <button class="madang-button" data-kind="ghost" data-page="next" type="button" aria-label="다음 쪽"
+      [attr.aria-disabled]="value('offset',0) + value('limit',0) >= value('total',0)" (click)="page(1)"><madang-icon name="next"/></button>
+  </nav>
+}
+
+<ng-template #rowTemplate let-row>
+  <tr role="row" [attr.data-id]="row.id" [attr.tabindex]="focusable(row.id)"
+    [attr.aria-selected]="selectable() ? selection().includes(row.id) : null"
+    [class.cds--data-table--selected]="selection().includes(row.id)" [attr.data-tone]="row.tone || null"
+    (focus)="active.set(row.id)" (keydown)="key($event,row.id)" (click)="click($event,row.id)">
+    @if (selectable()) {
+      <td role="gridcell" class="check">
+        <input type="checkbox" tabindex="-1" class="cds--checkbox" [id]="'pick-' + row.id"
+          [checked]="selection().includes(row.id)" (click)="pick($event,row.id)">
+        <label class="cds--checkbox-label" [for]="'pick-' + row.id" (click)="$event.preventDefault(); toggle(row.id,$event.shiftKey)">
+          <span class="sr-only">{{row.cells[columns()[0]?.field ?? '']}} 고르기</span>
+        </label>
+      </td>
+    }
+    @let title = narrowTitle(row);
+    @let lead = leadMoney(row);
+    @for (col of columns(); track col.field; let first = $first) {
+      @let cell = row.cells[col.field];
+      <td role="gridcell" [class.row-number]="first" [class.num]="numeric(col)" [class.identifier-cell]="col.type === 'date' || isIdentifier(cell)" [class.badge-cell]="col.type === 'badge'" [attr.data-field]="col.field"
+        [class.figure-text]="figures() && figureText(col)"
+        [class.record-title]="col.field === title" [class.record-money]="col.type === 'money'"
+        [class.figure-indented]="figures() && first && figureIndent(cell)"
+        [class.record-lead-money]="col.field === lead"
+        [class.column-hide-narrow]="!figures() && col.hideNarrow && !first"
+        [class.record-hidden]="(col.hideNarrow && !first) || !!col.unitOf" [class.record-empty]="!cell && col.type !== 'check'"
+        [attr.data-minus]="numeric(col) && isMinus(cell) ? '' : null">
+        @if (numeric(col) && cell && !figures()) {<span class="record-label">{{col.label}} </span>}
+        @if (figures() && numeric(col)) {
+          @for(part of parts(cell);track $index) {
+            @if(figureRow(row)&&part) {
+              <span class="figure-print">{{part}}<span class="figure-pad" aria-hidden="true" [attr.data-pad]="pad(col,part)"></span></span>
+              <button type="button" tabindex="-1" class="figure-link" (click)="open(row.id,col.field)"
+                [attr.aria-label]="col.label+' '+part">{{part}}<span class="figure-pad" aria-hidden="true" [attr.data-pad]="pad(col,part)"></span></button>
+            } @else {<span class="record-sum" [attr.data-minus]="isMinus(part)?'':null">{{part}}<span class="figure-pad" aria-hidden="true" [attr.data-pad]="pad(col,part)"></span></span>}
+          }
+        } @else if (figures() && first) {
+          @if(figureRow(row)){
+            <span class="figure-print">{{figureName(cell)}}</span>
+            <button type="button" tabindex="-1" class="figure-link" (click)="open(row.id,col.field)">{{figureName(cell)}}</button>
+          }
+          @else {<span>{{figureName(cell)}}</span>}
+        } @else if (col.type === 'badge' && badges(cell).length) {
+          @for (badge of badges(cell); track $index) {<madang-tag [badge]="badge"/>}
+        } @else if (col.type === 'check') { {{cell ? '예' : '아니요'}} }
+        @else if (!figures() && (first || col.field === title) && cell && has('onOpen')) {
+          <span class="figure-print">{{cell}}</span>
+          <button class="record-link" type="button" tabindex="-1" (click)="open(row.id,col.field)">{{cell}}</button>
+        } @else if (numeric(col)) {
+          <span class="decimal-cell">{{cell}}<span class="figure-pad" aria-hidden="true" [attr.data-pad]="cellPad(col,cell)"></span></span>
+        } @else { {{cell}} }
+        @if (unit(row,col); as label) {<span class="record-label record-unit"> {{label}}</span>}
+      </td>
+    }
+  </tr>
+</ng-template>
+
+<ng-template #sumCell let-col="col" let-value="value">
+  <td role="gridcell" [attr.data-sum]="col.field" [class.num]="numeric(col)" [class.column-hide-narrow]="!figures() && col.hideNarrow" [class.record-hidden]="col.hideNarrow || !!col.unitOf" [class.record-empty]="!value">
+    @if (value) {
+      <span class="record-label">{{col.label}}</span>
+      @for (sum of value.split(' · '); track $index) {
+        <span class="record-sum" [attr.data-minus]="numeric(col) && isMinus(sum) ? '' : null">{{sum}}<span class="figure-pad" aria-hidden="true" [attr.data-pad]="pad(col,sum)"></span></span>
+      }
+    }
+  </td>
+</ng-template>

@@ -22,7 +22,7 @@ const MAKER = resolve('platform/target/release/madang');
 const isHere = !process.argv[2].endsWith('.sh');
 const isLive = process.argv[4] === 'live';
 const [STORE, OFFER, MODEL] = ['ir.module.store', 'ir.module.offer', 'ir.module'];
-const CONFIRM = 'dialog[open] footer .m-button:last-of-type';
+const CONFIRM = 'dialog[open] > .dialog-actions > :last-child:is(button), dialog[open] > .dialog-actions > :last-child button';
 const out = join(target, 'store-page');
 const password = randomUUID();
 const shelf = join(work, 'shelf');
@@ -117,12 +117,12 @@ async function restart(person) {
 
 async function openRow(person, model, words) {
   await person.visit(`list/${model}`);
-  const id = await person.page.js(`[...document.querySelectorAll('m-data-table tr[data-id]')].find(r => r.textContent.includes(${JSON.stringify(words)}))?.dataset.id`);
-  assert.ok(id, `${words} in ${(await person.rows()).join(' | ')}`);
+  const id = await person.page.js(`(e => e?.dataset.id ?? e?.dataset.moduleId)([...document.querySelectorAll('madang-table :is(tr[data-id], [data-module-id])')].find(r => readable(r).includes(${JSON.stringify(words)})))`);
+  assert.ok(id, `${words} in ${await person.text('madang-table')}`);
   await person.visit(`form/${model}/${id}`);
 }
 
-const arrives = (person, start, limit = 20000) => person.page.wait(`(document.querySelector('m-app-shell')?.p.location ?? '').startsWith(${JSON.stringify(start)})`, limit);
+const arrives = (person, start, limit = 20000) => person.page.wait(`(document.getElementById('main')?.dataset.location ?? '').startsWith(${JSON.stringify(start)})`, limit);
 
 async function readList(person, repo) {
   await openRow(person, STORE, repo);
@@ -159,14 +159,14 @@ await run({
       await person.shot('offer');
       tricks.set('modules/note-1.0.0.mod', 'offline');
       await person.press('run_fetch');
-      await person.page.wait(`document.querySelector('dialog[open]')?.textContent.includes('닿지 못했습니다')`);
+      await person.page.wait(`readable(document.querySelector('dialog[open]'))?.includes('닿지 못했습니다')`);
       await person.shot('offline', {full: false});
       tricks.set('modules/note-1.0.0.mod', text => text.replace('메모장', '공책장'));
-      await person.click('dialog[open] m-input-field .m-button');
-      await person.page.wait(`document.querySelector('dialog[open]')?.textContent.includes('목록에 적힌 것과 다릅니다')`);
+      await person.click('dialog[open] madang-input .madang-button');
+      await person.page.wait(`readable(document.querySelector('dialog[open]'))?.includes('목록에 적힌 것과 다릅니다')`);
       await person.shot('changed', {full: false});
       tricks.clear();
-      await person.click('dialog[open] m-input-field .m-button');
+      await person.click('dialog[open] madang-input .madang-button');
       await arrives(person, `form/${MODEL}/`);
       await person.settled();
       await person.reads({state: '허락 필요'});
@@ -267,7 +267,7 @@ await run({
         await person.save();
         await person.saved('manufacturing.work');
         await person.press('run_finish');
-        await person.click('dialog[open] .m-button-primary');
+        await person.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
         await person.settled();
         await person.reads({state: '완료'});
       }, {isOffice: true});

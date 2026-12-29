@@ -1,0 +1,53 @@
+<div class="board-lanes" role="region" aria-label="보드" [attr.aria-busy]="moving()">
+  <div class="board-columns">
+    @for (lane of view(); track lane.id) {
+      @if (folded(lane)) {
+        <button class="board-folded" type="button" [attr.data-column]="lane.id"
+          [attr.data-target]="target()?.to===lane.id ? '' : null" (click)="unfold(lane)">
+          <span>{{lane.label}}</span><small>{{lane.count}}건</small><span class="sr-only">펼치기</span>
+        </button>
+      } @else {
+        <section class="board-lane" [attr.data-column]="lane.id" [attr.aria-label]="lane.label+', '+lane.count+'건'">
+          <header><h2>{{lane.label}}</h2><small>{{lane.count}}건</small>@if(lane.total){<strong>{{lane.total}}</strong>}</header>
+          <ul>
+            @for (card of lane.cards; track card.id; let i=$index) {
+              <li class="board-slot" [attr.data-before]="before(lane,card,i)?'':null">
+                <div class="board-card" role="button" [attr.data-id]="card.id"
+                  [class.board-card-movable]="canMove(card)"
+                  [attr.tabindex]="current()===card.id?0:-1" [attr.data-held]="held()?.id===card.id?'':null"
+                  [attr.data-moving]="target()?.id===card.id?'':null" [attr.aria-describedby]="canMove(card)?id('-keys'):null"
+                  (focus)="active.set(card.id)" (pointerdown)="press($event,card)" (click)="activate(card.id)" (keydown)="key($event,card)">
+                  <strong>{{card.title}}</strong>
+                  @if(card.amount){<b class="board-amount">{{card.amount}}</b>}
+                  @if(card.sub){<p>{{card.sub}}</p>}
+                  @if(card.badges?.length||card.note){
+                    <div class="board-meta">@for(badge of card.badges;track $index){<madang-tag [badge]="badge" [onBoard]="true"/>}
+                      @if(card.note){<span>{{card.note}}</span>}</div>
+                  }
+                </div>
+                @if (canMove(card)) {
+                  <button class="board-move" type="button" aria-haspopup="true" [attr.aria-expanded]="menu()===card.id"
+                    [attr.aria-label]="card.title+' 옮기기'" [attr.tabindex]="current()===card.id?0:-1"
+                    (pointerdown)="press($event,card,true)" (click)="toggleMenu(card.id,popup)">↔</button>
+                  <div #popup popover="auto" class="board-move-menu" aria-label="옮길 곳" role="group"
+                    (toggle)="$any($event).newState==='closed' && menu()===card.id && menu.set('')">
+                    @for(destination of destinations(lane);track destination.id){
+                      <button class="madang-button" data-kind="ghost" type="button" [attr.data-to]="destination.id"
+                        (click)="moveTo(card.id,destination,popup)">{{destination.label}}</button>
+                    }
+                  </div>
+                }
+              </li>
+            } @empty {<li class="board-empty">{{value('emptyText','없음')}}</li>}
+            @if(atEnd(lane)){<li class="board-drop-end" aria-hidden="true"></li>}
+          </ul>
+          @if(lane.location&&lane.count>lane.cards.length){
+            <madang-value-link [to]="lane.location" [label]="lane.count+'건 모두 보기'"/>
+          }
+        </section>
+      }
+    }
+  </div>
+</div>
+<p class="sr-only" [id]="id('-keys')">Enter로 열고, Space로 집어서 옮깁니다.</p>
+<p class="sr-only" role="status" aria-live="polite">{{said()}}</p>

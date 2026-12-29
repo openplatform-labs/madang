@@ -19,7 +19,7 @@ const {start, work, run} = await import('../platform/crates/madang/tests/running
 const isHere = !process.argv[2].endsWith('.sh');
 const bundler = resolve(process.argv[4] ?? process.argv[2]);
 const MODEL = 'ir.module';
-const CONFIRM = 'dialog[open] footer .m-button:last-of-type';
+const CONFIRM = 'dialog[open] > .dialog-actions > :last-child:is(button), dialog[open] > .dialog-actions > :last-child button';
 const out = join(target, 'update-page');
 const data = join(work, 'data');
 const password = randomUUID();
@@ -142,10 +142,10 @@ async function addTask(person, title) {
   await person.visit(docs.project);
   await person.press('run_add_task');
   await person.fill({title});
-  await person.click('dialog[open] .m-button-primary');
+  await person.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
   await person.settled();
   await person.visit('list/project.task');
-  const id = await person.page.js(`[...document.querySelectorAll('m-data-table tr[data-id]')].find(r => r.textContent.includes(${JSON.stringify(title)}))?.dataset.id`);
+  const id = await person.page.js(`[...document.querySelectorAll('madang-table tr[data-id]')].find(r => readable(r).includes(${JSON.stringify(title)}))?.dataset.id`);
   assert.ok(id, title);
   return `form/project.task/${id}`;
 }
@@ -191,7 +191,7 @@ await run({
     });
     await as('admin', async person => {
       await person.visit('list/res.users');
-      const id = await person.page.js(`[...document.querySelectorAll('m-data-table tr[data-id]')].find(r => r.textContent.includes('admin'))?.dataset.id`);
+      const id = await person.page.js(`[...document.querySelectorAll('madang-table tr[data-id]')].find(r => readable(r).includes('admin'))?.dataset.id`);
       await person.visit(`form/res.users/${id}`);
       await person.press('edit');
       await person.fill({group_ids: '제조 관리자'});
@@ -204,11 +204,11 @@ await run({
         await person.fill({name, login, email: `${login}@mosang.example`, group_ids: group});
         await person.save();
         await person.saved('res.users');
-        await person.click('m-notice button');
+        await person.click('madang-notice button');
         await person.shows('dialog[open]');
         await person.page.click('dialog[open] input');
         await person.page.type(password);
-        await person.click('dialog[open] .m-button-primary');
+        await person.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
         await person.page.wait(`!document.querySelector('dialog[open]')`);
       }
     });
@@ -225,7 +225,7 @@ await run({
       }
       await person.visit(docs.works[0]);
       await person.press('run_finish');
-      await person.click('dialog[open] .m-button-primary');
+      await person.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
       await person.settled();
       await person.reads({state: '완료'});
     });
@@ -235,7 +235,7 @@ await run({
       await person.visit(docs.task);
       await person.press('run_assign');
       await person.fill({person: '담당다'});
-      await person.click('dialog[open] .m-button-primary');
+      await person.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
       await person.settled();
       await person.visit(docs.task);
       await person.press('edit');
@@ -361,7 +361,7 @@ await run({
       await person.reads({material_count: '3'});
       await person.visit(docs.works[1]);
       await person.press('run_finish');
-      await person.click('dialog[open] .m-button-primary');
+      await person.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
       await person.settled();
       await person.reads({state: '완료'});
     });
@@ -389,10 +389,10 @@ await run({
       };
       await remove(docs.linked);
       await person.visit('list/project.milestone');
-      assert.match(await person.text('m-data-table'), /연결 있음/);
+      assert.match(await person.text('madang-table'), /연결 있음/);
       await remove(docs.free);
       await person.visit('list/project.milestone');
-      assert.doesNotMatch(await person.text('m-data-table'), /연결 없음/);
+      assert.doesNotMatch(await person.text('madang-table'), /연결 없음/);
     });
     await as('da', async person => {
       const change = async values => {

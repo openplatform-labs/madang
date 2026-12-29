@@ -1,6 +1,6 @@
 # A2UI v1.0 노트
 
-**만들기 전의 조사 기록이다(2026-12-24).** 규격과 렌더러에 대한 사실은 그대로 쓸 수 있지만, 우리 쪽의 `[제안]`은 구현하면서 달라졌다. 지금의 모양은 `docs/CATALOG.md`, `docs/ARCHITECTURE.md` 6절, `madang/web/README.md`에 있다. 다른 것: `Content-Type`은 `application/json`이고 `X-Madang: 1` 헤더가 있어야 하며, catalog id는 `urn:madang:catalog:1`, 행동의 이름은 `form.save` 같은 고정된 목록이다. 아래의 `P/`와 `R/`은 임시 폴더였고 지금은 없다.
+**만들기 전의 조사 기록이다(2026-12-24).** 규격과 렌더러에 대한 사실은 그대로 쓸 수 있지만, 우리 쪽의 `[제안]`은 구현하면서 달라졌다. 지금의 모양은 `docs/CATALOG.md`, `docs/ARCHITECTURE.md` 6절, `madang/web/README.md`에 있다. 다른 것: `Content-Type`은 `application/json`이고 `X-Madang: 1` 헤더가 있어야 하며, catalog id는 `urn:madang:catalog:1`, 행동의 이름은 `form.save` 같은 고정된 목록이다. 처음에는 여기 적은 대로 `@a2ui/lit`를 썼고, 2026-12-30부터 화면은 `@a2ui/angular`와 IBM Carbon v12다. 아래의 `P/`와 `R/`은 임시 폴더였고 지금은 없다.
 
 구현자용 요약이다. 결론은 **공식 `@a2ui/web_core` 0.19.1 렌더러 + 병합 catalog 1개 + 자체 custom element**다. 직접 렌더러를 만들지 않는다.
 

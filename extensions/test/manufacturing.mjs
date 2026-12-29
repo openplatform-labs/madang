@@ -60,7 +60,7 @@ async function review(actor, material = 6) {
 }
 
 async function finish(actor) {
-  await actor.click('dialog[open] .m-button-primary');
+  await actor.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
   await actor.settled();
 }
 
@@ -71,7 +71,7 @@ async function links(actor, selector, model) {
     .filter(href => href?.startsWith(${JSON.stringify(path)}))`);
 }
 
-const transfers = actor => links(actor, 'm-flow-strip', TRANSFER);
+const transfers = actor => links(actor, 'madang-flow', TRANSFER);
 
 const cases = {
   '01': () => session('01', [['maker', 'maker']], async maker => {
@@ -98,7 +98,7 @@ const cases = {
   }),
   '11': () => session('11', [['manager', 'factory_manager'], ['maker', 'maker']], async (manager, maker) => {
     await manager.visit(`list/${BOM}`);
-    await manager.click('m-data-table tr[data-id] td:not(:has(input))');
+    await manager.click('madang-table tr[data-id] td:not(:has(input))');
     await manager.press('edit');
     await manager.fill({material_qty: '13'});
     await manager.save();
@@ -125,7 +125,7 @@ const cases = {
     const journals = [];
     for (const movement of movements) {
       await reader.visit(movement);
-      assert.deepEqual(await links(reader, 'm-flow-strip', WORK), [place]);
+      assert.deepEqual(await links(reader, 'madang-flow', WORK), [place]);
       const value = reader.at('value_ids');
       const text = await reader.text(value);
       assert.match(text, /7,500/);

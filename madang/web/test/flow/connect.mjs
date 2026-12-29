@@ -44,7 +44,7 @@ function keep(words) {
 async function makeToken(button) {
   await root.press(button);
   if (button !== 'help') {
-    await root.click('dialog[open] .m-button-primary');
+    await root.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
   }
   await root.shows(`dialog[open] ${root.at('token')} textarea`);
   token = await root.value(`dialog[open] ${root.at('token')} textarea`);

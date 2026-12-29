@@ -18,7 +18,7 @@ await office.work({
     await manager.press('new');
     await manager.fill({partner_id: CUSTOMER});
     await manager.addLine('line_ids', {product_id: 'DEV-CAL', quantity: '10'});
-    assert.match((await manager.texts('m-totals dd'))[0], /^\$/);
+    assert.match((await manager.texts('madang-totals dd'))[0], /^\$/);
     assert.equal(await manager.amount(1), 0, 'exports are free of tax');
     await manager.shot('2-quotation');
     await manager.save();

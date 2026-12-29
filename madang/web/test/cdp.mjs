@@ -12,12 +12,32 @@ const KEYS = {
 const LIMIT = 8000;
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 
+/** In every page: what a person can read in an element, also in the parts of Carbon that keep their words to themselves.
+ *  Leaves out what is not drawn, such as the labels of a table that only a telephone shows. */
+const READ = `window.readable = element => {
+  if (!element) return undefined;
+  let words = '';
+  const walk = node => {
+    if (node.nodeType === Node.TEXT_NODE) words += node.data;
+    if (node.nodeType !== Node.ELEMENT_NODE || node.matches('script, style, option')) return;
+    const {display} = getComputedStyle(node);
+    if (display === 'none') return;
+    const apart = !/^(inline|contents)$/.test(display);
+    if (apart) words += ' ';
+    const inside = node.shadowRoot?.childNodes ?? (node.localName === 'slot' && node.assignedNodes().length ? node.assignedNodes() : node.childNodes);
+    for (const child of inside) walk(child);
+    if (apart) words += ' ';
+  };
+  walk(element);
+  return words.replace(/\\s+/g, ' ').trim();
+}`;
+
 export async function launch(profile) {
   rmSync(profile, {recursive: true, force: true});
   mkdirSync(profile, {recursive: true});
   const chrome = spawn(CHROME, [...FLAGS, `--user-data-dir=${profile}`, 'about:blank'], {stdio: 'ignore'});
   const portFile = `${profile}/DevToolsActivePort`;
-  for (let i = 0; i < 100 && !(existsSync(portFile) && readFileSync(portFile, 'utf8').includes('\n')); i++) await sleep(100);
+  for (let i = 0; i < 300 && !(existsSync(portFile) && readFileSync(portFile, 'utf8').includes('\n')); i++) await sleep(100);
   const port = readFileSync(portFile, 'utf8').split('\n')[0];
   const get = path => fetch(`http://127.0.0.1:${port}/json/${path}`).then(r => r.json());
   const {Browser: version} = await get('version');
@@ -61,6 +81,7 @@ export async function launch(profile) {
   });
   for (const domain of ['Runtime', 'Page', 'Log', 'DOM', 'Accessibility']) await send(`${domain}.enable`);
   await send('Emulation.setFocusEmulationEnabled', {enabled: true});
+  await send('Page.addScriptToEvaluateOnNewDocument', {source: READ});
 
   const js = async expression => {
     const {result, exceptionDetails} = await send('Runtime.evaluate', {expression, awaitPromise: true, returnByValue: true, userGesture: true});

@@ -1,0 +1,126 @@
+<div class="line-scroll" [class.editable-lines]="editable()" [attr.data-fit]="dialogFit()" [attr.tabindex]="editable() ? null : 0"
+  role="region" aria-label="품목 표" [attr.data-has-codes]="codes().length ? '' : null" [attr.data-table-error]="tableError() ? '' : null" (keydown)="key($event)" (focusout)="blur($event)">
+  <table class="cds--data-table cds--data-table--sm item-table" role="table">
+    @if (editable()) {
+      <colgroup>
+        @if (allows('canReorder')) {<col class="line-tool">}
+        @for (col of columns(); track col.field) {<col [attr.width]="columnWidth(col)">}
+        <col class="line-tool">
+      </colgroup>
+    }
+    <thead role="rowgroup"><tr role="row">
+      @if (allows('canReorder')) {<th class="line-tool" scope="col"><span class="sr-only">순서</span></th>}
+      @for (col of columns(); track col.field) {
+        <th scope="col" role="columnheader" [class.num]="numeric(col)" [class.line-unit]="col.label === '단위'"
+          [attr.data-screen-only]="col.screenOnly ? '' : null">{{col.label}}@if (editable() && col.required) { <span class="required-mark"> *</span>}</th>
+      }
+      @if (editable()) {<th class="line-tool" scope="col"><span class="sr-only">줄 행동</span></th>}
+    </tr></thead>
+    <tbody role="rowgroup">
+      @for (row of rows(); track row.id; let i=$index) {
+        <tr role="row" [attr.data-row]="row.id" [attr.data-line]="row.kind || 'item'"
+          [class.drop-before]="dragging()?.to === offsetOf(row.id)" [class.line-moving]="dragging()?.id === row.id">
+          @if (allows('canReorder')) {
+            <td role="cell" class="line-tool line-move">
+              <button class="line-handle" type="button" [attr.aria-label]="(i+1) + '번째 줄 순서, 위아래 화살표로 이동'"
+                (keydown)="handleKey($event,row.id)" (pointerdown)="startDrag($event,row.id)" (pointermove)="drag($event)"
+                (pointerup)="endDrag($event,true)" (pointercancel)="endDrag($event,false)" (lostpointercapture)="endDrag($event,false)">⠿</button>
+            </td>
+          }
+          @if (row.kind && row.kind !== 'item') {
+            <td role="cell" class="line-note" [attr.colspan]="columns().length - (sectionSum(row) ? 1 : 0)">
+              <ng-container [ngTemplateOutlet]="cell" [ngTemplateOutletContext]="{row,col:noteColumn(row),i}"/>
+            </td>
+            @if (sectionSum(row); as sum) {<td role="cell" class="num" [attr.data-minus]="isMinus(sum) ? '' : null">{{sum}}</td>}
+          } @else {
+            @let lead = editable() ? '' : leadAmount(row);
+            @for (col of columns(); track col.field) {
+              <td role="cell" [class.line-product]="productColumn(col)" [class.num]="numeric(col)" [class.line-unit]="col.label === '단위'"
+                [class.line-read-title]="$first" [class.line-lead-money]="lead === col.field"
+                [class.line-empty-value]="!text(row,col)"
+                [attr.data-minus]="numeric(col) && isMinus(text(row,col)) ? '' : null"
+                [attr.data-screen-only]="col.screenOnly ? '' : null" [attr.data-field]="col.field">
+                <span class="line-mobile-label" [attr.aria-hidden]="editable() ? 'true' : null">{{col.label}}</span>
+                <ng-container [ngTemplateOutlet]="cell" [ngTemplateOutletContext]="{row,col,i}"/>
+                @if (editable() && col.kind !== 'record' && col.kind !== 'records' && problem(row,col); as message) {
+                  <p class="field-error line-problem" [id]="cellId(row,col)+'-error'"><span aria-hidden="true">⚠ </span>{{words(message)}}</p>
+                }
+              </td>
+            }
+          }
+          @if (editable()) {
+            <td role="cell" class="line-tool line-operation">
+              @if (row.of || (allows('canRemove') && !row.fixed)) {
+                <button type="button" class="line-tool-button" data-remove [attr.aria-label]="(i+1) + '번째 줄 지우기'" (click)="remove(row.id)">×</button>
+              } @else if (value('canSplit',false) && !row.fixed) {
+                <button type="button" class="line-tool-button" data-split [attr.aria-label]="(i+1) + '번째 줄 나누기'" (click)="split(row)">＋</button>
+              }
+            </td>
+          }
+        </tr>
+      }
+    </tbody>
+  </table>
+  @if (!rows().length) {<p class="line-empty">{{value('emptyText','줄이 없습니다.')}}</p>}
+  @if (tableError(); as error) {<p class="field-error" role="alert"><span aria-hidden="true">⚠ </span>{{words(error)}}</p>}
+  @if (missed(); as code) {<p class="field-error" role="alert">{{words('“'+code+'”은(는) 이 표에 없는 코드입니다.')}}</p>}
+  @if (editable()) {
+    @for (col of columns(); track col.field) {
+      @if (col.help) {<p class="field-help line-help" [id]="id('-help-'+col.field)"><strong>{{col.label}}</strong> {{col.help}}</p>}
+    }
+  }
+  @if (allows('canAdd')) {
+    <div class="line-adds">
+      <button type="button" class="madang-button" data-kind="ghost" data-add="item" (click)="add('item')">＋ 줄 추가</button>
+      @if (value('sections',false)) {
+        <button type="button" class="madang-button" data-kind="ghost" data-add="section" (click)="add('section')">구역</button>
+        <button type="button" class="madang-button" data-kind="ghost" data-add="note" (click)="add('note')">메모</button>
+      }
+    </div>
+  }
+  <p class="sr-only" role="status">{{announcement()}}</p>
+</div>
+<ng-template #cell let-row="row" let-col="col" let-i="i">
+  @if (!editable() || locked(row,col)) {
+    @if (tag(row,col); as badge) {<madang-tag [badge]="badge"/>}
+    @else {<madang-value-link class="line-value" [to]="link(row,col)" [label]="text(row,col)"/>}
+  } @else {
+    @switch (col.kind) {
+      @case ('record') {
+        <ng-container [ngTemplateOutlet]="record" [ngTemplateOutletContext]="{row,col,i}"/>
+      }
+      @case ('records') {
+        <ng-container [ngTemplateOutlet]="record" [ngTemplateOutletContext]="{row,col,i}"/>
+      }
+      @case ('check') {
+        <input type="checkbox" [attr.data-cell]="col.field" [attr.aria-label]="label(i,col)" [checked]="row.cells[col.field] === true"
+          [attr.aria-describedby]="about(row,col)" [attr.aria-invalid]="!!problem(row,col)" (change)="put(row.id,col.field,$any($event.target).checked)">
+      }
+      @case ('select') {
+        <select [attr.data-cell]="col.field" [attr.aria-label]="label(i,col)" [attr.aria-required]="!!col.required"
+          [attr.aria-describedby]="about(row,col)" [attr.aria-invalid]="!!problem(row,col)" (change)="put(row.id,col.field,$any($event.target).value)">
+          @if (!option(row,col)) {<option value="" selected>{{col.placeholder || ''}}</option>}
+          @for (choice of col.options; track choice.value) {<option [value]="choice.value" [selected]="row.cells[col.field] === choice.value">{{choice.label}}</option>}
+        </select>
+      }
+      @default {
+        @if (numeric(col) || col.kind === 'date') {
+          <input [type]="col.kind === 'date' ? 'date' : 'text'" [attr.inputmode]="numeric(col) ? 'decimal' : null"
+            autocomplete="off" [attr.data-cell]="col.field" [attr.aria-label]="label(i,col)" [attr.aria-required]="!!col.required"
+            [attr.aria-describedby]="about(row,col)" [attr.aria-invalid]="!!problem(row,col)" [placeholder]="col.placeholder || ''"
+            [madangValue]="shown(row,col)" (focus)="begin($event,row,col)" (input)="type($event,row,col)">
+        } @else {
+          <textarea rows="1" [attr.data-cell]="col.field" [attr.aria-label]="label(i,col)" [attr.aria-required]="!!col.required"
+            [attr.aria-describedby]="about(row,col)" [attr.aria-invalid]="!!problem(row,col)" [placeholder]="col.placeholder || ''"
+            [madangValue]="shown(row,col)" (focus)="begin($event,row,col)" (input)="type($event,row,col)"></textarea>
+        }
+      }
+    }
+  }
+</ng-template>
+<ng-template #record let-row="row" let-col="col" let-i="i">
+  <madang-record-control [controlId]="cellId(row,col)" [cell]="col.field" [label]="label(i,col)"
+    [record]="recordValue(row,col)" [multiple]="col.kind === 'records'" [required]="!!col.required"
+    [placeholder]="col.placeholder || ''" [error]="problem(row,col)" [help]="col.help || ''"
+    (selected)="put(row.id,col.field,$event)" [searchRecords]="searchFor(row.id,col)"/>
+</ng-template>

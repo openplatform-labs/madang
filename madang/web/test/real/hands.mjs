@@ -10,12 +10,12 @@ const quoted = JSON.stringify;
 export function hands(page, address, out) {
   const at = id => `[data-a2ui-id="${id}"]`;
   const cell = (row, field) => `[data-row="${row}"] [data-cell="${field}"]`;
-  const text = selector => page.js(`document.querySelector(${quoted(selector)})?.textContent.replace(/\\s+/g, ' ').trim()`);
-  const texts = selector => page.js(`[...document.querySelectorAll(${quoted(selector)})].map(e => e.textContent.replace(/\\s+/g, ' ').trim())`);
+  const text = selector => page.js(`readable(document.querySelector(${quoted(selector)}))`);
+  const texts = selector => page.js(`[...document.querySelectorAll(${quoted(selector)})].map(readable)`);
   const value = selector => page.js(`document.querySelector(${quoted(selector)})?.value`);
   const count = selector => page.js(`document.querySelectorAll(${quoted(selector)}).length`);
   const shows = (selector, limit) => page.wait(`document.querySelector(${quoted(selector)})`, limit);
-  const location = () => page.js(`document.querySelector('m-app-shell')?.p.location`);
+  const location = () => page.js(`document.getElementById('main')?.dataset.location`);
 
   /** Every request has its answer and the screen has been drawn. */
   const settled = async () => {
@@ -26,7 +26,7 @@ export function hands(page, address, out) {
   };
   /** The screen of this place is open. `at` may leave out what follows the question mark. */
   const shown = async place => {
-    await page.wait(`(l => l === ${quoted(place)} || (l ?? '').split('?')[0] === ${quoted(place)})(document.querySelector('m-app-shell')?.p.location)`, SLOW);
+    await page.wait(`(l => l === ${quoted(place)} || (l ?? '').split('?')[0] === ${quoted(place)})(document.getElementById('main')?.dataset.location)`, SLOW);
     await settled();
   };
   const click = async (selector, modifiers) => {
@@ -36,7 +36,10 @@ export function hands(page, address, out) {
   };
   /** Presses a button by the id of its component, in the menu of the header if it is there. */
   const press = async id => {
-    if (!(await count(`${at(id)} button`)) && (await count('.m-more > button'))) await page.click('.m-more > button');
+    if (await page.js(`!!document.querySelector(${quoted(`.more-menu[hidden] ${at(id)} button`)})`)) {
+      await page.click('.more-actions > button');
+      await shows('.more-menu:not([hidden])');
+    }
     await click(`${at(id)} button`);
   };
 
@@ -59,7 +62,7 @@ export function hands(page, address, out) {
     await page.click(selector);
     await page.js(`document.querySelector(${quoted(selector)}).select()`);
     await page.type(words);
-    await page.wait(`[...document.querySelectorAll('.m-hit')].some(h => h.textContent.includes(${quoted(words)})) && !document.querySelector('.m-hits-note')`, SLOW);
+    await page.wait(`[...document.querySelectorAll('.record-hits [role="option"]')].some(h => h.textContent.includes(${quoted(words)}))`, SLOW);
     await settled();
     await page.key('Enter');
   };
@@ -71,13 +74,13 @@ export function hands(page, address, out) {
     for (const [path, wanted] of Object.entries(values)) {
       const field = within + at(path);
       await shows(field);
-      const kind = await page.js(`(e => e.localName === 'm-record-picker' ? 'record' : e.querySelector('select') ? 'select' : e.querySelector('[type="checkbox"]') ? 'check' : e.querySelector('[type="date"], [type="datetime-local"]') ? 'date' : 'text')(document.querySelector(${quoted(field)}))`);
+      const kind = await page.js(`(e => e.querySelector('madang-record') ? 'record' : e.querySelector('select') ? 'select' : e.querySelector('[type="checkbox"]') ? 'check' : e.querySelector('[type="date"], [type="datetime-local"]') ? 'date' : 'text')(document.querySelector(${quoted(field)}))`);
       if (kind === 'record') for (const words of [wanted].flat()) await find(`${field} input`, words);
       else if (kind === 'select') await choose(`${field} select`, wanted);
       else if (kind === 'check') {
         if ((await page.js(`document.querySelector(${quoted(`${field} input`)}).checked`)) !== wanted) await page.click(`${field} input`);
       } else if (kind === 'date') {
-        await page.js(`(() => { const e = document.querySelector(${quoted(`${field} input`)}); e.focus(); e.value = ${quoted(wanted)}; e.dispatchEvent(new Event('input', {bubbles: true})); e.blur(); })()`);
+        await page.js(`(() => { const e = document.querySelector(${quoted(`${field} input`)}); e.focus(); e.value = ${quoted(wanted)}; for (const kind of ['input', 'change']) e.dispatchEvent(new Event(kind, {bubbles: true})); e.blur(); })()`);
       } else await write(`${field} :is(input, textarea)`, wanted);
       await settled();
     }
@@ -93,8 +96,8 @@ export function hands(page, address, out) {
     for (const [field, wanted] of Object.entries(values)) {
       const target = cell(row, field);
       await shows(target);
-      const kind = await page.js(`(e => e.localName === 'm-record-input' ? 'record' : e.localName === 'select' ? 'select' : e.type === 'checkbox' ? 'check' : 'text')(document.querySelector(${quoted(target)}))`);
-      if (kind === 'record') await find(`${target} input`, wanted);
+      const kind = await page.js(`(e => e.getAttribute('role') === 'combobox' ? 'record' : e.localName === 'select' ? 'select' : e.type === 'checkbox' ? 'check' : 'text')(document.querySelector(${quoted(target)}))`);
+      if (kind === 'record') await find(target, wanted);
       else if (kind === 'select') await choose(target, wanted);
       else if (kind === 'check') await page.click(target);
       else await write(target, wanted);
@@ -121,18 +124,18 @@ export function hands(page, address, out) {
   const person = {
     at, cell, text, texts, value, count, shows, location, settled, shown, click, press, write, find, choose, fill, addLine, fillLine, shot, pictures,
     /** The text of the message that comes and goes. */
-    toast: () => text('.m-toast p'),
-    title: () => text('m-page-header h1'),
-    rows: () => texts('m-data-table tr[data-id]'),
+    toast: () => text('.shell-notice'),
+    title: () => text('madang-page-header h1'),
+    rows: () => texts('madang-table :is(tr[data-id], [data-module-id])'),
     /** The messages beside the inputs. */
-    errors: () => texts('.m-error'),
+    errors: () => texts('.field-error'),
     save: async () => {
       await page.key('s', 4);
       await settled();
     },
     /** The form has become a saved document of this model. Returns its id. */
     async saved(model) {
-      await page.wait(`(document.querySelector('m-app-shell')?.p.location ?? '').match(/^form\\/([^/]+)\\/\\d+/)?.[1] === ${quoted(model)} && !document.querySelector('.m-actions')`);
+      await page.wait(`(document.getElementById('main')?.dataset.location ?? '').match(/^form\\/([^/]+)\\/\\d+/)?.[1] === ${quoted(model)} && !document.querySelector('.doc-actions')`);
       await settled();
       return (await location()).match(/\d+/)[0];
     },
@@ -155,9 +158,9 @@ export function hands(page, address, out) {
       await shown(place);
     },
     async signIn(login, password) {
-      await shows('.m-login', SLOW);
+      await shows('.login', SLOW);
       await page.sleep(100);
-      await page.js(`document.querySelector('#m-login').select()`);
+      await page.js(`document.querySelector('#login').select()`);
       await page.type(login);
       await page.key('Tab');
       await page.type(password);
@@ -165,16 +168,16 @@ export function hands(page, address, out) {
       await settled();
     },
     async signOut() {
-      await page.click('.m-user-button');
+      await page.click('.account summary');
       await page.click('[data-logout]');
-      await shows('.m-login');
+      await shows('.login');
       await settled();
     },
     /** Runs the best hit of the command line. */
     async command(words, expected = words) {
-      await page.click('.m-command input');
+      await page.click('.command cds-ng-search');
       await page.type(words);
-      await page.wait(`document.querySelector('.m-command .m-hit')?.textContent.includes(${quoted(expected)})`, SLOW);
+      await page.wait(`document.querySelector('.command-hits [role=option]')?.textContent.includes(${quoted(expected)})`, SLOW);
       await page.key('Enter');
       await settled();
     },

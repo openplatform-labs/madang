@@ -28,8 +28,8 @@ madang/
     mpackage/     파일로 온 모듈: 읽기, 검사, 실행, 허락 (`docs/PACKAGES.md`)
     mprogram/     모듈을 프로그램으로: 표준 모듈 목록, 옵션, 첫 비밀번호, 지어낸 회사, HTTP 연결
     madang/       실행 파일. 위에 이름과 모듈 목록만 준다
-  web/            A2UI 렌더러(공식 @a2ui/lit) + 우리 catalog, 빌드 결과는 assets/
-  assets/         index.html, app.js, app.css (서버가 시작할 때 읽는다)
+  web/            Angular와 IBM Carbon v12로 만든 화면(공식 @a2ui/angular) + 우리 catalog, 빌드 결과는 assets/
+  assets/         index.html, admin.html, app.js, app.css (서버가 시작할 때 읽는다)
   tools/          subset 검사, Rattle 프런트엔드 검사, 쌍둥이 검사, 실행 스크립트
 ```
 

@@ -12,7 +12,7 @@ await office.work({
   async 'everyone finds the work of the day'() {
     for (const person of [sales, stock, account]) {
       await person.arrive();
-      assert.ok(await person.count('m-work-queue li[data-id]') >= 3, `${person.label} has nothing to do`);
+      assert.ok(await person.count('madang-queue li[data-id]') >= 3, `${person.label} has nothing to do`);
       await person.shot(`home-${person.label}`);
     }
   },
@@ -57,7 +57,7 @@ await office.work({
     await sales.addLine('line_ids', {product_id: 'FIL-RB', quantity: '40'});
     await sales.addLine('line_ids', {product_id: 'FIL-PB', quantity: '20', discount: '5'});
     // 40 x 4,900 + 20 x 3,900 less 5 %
-    assert.deepEqual(await sales.texts('m-totals dd'), ['₩270,100', '₩27,010', '₩297,110']);
+    assert.deepEqual(await sales.texts('madang-totals dd'), ['₩270,100', '₩27,010', '₩297,110']);
     await sales.shot('6-quotation-edit');
     await sales.save();
     await sales.saved('sale.order');
@@ -73,7 +73,7 @@ await office.work({
     await sales.shot('8-confirm', {full: false});
     await sales.run();
     await sales.reads({state: '주문'});
-    assert.match(await sales.text('m-flow-strip'), /출고, 진행 중 OUT\d{4}-\d+/);
+    assert.match(await sales.text('madang-flow'), /출고 진행 중 OUT\d{4}-\d+/);
     await sales.shot('9-order');
     await sales.visit(`form/crm.lead/${made.lead}`);
     await sales.reads({state: '수주', expected_revenue: '₩270,100'});
@@ -91,7 +91,7 @@ await office.work({
     await stock.shot('12-quantities', {full: false});
     await stock.run();
     await stock.reads({state: '완료'});
-    assert.match(await stock.text('m-flow-strip'), /나머지, 진행 중 OUT\d{4}-\d+/);
+    assert.match(await stock.text('madang-flow'), /나머지 진행 중 OUT\d{4}-\d+/);
     await stock.shot('13-sent');
   },
 
@@ -103,7 +103,7 @@ await office.work({
     await sales.press('run_invoice');
     made.first = await sales.saved('account.move');
     // 25 binders and all boxes
-    assert.deepEqual((await sales.texts('m-totals dd')).slice(0, 3), ['₩196,600', '₩19,660', '₩216,260']);
+    assert.deepEqual((await sales.texts('madang-totals dd')).slice(0, 3), ['₩196,600', '₩19,660', '₩216,260']);
     await sales.shot('15-invoice');
   },
 
@@ -118,7 +118,7 @@ await office.work({
     await account.shot('16-pay', {full: false});
     await account.run();
     await account.reads({payment_state: '일부 결제'});
-    assert.equal((await account.texts('m-totals dd')).at(-1), '₩116,260');
+    assert.equal((await account.texts('madang-totals dd')).at(-1), '₩116,260');
     await account.shot('17-part-paid');
     await account.press('run_pay');
     assert.equal(await account.value('dialog[open] [data-a2ui-id="amount"] input'), '116,260');
@@ -128,14 +128,14 @@ await office.work({
   },
 
   async 'the rest goes the same way, and then nothing is open'() {
-    await stock.click('m-flow-strip a[href*="stock.transfer"]');
+    await stock.click('madang-flow a[href*="stock.transfer"]');
     await stock.press('run_complete');
     await stock.reads({state: '완료'});
     await sales.visit(`form/sale.order/${made.order}`);
     await sales.reads({delivery_state: '출고 완료', invoice_state: '청구할 것'});
     await sales.press('run_invoice');
     made.second = await sales.saved('account.move');
-    assert.equal((await sales.texts('m-totals dd'))[2], '₩80,850');
+    assert.equal((await sales.texts('madang-totals dd'))[2], '₩80,850');
     await account.visit(`form/account.move/${made.second}`);
     await account.press('run_post');
     await account.press('run_pay');

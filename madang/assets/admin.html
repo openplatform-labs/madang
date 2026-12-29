@@ -1,23 +1,16 @@
 <!doctype html>
 <html lang="ko" data-channel="admin">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<title>마당 관리</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='3' fill='%236B2D5C'/%3E%3Cpath d='M8 8h16v16H8z' fill='none' stroke='%23fff' stroke-width='3.4'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="/app.css">
-<script type="module" src="/app.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>마당 관리</title>
+  <link rel="icon" href="/favicon-admin.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/app.css">
+  <script type="module" src="/app.js"></script>
 </head>
 <body>
-<button type="button" class="m-skip" id="skip">본문으로 건너뛰기</button>
-<div class="m-progress" id="progress" hidden></div>
-<div id="app">
-  <div data-slot="shell"></div>
-  <main data-slot="main" id="main" tabindex="-1"><p class="m-boot">마당 관리를 여는 중입니다.</p></main>
-</div>
-<div data-slot="dialog"></div>
-<div id="connection"></div>
-<noscript><p class="m-boot">마당을 쓰려면 브라우저에서 JavaScript를 켜야 합니다.</p></noscript>
+<madang-app><p>마당 관리를 여는 중입니다.</p></madang-app>
+<noscript><p>마당을 쓰려면 브라우저에서 JavaScript를 켜야 합니다.</p></noscript>
 </body>
 </html>

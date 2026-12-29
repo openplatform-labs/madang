@@ -23,7 +23,7 @@ function businessNumber(serial) {
 
 const table = person => person.rows();
 /** No picture is taken while a message is fading in or out. */
-const calm = person => person.page.wait(`!document.querySelector('.m-toast')`, 12000);
+const calm = person => person.page.wait(`!document.querySelector('.shell-notice')`, 12000);
 
 const partner = {number: businessNumber(7)};
 const product = {};
@@ -38,9 +38,9 @@ const ONLY_READ = ['hr.employee', 'hr.sync.held', 'hr.sync.run'];
 /** Opens a stage of the rail with all its groups. Gives the addresses below it. */
 async function openStage(person, stage) {
   await person.click(`${stage} > a`);
-  const folded = '.m-rail-group[aria-expanded="false"]';
-  while (await person.count(folded)) await person.page.click(folded);
-  return person.page.js(`[...document.querySelectorAll('.m-rail a.m-leaf')].map(a => a.getAttribute('href').slice(2))`);
+  const folded = '.rail .rail-group[aria-expanded="false"]';
+  while (await person.count(folded)) await person.click(folded);
+  return person.page.js(`[...document.querySelectorAll('.rail ul ul a')].map(a => a.getAttribute('href').slice(2))`);
 }
 
 /** Goes through all that these stages of the rail offer. Gives the lists whose records can be changed, and the others. */
@@ -55,7 +55,7 @@ async function walk(person, folder, stages) {
     await person.shot(`${folder}${name}/${kind}`);
     if (kind !== 'list') continue;
     assert.ok(await person.count('tr[data-id]'), `${name} is empty`);
-    await person.click('tr[data-id] td:not(.m-check)');
+    await person.click('tr[data-id] td:not(.check)');
     await person.shot(`${folder}${name}/read`);
     if (!(await person.count(person.at('edit')))) {
       read.add(name);
@@ -65,7 +65,7 @@ async function walk(person, folder, stages) {
     await person.press('edit');
     await person.shot(`${folder}${name}/edit`);
     await person.press('discard');
-    assert.equal(await person.count('.m-actions'), 0, `${name} is still open for changes`);
+    assert.equal(await person.count('.doc-actions'), 0, `${name} is still open for changes`);
     await person.visit(place);
     if (!(await person.count(person.at('new')))) continue;
     await person.press('new');
@@ -79,10 +79,10 @@ async function walk(person, folder, stages) {
 await office.work({
   async 'a wrong password is refused, the right one opens the home screen'() {
     await boss.open('home');
-    await boss.shows('.m-login');
+    await boss.shows('.login');
     await boss.shot('login');
     await boss.signIn('admin', 'not this one');
-    assert.match(await boss.text('.m-login .m-error'), /맞지 않습니다/);
+    assert.match(await boss.text('#login-error'), /맞지 않습니다/);
     await boss.shot('login-refused');
     await page.type(office.password);
     await page.key('Enter');
@@ -93,10 +93,10 @@ await office.work({
 
   async 'every screen opens, for reading, changing and making new'() {
     // The base data is the last stage of the rail.
-    const base = '.m-rail > ul > li:last-child';
+    const base = '.rail > ul > li:last-child';
     await boss.click(`${base} > a`);
     await boss.shot('rail', {full: false});
-    assert.equal(await boss.count('.m-rail-group[aria-expanded="true"]'), 1, 'only the group of this screen is open');
+    assert.equal(await boss.count('.rail .rail-group[aria-expanded="true"]'), 1, 'only the group of this screen is open');
     const daily = await walk(boss, '', [base]);
     assert.deepEqual(daily.read, []);
     assert.ok(daily.changed.length >= 13, `only ${daily.changed}`);
@@ -106,10 +106,10 @@ await office.work({
     await root.signIn('admin', office.password);
     await root.shown('home');
     await root.shot('admin/home');
-    const {changed, read} = await walk(root, 'admin/', [2, 3, 4].map(n => `.m-rail > ul > li:nth-child(${n})`));
+    const {changed, read} = await walk(root, 'admin/', [2, 3, 4].map(n => `.rail > ul > li:nth-child(${n})`));
     assert.deepEqual(changed, ADMINISTERED);
     assert.deepEqual(read, ONLY_READ);
-    assert.equal(await root.count('.m-rail > ul > li'), 4);
+    assert.equal(await root.count('.rail > ul > li'), 5, 'the last one has the modules, which have their own check');
     assert.equal(await root.page.js('document.title.endsWith("마당 관리")'), true);
     assert.equal(await boss.page.js('document.title.endsWith("마당")'), true);
     boss.quiet();
@@ -120,11 +120,11 @@ await office.work({
     await boss.press('new');
     await boss.fill({phone: '02-0000-7001', business_number: wrongNumber});
     await boss.save();
-    assert.match(await boss.text(`${boss.at('name')} .m-error`), /./);
+    assert.match(await boss.text(`${boss.at('name')} .field-error`), /./);
     await boss.shot('partner/1-missing');
     await boss.fill({name: '가온누리 가상상사'});
     await boss.save();
-    assert.match(await boss.text(`${boss.at('business_number')} .m-error`), /사업자등록번호/);
+    assert.match(await boss.text(`${boss.at('business_number')} .field-error`), /사업자등록번호/);
     assert.equal(await boss.value(`${boss.at('phone')} input`), '02-0000-7001');
     await boss.shot('partner/2-wrong-number');
     boss.quiet();
@@ -160,12 +160,12 @@ await office.work({
     await boss.saved('res.partner');
     await boss.reads({header: '가온누리 모의상사', city: '나눔시', note: '한 줄'});
     assert.equal(await boss.count(`${boss.at('child_ids')} tbody tr`), 1);
-    assert.match(await boss.text('m-timeline'), /가온누리 가상상사.*가온누리 모의상사/, 'the old and the new name');
-    await page.click('m-timeline textarea');
+    assert.match(await boss.text('madang-timeline'), /가온누리 가상상사.*가온누리 모의상사/, 'the old and the new name');
+    await page.click('madang-timeline textarea');
     await page.type('전화로 확인했습니다.');
-    await boss.click('m-timeline button');
-    assert.match(await boss.text('m-timeline'), /전화로 확인했습니다\./);
-    assert.equal(await boss.value('m-timeline textarea'), '');
+    await boss.click('madang-timeline button');
+    assert.match(await boss.text('madang-timeline'), /전화로 확인했습니다\./);
+    assert.equal(await boss.value('madang-timeline textarea'), '');
     await calm(boss);
     await boss.shot('partner/5-history');
     boss.quiet();
@@ -176,12 +176,12 @@ await office.work({
     await boss.fill({name: '두 번째 가온', business_number: partner.number});
     await boss.save();
     await boss.saved('res.partner');
-    assert.match(await boss.text('m-notice'), /번호가 같은 거래처/);
+    assert.match(await boss.text('madang-notice'), /번호가 같은 거래처/);
     await boss.shot('partner/6-same-number');
     await boss.press('run_delete');
     await boss.shows('dialog[open]');
     await boss.shot('partner/7-delete', {full: false});
-    await boss.click('dialog[open] .m-button-danger-solid');
+    await boss.click('dialog[open] [data-kind="danger"]:not(dialog:not([open]) *)');
     await boss.shown('list/res.partner');
     assert.ok(!(await table(boss)).some(row => row.includes('두 번째 가온')));
     boss.quiet();
@@ -191,13 +191,13 @@ await office.work({
     await boss.visit('form/product.product/new');
     await boss.fill({name: '가상 색연필 12색', category_id: '필기구', unit_id: '세트', list_price: '12a'});
     await boss.save();
-    assert.match(await boss.text(`${boss.at('list_price')} .m-error`), /숫자/);
+    assert.match(await boss.text(`${boss.at('list_price')} .field-error`), /숫자/);
     assert.equal(await boss.value(`${boss.at('list_price')} input`), '12a');
     await boss.shot('product/1-no-number');
     await boss.fill({list_price: '12500', cost: '7300.5', barcode: '2000000000015', weight: '0.21', volume: '0.0004', can_buy: false, sale_text: '열두 가지 색', note: '시험 상품'});
     await boss.save();
     assert.ok((await boss.errors()).length, 'the barcode is taken');
-    assert.match(await boss.text(`${boss.at('barcode')} .m-error`), /./);
+    assert.match(await boss.text(`${boss.at('barcode')} .field-error`), /./);
     await boss.shot('product/2-barcode-taken');
     await boss.fill({barcode: '2000000007014'});
     await boss.save();
@@ -238,7 +238,7 @@ await office.work({
   async 'a list is searched, filtered, sorted, grouped and leafed through'() {
     await boss.visit('list/res.partner');
     const all = (await table(boss)).length;
-    await page.click('.m-search input');
+    await page.click('madang-filter cds-ng-search');
     await page.type('가온누리');
     await page.wait(`document.querySelectorAll('tr[data-id]').length === 1`);
     await boss.settled();
@@ -254,15 +254,15 @@ await office.work({
     await boss.shot('list/2-facets');
     await boss.visit('list/product.product');
     await boss.click('[data-sort="price"]');
-    const prices = (await boss.texts('m-data-table tr[data-id] td:nth-child(4)')).map(text => Number(text.replaceAll(',', '')));
+    const prices = (await boss.texts('madang-table tr[data-id] td:nth-child(4)')).map(text => Number(text.replaceAll(',', '')));
     assert.deepEqual(prices, [...prices].sort((a, b) => a - b));
     await boss.click('[data-sort="price"]');
     assert.match((await table(boss))[0], /DEV-LM/);
     await boss.choose('select[data-group]', 'category_id');
     await boss.settled();
-    await boss.shows('.m-group-row');
+    await boss.shows('.group-row');
     assert.equal(await boss.count('tr[data-id]'), 0);
-    await boss.click('.m-group-row button');
+    await boss.click('.group-row button');
     assert.ok(await boss.count('tr[data-id]'));
     await boss.shot('list/3-groups');
     await root.visit('list/ir.access');
@@ -277,27 +277,27 @@ await office.work({
   async 'the board and the chart show the same list'() {
     await boss.visit('list/product.product');
     await boss.click('[data-view="board"]');
-    await boss.shows('m-board .m-card');
+    await boss.shows('madang-board .board-card');
     await boss.shot('list/5-board');
     const card = '[PAP-A3-75]';
-    const id = await page.js(`[...document.querySelectorAll('.m-card')].find(c => c.textContent.includes('${card}')).dataset.id`);
-    const lane = () => page.js(`document.querySelector('.m-card[data-id="${id}"]').closest('[data-column]').dataset.column`);
+    const id = await page.js(`[...document.querySelectorAll('.board-card')].find(c => readable(c).includes('${card}')).dataset.id`);
+    const lane = () => page.js(`document.querySelector('.board-card[data-id="${id}"]').closest('[data-column]').dataset.column`);
     const from = await lane();
     const move = async to => {
-      await page.click(`.m-card-slot:has([data-id="${id}"]) .m-card-move`);
-      await boss.click(`.m-move-menu [data-to="${to}"]`);
+      await page.click(`.board-slot:has([data-id="${id}"]) .board-move`);
+      await boss.click(`.board-move-menu:popover-open [data-to="${to}"]`);
     };
-    await page.click(`.m-card-slot:has([data-id="${id}"]) .m-card-move`);
+    await page.click(`.board-slot:has([data-id="${id}"]) .board-move`);
     await boss.shot('list/6-board-menu', {full: false});
-    const to = await page.js(`document.querySelector('.m-move-menu [data-to]:not([data-to="${from}"]):not([disabled])').dataset.to`);
-    await boss.click(`.m-move-menu [data-to="${to}"]`);
+    const to = await page.js(`document.querySelector('.board-move-menu:popover-open [data-to]:not([data-to="${from}"]):not([disabled])').dataset.to`);
+    await boss.click(`.board-move-menu:popover-open [data-to="${to}"]`);
     assert.equal(await lane(), to);
     await move(from);
     assert.equal(await lane(), from);
     await boss.click('[data-view="chart"]');
-    await boss.shows('m-chart svg');
+    await boss.shows('madang-chart .chart-plot');
     await boss.shot('list/7-chart');
-    await page.js(`document.querySelector('m-chart .m-plot').focus()`);
+    await page.js(`document.querySelector('madang-chart .chart-interaction').focus()`);
     await page.key('ArrowRight');
     await page.key('Enter');
     await boss.settled();
@@ -311,9 +311,9 @@ await office.work({
     await boss.shown('list/res.partner');
     await boss.command('가온누리');
     await boss.shown(`form/res.partner/${partner.id}`);
-    await page.click('.m-command input');
+    await page.click('.command cds-ng-search');
     await page.type('A4');
-    await page.wait(`document.querySelectorAll('.m-command .m-hit').length > 1`);
+    await page.wait(`document.querySelectorAll('.command-hits [role=option]').length > 1`);
     await boss.shot('command', {full: false});
     await page.key('Escape');
     await page.key('Escape');
@@ -323,7 +323,7 @@ await office.work({
   async 'back and forward, and a question before changes are lost'() {
     await boss.visit('list/product.product');
     await boss.click('[data-facet="bought"]');
-    await boss.click('tr[data-id] td:not(.m-check)');
+    await boss.click('tr[data-id] td:not(.check)');
     const form = await boss.location();
     assert.match(form, /^form\/product\.product\//);
     await page.js('history.back()');
@@ -361,13 +361,13 @@ await office.work({
     await boss.shows('dialog[open]');
     await boss.settled();
     await page.type('색연필');
-    await page.wait(`[...document.querySelectorAll('.m-hit')].some(h => h.textContent.includes('가상 색연필 12색')) && !document.querySelector('.m-hits-note')`);
+    await page.wait(`[...document.querySelectorAll('.record-hits [role=option]')].some(h => readable(h).includes('가상 색연필 12색')) && !document.querySelector('.record-field [role=status]')`);
     await page.key('Enter');
     await boss.fill({price: '11000', percent: '5'});
-    await boss.click('dialog[open] .m-button-primary');
+    await boss.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
     await boss.settled();
-    assert.match(await boss.text('dialog[open] m-notice'), /표시한 곳/);
-    assert.match(await boss.text('dialog[open] .m-error'), /하나만/);
+    assert.match(await boss.text('dialog[open] madang-notice'), /표시한 곳/);
+    assert.match(await boss.text('dialog[open] .field-error'), /하나만/);
     assert.ok(await page.js(`document.activeElement.closest('dialog[open]') && document.activeElement.getAttribute('aria-invalid') === 'true'`), 'the marked input can be corrected at once');
     await boss.shot('price/1-two-prices', {full: false});
     await boss.fill({percent: ''});
@@ -394,17 +394,17 @@ await office.work({
     await root.saved('res.users');
     // As long as there is no password, the button stands in the warning that says so.
     assert.equal(await root.count(root.at('run_reset_password')), 0);
-    await root.click('m-notice button');
+    await root.click('madang-notice button');
     await root.shows('dialog[open]');
     await root.shot('user/1-password', {full: false});
     await root.page.click('dialog[open] input');
     await root.page.type('short');
-    await root.click('dialog[open] .m-button-primary');
-    assert.match(await root.text('dialog[open] m-notice'), /8자 이상/);
+    await root.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
+    assert.match(await root.text('dialog[open] madang-notice'), /8자 이상/);
     await root.shot('user/2-password-refused', {full: false});
     await root.page.js(`document.querySelector('dialog[open] input').select()`);
     await root.page.type(clerkPassword);
-    await root.click('dialog[open] .m-button-primary');
+    await root.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
     await root.page.wait(`!document.querySelector('dialog[open]')`);
     root.quiet();
 
@@ -414,7 +414,7 @@ await office.work({
     await clerk.shown('home');
     await clerk.visit('list/product.product');
     assert.equal(await clerk.count(clerk.at('new')), 0, 'he may not make products');
-    await clerk.click('tr[data-id] td:not(.m-check)');
+    await clerk.click('tr[data-id] td:not(.check)');
     assert.equal(await clerk.count(clerk.at('edit')), 0, 'he may not change products');
     await clerk.shot('user/3-may-only-read');
     await clerk.visit('list/res.partner');
@@ -424,12 +424,12 @@ await office.work({
 
   async 'he changes his own password with the keyboard'() {
     const own = clerk.page;
-    await own.js(`document.querySelector('.m-user-button').focus()`);
+    await own.js(`document.querySelector('.account summary').focus()`);
     await own.key('Enter');
-    await clerk.shows('.m-user-menu');
+    await clerk.shows('.account[open] .account-link');
     await own.key('Tab');
     await own.key('Enter');
-    await own.wait(`document.querySelector('m-page-header h1')?.textContent.includes('나직원')`);
+    await own.wait(`readable(document.querySelector('madang-page-header h1'))?.includes('나직원')`);
     await clerk.settled();
     await clerk.press('run_change_password');
     await clerk.shows('dialog[open]');
@@ -439,20 +439,20 @@ await office.work({
     await own.type(next);
     await own.key('Enter');
     await clerk.settled();
-    assert.match(await clerk.text('dialog[open] m-notice'), /비밀번호/);
+    assert.match(await clerk.text('dialog[open] madang-notice'), /비밀번호/);
     await clerk.shot('user/4-wrong-password', {full: false});
     await clerk.write(`${clerk.at('current')} input`, clerkPassword);
     await clerk.write(`${clerk.at('password')} input`, next);
-    await clerk.click('dialog[open] .m-button-primary');
+    await clerk.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
     await own.wait(`!document.querySelector('dialog[open]')`);
     await clerk.settled();
     await clerk.shot('user/5-own-account');
     await clerk.signOut();
     await clerk.signIn('clerk', clerkPassword);
-    assert.match(await clerk.text('.m-login .m-error'), /맞지 않습니다/, 'the old one is worth nothing');
+    assert.match(await clerk.text('#login-error'), /맞지 않습니다/, 'the old one is worth nothing');
     clerkPassword = next;
     await clerk.signIn('clerk', clerkPassword);
-    await clerk.shows('m-app-shell');
+    await clerk.shows('madang-shell');
     clerk.quiet(/401/);
   },
 
@@ -467,7 +467,7 @@ await office.work({
     await boss.save();
     await boss.saved('res.partner');
     await clerk.save();
-    assert.match(await clerk.text('m-notice'), /다른 사람/);
+    assert.match(await clerk.text('madang-notice'), /다른 사람/);
     assert.equal(await clerk.value(`${clerk.at('website')} input`), 'clerk.example');
     await clerk.shot('conflict');
     await boss.visit('home');
@@ -498,7 +498,7 @@ await office.work({
 
   async 'what was saved is there after the program was killed'() {
     await boss.signOut();
-    assert.equal(await boss.count('m-app-shell'), 0);
+    assert.equal(await boss.count('madang-shell'), 0);
     await office.restart('SIGKILL');
     await boss.open(`form/res.partner/${partner.id}`);
     await boss.signIn('admin', office.password);

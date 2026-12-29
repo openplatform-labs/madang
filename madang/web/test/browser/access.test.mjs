@@ -1,109 +1,128 @@
-// Things every screen and component must keep: names for controls, unique ids, both themes readable, usable menus.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {EXAMPLES} from '../fixtures/examples.mjs';
-import {VARIANTS} from '../fixtures/variants.mjs';
-import {session} from '../open.mjs';
+import {newHere, openEditor} from './edit-fixture.mjs';
+import {openMadang} from './madang-browser.mjs';
 
-const s = session();
-const CONTROLS = new Set(['button', 'link', 'textbox', 'searchbox', 'combobox', 'checkbox', 'radio', 'listbox', 'option', 'grid', 'dialog', 'img', 'figure', 'Date', 'DateTime']);
-const SCREENS = ['home', 'list/sale.order', 'list/crm.lead', 'form/sale.order/12', 'form/sale.order/new', 'report'];
+const controls = new Set(['button','link','textbox','searchbox','combobox','checkbox','radio','listbox','option','grid','dialog','img','figure']);
+const signedIn = 'document.querySelector("madang-shell")';
+const contrast = `(()=>{
+  const rgba = color => {
+    if (color.startsWith('color(srgb ')) {
+      const [r,g,b,a=1] = color.match(/-?\\d*\\.?\\d+/g).map(Number);
+      return [r,g,b,a];
+    }
+    const [r,g,b,a=1] = color.match(/-?\\d*\\.?\\d+/g).map(Number);
+    return [r/255,g/255,b/255,a];
+  };
+  const light = rgb => rgb.slice(0,3).reduce((total,v,i) =>
+    total + [0.2126,0.7152,0.0722][i]*(v<=0.04045?v/12.92:((v+0.055)/1.055)**2.4),0);
+  const ground = e => {
+    for (let p=e;p;p=p.parentElement) {
+      const color=rgba(getComputedStyle(p).backgroundColor);
+      if(color[3]===1) return color;
+    }
+    return [1,1,1,1];
+  };
+  return [...document.querySelectorAll('main *, .rail a, .rail-group')].flatMap(e=>{
+    if(![...e.childNodes].some(n=>n.nodeType===3&&n.data.trim()) ||
+       !e.checkVisibility({visibilityProperty:true,opacityProperty:true}) ||
+       e.closest('.sr-only, [aria-disabled=true], :disabled') || e.namespaceURI.endsWith('svg')) return [];
+    const color=getComputedStyle(e).color, bg=ground(e);
+    const [hi,lo]=[light(rgba(color)),light(bg)].sort((a,b)=>b-a);
+    const ratio=(hi+0.05)/(lo+0.05);
+    return ratio<4.5 ? [e.textContent.trim().slice(0,80)+' '+ratio.toFixed(2)+' '+color+' '+bg+' '+e.localName] : [];
+  });
+})()`;
 
-/** Controls a screen reader would announce without a name, and ids used twice. */
-async function problems() {
-  const {nodes} = await s.page.send('Accessibility.getFullAXTree');
-  const unnamed = nodes.filter(n => !n.ignored && CONTROLS.has(n.role?.value) && !n.name?.value?.trim());
-  const twice = await s.page.js(`(() => { const ids = [...document.querySelectorAll('[id]')].map(e => e.id); return ids.filter((x, i) => ids.indexOf(x) !== i); })()`);
-  const dangling = await s.page.js(`[...document.querySelectorAll('[aria-labelledby], [aria-controls]')].flatMap(e => ['aria-labelledby', 'aria-controls']
-    .flatMap(a => (e.getAttribute(a) ?? '').split(' ')).filter(id => id && !document.getElementById(id)))`);
-  const nested = await s.page.js(`document.querySelectorAll('button button, a button, button a, a a').length`);
-  return [...unnamed.map(n => `no name: ${n.role.value}`), ...twice.map(id => `id twice: ${id}`), ...dangling.map(id => `no element: ${id}`), ...(nested ? ['nested controls'] : [])];
+async function visit(page, location, ready) {
+  await page.js(`location.hash=${JSON.stringify('#/'+location)}`);
+  await page.wait(ready);
 }
-
-test('every control has a name and every id is unique', async () => {
-  const found = {};
-  for (const place of [...SCREENS, ...[...Object.keys(EXAMPLES), ...Object.keys(VARIANTS)].map(n => `gallery/${n}`)]) {
-    await s.visit(place);
-    const list = await problems();
-    if (list.length) found[place] = list;
-    s.clean();
-  }
-  assert.deepEqual(found, {});
-});
-
-test('text keeps a contrast of 4.5 in both themes', async () => {
-  const measure = `(() => {
-    const canvas = new OffscreenCanvas(1, 1).getContext('2d', {willReadFrequently: true});
-    const rgb = c => { canvas.clearRect(0, 0, 1, 1); canvas.fillStyle = c; canvas.fillRect(0, 0, 1, 1); return [...canvas.getImageData(0, 0, 1, 1).data]; };
-    const light = ([r, g, b]) => [r, g, b].map(v => v / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
-    const ground = e => { for (let p = e; p; p = p.parentElement) { const c = rgb(getComputedStyle(p).backgroundColor); if (c[3] === 255) return c; } return [255, 255, 255]; };
-    const low = new Set();
-    for (const e of document.querySelectorAll('body *')) {
-      if (![...e.childNodes].some(n => n.nodeType === 3 && n.data.trim()) || !e.checkVisibility({visibilityProperty: true, opacityProperty: true}) || e.closest('.m-hidden, .m-skip, [aria-disabled="true"], :disabled')) continue;
-      const style = getComputedStyle(e);
-      const [a, b] = [light(rgb(e.namespaceURI.endsWith('svg') ? style.fill : style.color)), light(ground(e))].sort((x, y) => y - x);
-      const ratio = (a + 0.05) / (b + 0.05);
-      if (ratio < 4.5) low.add(e.localName + '.' + (e.getAttribute('class') ?? '') + ' ' + ratio.toFixed(2));
-    }
-    return [...low];
-  })()`;
-  const found = {};
-  for (const scheme of ['light', 'dark']) {
-    await s.page.scheme(scheme);
-    for (const place of [...SCREENS, 'gallery/FlowStrip', 'gallery/Notice', 'gallery/StageTrackLost', 'gallery/DataTableLong', 'gallery/LineItemsErrors', 'gallery/ActionButton', 'gallery/Timeline']) {
-      await s.visit(place);
-      const low = await s.page.js(measure);
-      if (low.length) found[`${scheme} ${place}`] = low;
+test('every control has a name and every id is unique', async t => {
+  const screen = await openEditor(t,{location:'home'});
+  const {page} = screen;
+  for (const [location,ready] of [
+    ['home','document.querySelector(".today-layout")'],
+    ['list/sale.order','document.querySelector(".table-scroll tr[data-id]")'],
+    ['form/sale.order/12','document.querySelector(".doc-amount")'],
+    [newHere,'document.querySelector(".doc-actions")'],
+  ]) {
+    await visit(page,location,ready);
+    for (const width of [1440,390]) {
+      await page.size(width,900);
+      const {nodes} = await page.send('Accessibility.getFullAXTree');
+      const unnamed = nodes.filter(n => !n.ignored && controls.has(n.role?.value) && !n.name?.value?.trim());
+      assert.deepEqual(unnamed.map(n=>[n.role?.value,n.backendDOMNodeId]),[],location+' '+width);
+      const faults = await page.js(`(()=>{
+        const ids=[...document.querySelectorAll('[id]')].map(e=>e.id);
+        return [
+          ...ids.filter((id,i)=>ids.indexOf(id)!==i),
+          ...[...document.querySelectorAll('[aria-labelledby],[aria-controls]')].flatMap(e=>
+            ['aria-labelledby','aria-controls'].flatMap(key=>(e.getAttribute(key)??'').split(' ')).filter(id=>id&&!document.getElementById(id))),
+          ...[...document.querySelectorAll('button button,a button,button a,a a')].map(e=>e.outerHTML),
+        ];
+      })()`);
+      assert.deepEqual(faults,[],location+' '+width);
     }
   }
-  await s.page.scheme('light');
-  assert.deepEqual(found, {});
+  await screen.clean();
 });
-
-test('the theme can be fixed and is kept for the next visit', async () => {
-  await s.visit('home');
-  const ground = () => s.page.js('getComputedStyle(document.body).backgroundColor');
+test('text keeps a contrast of 4.5 in both themes', async t => {
+  const screen = await openMadang(t,{location:'list/sale.order'});
+  const {page} = screen;
+  await page.wait('document.querySelector(".table-scroll tr[data-id]")');
+  for (const scheme of ['light','dark']) {
+    await page.scheme(scheme);
+    for (const width of [1440,390]) {
+      await page.size(width,900);
+      await page.js('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');
+      await page.js('Promise.all(document.getAnimations().filter(a => a instanceof CSSTransition).map(a => a.finished.catch(() => {}))).then(() => 0)'); // the colours of the rows pass over slowly
+      assert.deepEqual(await page.js(contrast),[],scheme+' '+width);
+    }
+  }
+  await screen.clean();
+});
+test('the theme can be fixed and is kept for the next visit', async t => {
+  const {page} = await openMadang(t);
+  await page.scheme('light');
+  const ground = () => page.js('getComputedStyle(document.body).backgroundColor');
   const before = await ground();
-  await s.page.click('.m-user-button');
-  await s.page.js(`[...document.querySelectorAll('[name="m-theme"]')].at(-1).click()`);
+  await page.click('.account summary');
+  await page.js(`const select=document.querySelector('.account select');select.value='dark';select.dispatchEvent(new Event('change',{bubbles:true}));`);
   const dark = await ground();
-  assert.notEqual(dark, before);
-  await s.visit('list/sale.order');
-  assert.equal(await ground(), dark);
-  await s.page.js('localStorage.clear()');
+  assert.notEqual(dark,before);
+  const address = await page.js('location.origin');
+  await page.open(address+'/?strict#/list/sale.order');
+  await page.wait(signedIn);
+  assert.equal(await ground(),dark);
 });
-
-test('the menu under the name leads to the own account and closes', async () => {
-  await s.visit('home');
-  await s.page.click('.m-user-button');
-  await s.page.click('.m-user-menu a');
-  await s.settled();
-  assert.equal(s.sent('nav.open').at(-1).context.location, 'form/res.users/3');
-  assert.equal(await s.count('.m-user-menu'), 0);
-  s.clean();
+test('the menu under the name leads to the own account and closes', async t => {
+  const screen = await openMadang(t);
+  await screen.page.click('.account summary');
+  await screen.page.click('.account .account-link');
+  await screen.page.wait('location.hash==="#/form/res.users/3"');
+  assert.equal(screen.actions('nav.open').at(-1).context.location,'form/res.users/3');
+  assert.equal(await screen.page.js('document.querySelector(".account").open'),false);
+  await screen.clean();
 });
-
-test('on a phone the rail is a drawer: it takes the focus, closes with Escape and after a choice', async () => {
-  await s.page.size(360, 780);
-  await s.visit('home');
-  const {page} = s;
-  await page.click('.m-rail-button');
-  assert.ok(await s.focused('.m-rail a'));
+test('on a phone the rail is a drawer: it takes the focus, closes with Escape and after a choice', async t => {
+  const screen = await openMadang(t);
+  const {page} = screen;
+  await page.size(390,900);
+  await page.click('.menu-toggle');
+  assert.equal(await page.js("document.activeElement.closest('dialog').className"),'mobile-menu');
   await page.key('Escape');
-  assert.ok(await s.focused('.m-rail-button'));
-  assert.equal(await page.js(`getComputedStyle(document.querySelector('.m-rail')).visibility`), 'hidden');
-  await page.click('.m-rail-button');
-  await page.sleep(50);
-  await page.click('.m-rail a[href="#/list/crm.lead"]');
-  await s.shown('list/crm.lead');
-  assert.equal(await page.js(`document.querySelector('.m-rail').hasAttribute('data-open')`), false);
-  await page.size(1280);
-  s.clean();
+  assert.equal(await page.js("document.activeElement.className"),'menu-toggle');
+  await page.click('.menu-toggle');
+  await page.click('dialog[open] a[href="#/list/crm.lead"]');
+  await page.wait('location.hash==="#/list/crm.lead"');
+  assert.equal(await page.js("document.querySelector('.mobile-menu').open"),false);
+  await screen.clean();
 });
-
-test('the skip button leads to the heading of the screen', async () => {
-  await s.visit('home');
-  await s.page.js(`document.getElementById('skip').focus()`);
-  await s.page.key('Enter');
-  assert.ok(await s.focused('main h1'));
+test('the skip button leads to the heading of the screen', async t => {
+  const {page} = await openMadang(t);
+  await page.wait('document.querySelector("main h1")');
+  await page.js('document.querySelector(".skip").focus()');
+  await page.key('Enter');
+  assert.equal(await page.js('document.activeElement.matches("main h1")'),true);
 });

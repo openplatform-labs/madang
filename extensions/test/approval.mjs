@@ -40,9 +40,9 @@ async function session(number, logins, act) {
 }
 
 async function openRow(person, words) {
-  const id = await person.page.js(`[...document.querySelectorAll('m-data-table tr[data-id]')].find(r => r.textContent.includes(${JSON.stringify(words)}))?.dataset.id`);
+  const id = await person.page.js(`[...document.querySelectorAll('madang-table tr[data-id]')].find(r => readable(r).includes(${JSON.stringify(words)}))?.dataset.id`);
   assert.ok(id, `Missing row: ${words}`);
-  await person.click(`m-data-table tr[data-id="${id}"] td:not(:has(input))`);
+  await person.click(`madang-table tr[data-id="${id}"] td:not(:has(input))`);
 }
 
 async function setFlag(person, enabled) {
@@ -81,15 +81,15 @@ async function quote(person, sent = false) {
 }
 
 function deliveryLinks(person) {
-  return person.page.js(`[...document.querySelectorAll('m-flow-strip a[href*="stock.transfer"]')].map(a => a.getAttribute('href'))`);
+  return person.page.js(`[...document.querySelectorAll('madang-flow a[href*="stock.transfer"]')].map(a => a.getAttribute('href'))`);
 }
 
 function orderDate(person) {
-  return person.page.js(`[...document.querySelectorAll('m-page-header .m-facts div')].find(fact => fact.querySelector('dt')?.textContent.trim() === '주문일')?.querySelector('dd')?.textContent.trim()`);
+  return person.page.js(`readable([...document.querySelectorAll('madang-page-header .doc-facts div')].find(fact => readable(fact.querySelector('dt')) === '주문일')?.querySelector('dd'))`);
 }
 
 async function answer(person) {
-  await person.click('dialog[open] .m-button-primary');
+  await person.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
   await person.settled();
 }
 
@@ -181,7 +181,7 @@ const cases = {
     assert.equal(outstanding.length, 1);
     await stock.visit(outstanding[0].replace(/^#\//, ''));
     await stock.reads({state: '준비됨'});
-    assert.match(await stock.text(stock.at('move_ids')), /(?<!\d)8개/);
+    assert.match(await stock.text(stock.at('move_ids')), /(?<!\d)8 ?개/);
     await stock.press('run_complete');
     await stock.reads({state: '완료'});
     const second = await invoice(sales, account, location, '매출 송장');

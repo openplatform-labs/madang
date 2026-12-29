@@ -1,0 +1,135 @@
+<figure class="data-chart" [attr.data-compact]="kind()==='bar'&&categories().length<=2?categories().length:null" [attr.aria-labelledby]="id('-title')" [attr.aria-busy]="pending()">
+  <figcaption><div><h2 [id]="id('-title')">{{value('title','차트')}}</h2>
+    @if(value('note','')){<p>{{value('note','')}}</p>}</div>
+    @if(!empty()){
+      <button type="button" class="madang-button" data-kind="ghost" data-as-table
+        [attr.aria-pressed]="asTable()" (click)="asTable.set(!asTable())">{{asTable()?'그림으로 보기':'표로 보기'}}</button>
+    }
+  </figcaption>
+  @if(empty()){<p class="empty">{{value('emptyText','보여 줄 자료가 없습니다.')}}</p>}
+  @else {
+    <div class="chart-data" [class.chart-data-active]="asTable()">
+      <table class="cds--data-table">
+        <thead><tr><th scope="col">항목</th>@for(s of series();track s.id){<th scope="col">{{s.label}}</th>}</tr></thead>
+        <tbody>@for(c of categories();track c.id;let i=$index){
+          <tr><th scope="row">{{c.label}}</th>@for(s of series();track s.id){
+            <td [attr.data-minus]="isMinus(s.texts[i])?'':null">{{s.texts[i]}}</td>
+          }</tr>
+        }</tbody>
+      </table>
+    </div>
+    @if(!asTable()){
+      <div class="chart-visual">
+        <svg class="chart-defs" width="0" height="0" aria-hidden="true">
+          <defs>
+            @for(series of [2,4,5];track series) {
+              <pattern [attr.id]="id('-pattern-'+series)" width="8" height="8" patternUnits="userSpaceOnUse">
+                <rect class="chart-mark" [attr.data-series]="series" width="8" height="8"/>
+                @if(series===2){<path class="chart-pattern" d="M-2 2 2 -2 M0 8 8 0 M6 10 10 6"/>}
+                @else if(series===4){<path class="chart-pattern" d="M0 4 H8"/>}
+                @else{<circle class="chart-pattern-dot" cx="4" cy="4" r="1.4"/>}
+              </pattern>
+            }
+          </defs>
+        </svg>
+        @if(series().length>1&&kind()!=='donut'){
+          <ul class="chart-legend" aria-label="범례">@for(s of series();track s.id;let i=$index){
+            <li><span class="chart-key" aria-hidden="true" [attr.data-series]="i+1"></span>{{s.label}}</li>
+          }</ul>
+        }
+        <p class="chart-reading" role="status">
+          @if(selection();as selected){
+            <strong>{{selected.label}}</strong>@for(s of series();track s.id;let i=$index){
+              <span>@if(series().length>1){<span class="chart-key" aria-hidden="true" [attr.data-series]="i+1"></span>{{s.label}} }{{s.texts[at()]}}</span>
+            }
+          } @else { {{summary()}} }
+        </p>
+        <div class="chart-interaction" role="application" tabindex="0" (keydown)="key($event)"
+          (focusout)="$event.currentTarget && !$any($event.currentTarget).contains($event.relatedTarget) && at.set(-1)" (pointerleave)="at.set(-1)"
+          [attr.aria-label]="value('title','차트')+'. 화살표로 항목을 읽습니다.'">
+        @if(kind()==='donut'){
+          <div class="chart-donut">
+            <svg width="168" height="168" viewBox="-84 -84 168 168" aria-hidden="true">
+              @for(part of slices();track $index;let i=$index){
+                @if(part.path){<path class="chart-mark chart-slice" [attr.data-series]="i<5?i+1:6" [attr.fill]="pattern(i+1)" [attr.d]="part.path"
+                  (pointerenter)="at.set(i)" (click)="select(i)"/>}
+              }
+            </svg>
+            <ul>@for(c of categories();track c.id;let i=$index){
+              <li [attr.data-on]="at()===i?'':null" (pointerenter)="at.set(i)">
+                <span class="chart-key" aria-hidden="true" [attr.data-series]="i<5?i+1:6"></span>
+                @if(has('onSelect')){<button type="button" class="chart-link" (focus)="at.set(i)" (click)="select(i)">{{c.label}}</button>}
+                @else{<span>{{c.label}}</span>}
+                <span>{{series()[0].texts[i]}}</span><small>{{slices()[i].share}}</small>
+              </li>
+            }</ul>
+          </div>
+        } @else if(horizontal()){
+          <ul class="chart-rows">
+            @for(c of categories();track c.id;let i=$index){
+              <li [attr.data-on]="at()===i?'':null" (pointerenter)="at.set(i)">
+                @if(has('onSelect')){<button type="button" class="chart-link chart-row-name" (focus)="at.set(i)" (click)="select(i)">{{c.label}}</button>}
+                @else{<span class="chart-row-name">{{c.label}}</span>}
+                <div class="chart-row-values">
+                @if(pile()){
+                  <svg width="100%" height="14" aria-hidden="true">
+                    @for(p of segments()[i];track p.series){
+                      <rect class="chart-mark chart-slice" [attr.data-series]="p.series+1" [attr.fill]="pattern(p.series+1)" [attr.x]="x(p.to<p.from?p.to:p.from)+'%'"
+                        [attr.width]="(p.to<p.from?x(p.from)-x(p.to):x(p.to)-x(p.from))+'%'" height="14" rx="2"/>
+                    }
+                    <line class="chart-axis" [attr.x1]="x(0)+'%'" [attr.x2]="x(0)+'%'" y2="14"/>
+                  </svg>
+                  <div class="chart-pile-labels">@for(s of series();track s.id;let j=$index){
+                    <span><span class="chart-key" [attr.data-series]="j+1"></span><span class="sr-only">{{s.label}} </span>{{s.texts[i]}}</span>
+                  }</div>
+                } @else {
+                  @for(p of segments()[i];track p.series){
+                    <div class="chart-strip">
+                      <svg width="100%" height="13" aria-hidden="true">
+                        <rect class="chart-mark" [attr.data-series]="p.series+1" [attr.fill]="pattern(p.series+1)" [attr.x]="x(p.to<0?p.to:0)+'%'"
+                          [attr.width]="(p.to<0?x(0)-x(p.to):x(p.to)-x(0))+'%'" height="13" rx="2"/>
+                        <line class="chart-axis" [attr.x1]="x(0)+'%'" [attr.x2]="x(0)+'%'" y2="13"/>
+                      </svg>
+                      <span><span class="sr-only">{{series()[p.series].label}} </span>{{series()[p.series].texts[i]}}</span>
+                    </div>
+                  }
+                }
+                </div>
+              </li>
+            }
+          </ul>
+        } @else if(plotWidth()){
+          <svg class="chart-plot" [attr.width]="plotWidth()" height="226" [attr.viewBox]="'0 0 '+plotWidth()+' 226'" aria-hidden="true">
+            @for(m of marks();track m){
+              <line [class]="m===0?'chart-axis':'chart-rule'" [attr.x1]="frame.left" [attr.x2]="plotWidth()-frame.right" [attr.y1]="y(m)" [attr.y2]="y(m)"/>
+              <text [attr.x]="frame.left-7" [attr.y]="y(m)" text-anchor="end" dominant-baseline="central">{{compact(m)}}</text>
+            }
+            @if(kind()==='line'){
+              @for(s of series();track s.id;let j=$index){
+                <polyline class="chart-line" [attr.data-series]="j+1" [attr.points]="line(j)"/>
+                @for(v of amounts()[j];track $index;let i=$index){
+                  <circle class="chart-mark" [attr.data-series]="j+1" [attr.cx]="center(i)" [attr.cy]="y(v)" [attr.r]="at()===i?5:3"/>
+                }
+              }
+            } @else {
+              @for(row of segments();track $index;let i=$index){
+                @for(p of row;track p.series){
+                  @if(p.from!==p.to){<path class="chart-mark chart-slice" [attr.data-series]="p.series+1" [attr.fill]="pattern(p.series+1)" [attr.d]="bar(p,i)"/>}
+                }
+              }
+            }
+            @for(c of categories();track c.id;let i=$index){
+              @for(label of axisNames(i);track $index;let n=$index){
+                <text [attr.x]="center(i)" [attr.y]="206+13*n" text-anchor="middle">{{label}}</text>
+              }
+              <rect class="chart-band" [attr.data-category]="c.id" [attr.data-on]="at()===i?'':null" [attr.x]="frame.left+band()*i"
+                [attr.y]="frame.top" [attr.width]="band()" [attr.height]="frame.bottom-frame.top"
+                (pointerenter)="at.set(i)" (click)="select(i)"/>
+            }
+          </svg>
+        }
+        </div>
+      </div>
+    }
+  }
+</figure>

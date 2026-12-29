@@ -15,38 +15,42 @@ const SCREENS = {home: 'home', list: 'list/sale.order', document: 'form/sale.ord
 const SIZES = [['wide', 1600, 'light'], ['desk', 1280, 'light'], ['desk-dark', 1280, 'dark'], ['tablet', 820, 'light'], ['phone', 360, 'light'], ['phone-dark', 360, 'dark']];
 /** Open menus, lists and messages: what a still page does not show. */
 const STATES = {
-  'command': ['home', async () => { await page.key('/'); await page.type('00'); await page.wait(`document.querySelector('.m-hit')?.textContent.includes('S000')`); }],
-  'user-menu': ['home', () => page.click('.m-user-button')],
-  'more-menu': ['form/sale.order/12', () => page.click('.m-more > button')],
-  'confirm': ['form/sale.order/12', async () => { await page.click('.m-more > button'); await page.click('.m-more-menu .m-button-danger'); }],
+  'command': ['home', async () => { await page.key('/'); await page.type('00'); await page.wait(`document.querySelector('.command-hits [role=option]')?.textContent.includes('S000')`); }],
+  'user-menu': ['home', () => page.click('.account summary')],
+  'more-menu': ['form/sale.order/12', () => page.click('.more-actions > button')],
+  'confirm': ['form/sale.order/12', async () => { await openMore(); await page.click('.more-menu [data-kind="danger"]'); await page.wait(`document.querySelector('dialog[open]')`); }],
   'selection': ['list/sale.order', async () => { await page.click('tr[data-id="12"] input'); await page.click('tr[data-id="55"] input', 8); }],
-  'picker': ['form/sale.order/new', async () => { await page.click('m-record-picker input'); await page.wait(`document.querySelector('.m-hit')`); await page.key('ArrowDown'); }],
+  'picker': ['form/sale.order/new', async () => { await page.click('madang-record input'); await page.wait(`document.querySelector('.record-hits [role=option]')`); await page.key('ArrowDown'); }],
   'editing': ['form/sale.order/12', async () => {
-    if (await page.js(`innerWidth < 640`)) await page.click('.m-more > button');
+    if (await page.js(`innerWidth < 640`)) await openMore();
     await page.click('[data-a2ui-id="edit"] button');
-    await page.wait(`document.querySelector('.m-lines[data-editable]')`);
+    await page.wait(`document.querySelector('.editable-lines')`);
     await page.click('[data-row="1203"] [data-cell="qty"]');
     await page.type('3');
-    await page.key('Enter');
-    await page.key('Enter');
+    for (let i = 0; i < 2; i++) await page.key('Enter');
     await page.type('작업');
-    await page.wait(`document.querySelector('.m-hit')`);
+    await page.wait(`document.querySelector('.record-hits [role=option]')`);
   }],
-  'errors': ['form/sale.order/new', async () => { await page.click('[data-add="item"]'); await page.sleep(80); await page.key('s', 4); await page.wait(`document.querySelector('m-notice .m-notice-box')`); }],
-  'card-held': ['list/crm.lead', async () => { await page.js(`document.querySelector('.m-card[data-id="34"]').focus()`); await page.key(' '); await page.key('ArrowRight'); }],
+  'errors': ['form/sale.order/new', async () => { await page.click('[data-add="item"]'); await page.sleep(80); await page.key('s', 4); await page.wait(`document.querySelector('madang-notice')`); }],
+  'card-held': ['list/crm.lead', async () => { await page.js(`document.querySelector('.board-card[data-id="34"]').focus()`); await page.key(' '); await page.key('ArrowRight'); }],
   'card-dragged': ['list/crm.lead', async () => {
-    const at = await page.center('.m-card[data-id="34"]');
+    const at = await page.center('.board-card[data-id="34"]');
     await page.mouse('mousePressed', at);
     await page.mouse('mouseMoved', [at[0] + 40, at[1] + 10]);
     await page.mouse('mouseMoved', [at[0] + 300, at[1] + 60]);
     await page.sleep(60);
   }],
-  'card-menu': ['list/crm.lead', () => page.click('.m-card-slot:has([data-id="34"]) .m-card-move')],
-  'chart-reading': ['report', async () => { await page.js(`document.querySelector('[data-a2ui-id="c2"] .m-plot').focus()`); await page.key('ArrowRight'); await page.key('ArrowRight'); await page.click('[data-a2ui-id="c1"] [data-as-table]'); await page.js(`document.querySelector('[data-a2ui-id="c2"] .m-plot').focus()`); await page.key('ArrowRight'); }],
-  'offline': ['form/sale.order/12', async () => { mock.failures.push(500); await page.click('[data-a2ui-id="confirm"] button'); await page.wait(`document.querySelector('.m-connection')`); page.logs.length = 0; }],
-  'notice': ['form/sale.order/12', async () => { await page.click('[data-a2ui-id="confirm"] button'); await page.wait(`document.querySelector('.m-toast')`); }],
-  'rail-open': ['form/sale.order/12', () => page.js(`document.querySelector('.m-rail-button').click()`)],
+  'card-menu': ['list/crm.lead', () => page.click('.board-slot:has([data-id="34"]) .board-move')],
+  'chart-reading': ['report', async () => { await page.js(`document.querySelector('[data-a2ui-id="c2"] .chart-interaction').focus()`); await page.key('ArrowRight'); await page.key('ArrowRight'); await page.click('[data-a2ui-id="c1"] [data-as-table]'); await page.js(`document.querySelector('[data-a2ui-id="c2"] .chart-interaction').focus()`); await page.key('ArrowRight'); }],
+  'offline': ['form/sale.order/12', async () => { mock.failures.push(500); await page.click('[data-a2ui-id="confirm"] button'); await page.wait(`document.querySelector('.connection-notice')`); page.logs.length = 0; }],
+  'notice': ['form/sale.order/12', async () => { await page.click('[data-a2ui-id="confirm"] button'); await page.wait(`document.querySelector('.shell-notice')`); }],
+  'rail-open': ['form/sale.order/12', () => page.js(`document.querySelector('.menu-toggle').click()`)],
 };
+
+async function openMore() {
+  await page.click('.more-actions > button');
+  await page.wait(`document.querySelector('.more-menu:not([hidden])')`);
+}
 
 const mock = await startMock();
 const page = await launch(`${tmpdir()}/madang-web-shots-${process.pid}`);
@@ -58,7 +62,7 @@ async function visit(location) {
   page.logs.length = 0;
   mock.app.signedIn = !location.startsWith('login');
   await page.open(`${mock.url}/?strict#/${location}`);
-  await page.wait(mock.app.signedIn ? `document.querySelector('m-app-shell')?.p.location === '${location}' && document.getElementById('progress').hidden` : `document.querySelector('.m-login')`);
+  await page.wait(mock.app.signedIn ? `document.getElementById('main')?.dataset.location === '${location}' && document.getElementById('progress').hidden` : `document.querySelector('.login')`);
   await page.sleep(60);
 }
 

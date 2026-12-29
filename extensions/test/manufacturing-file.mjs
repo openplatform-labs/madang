@@ -25,7 +25,7 @@ let server;
 let order;
 let moves;
 
-const transfers = person => person.page.js(`[...document.querySelectorAll('m-flow-strip a')]
+const transfers = person => person.page.js(`[...document.querySelectorAll('madang-flow a')]
   .map(a => a.getAttribute('href').replace(/^#\\//, '')).filter(href => href.startsWith('form/stock.transfer/'))`);
 
 /** The lines with the amounts, of the goods that went out and of those that came in. */
@@ -83,7 +83,7 @@ await run({
     server = start([...base, '--approve-module', `manufacturing:${sum(FILE)}`]);
     await boss(async person => {
       await person.visit('list/res.users');
-      const id = await person.page.js(`[...document.querySelectorAll('m-data-table tr[data-id]')].find(r => r.textContent.includes('admin'))?.dataset.id`);
+      const id = await person.page.js(`[...document.querySelectorAll('madang-table tr[data-id]')].find(r => readable(r).includes('admin'))?.dataset.id`);
       await person.visit(`form/res.users/${id}`);
       await person.press('edit');
       await person.fill({group_ids: '제조 관리자'});
@@ -115,7 +115,7 @@ await run({
       const [wide, room] = await person.page.js(`(t => [t.scrollWidth, document.querySelector('dialog[open]').clientWidth])(document.querySelector('dialog[open] table'))`);
       assert.ok(wide <= room, `the table of the review is cut off: ${wide} in ${room}`);
       await person.shot('review', {full: false});
-      await person.click('dialog[open] .m-button-primary');
+      await person.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
       await person.settled();
       await person.reads({state: '완료'});
       await person.shot('done');
