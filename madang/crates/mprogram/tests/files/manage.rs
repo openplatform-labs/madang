@@ -2,7 +2,7 @@
 use crate::common::{GIFT, SAMPLES, changed};
 use mbase::crypto::{sha256, to_hex};
 use mbase::{Clock, DateTime, Json, Res};
-use mkernel::{Ctx, Db, Domain, Outcome, Tx, Vals, field, vals};
+use mkernel::{Ctx, Domain, Home, Outcome, Tx, Vals, field, vals};
 use mpackage::declare::Base;
 use mpackage::manage::{self, MODEL};
 use mpackage::store::{self, FOLDER, Undo};
@@ -16,7 +16,9 @@ const NOW: i64 = 1_798_070_400;
 
 pub(crate) struct Place {
     pub folder: PathBuf,
+    pub home: Home,
     app: Option<App>,
+    _base: Option<mkernel::PostgresForTests>,
 }
 
 impl Place {
@@ -24,7 +26,13 @@ impl Place {
         let folder = PathBuf::from(format!("{}/manage-{name}", env!("CARGO_TARGET_TMPDIR")));
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(&folder).unwrap();
-        let mut place = Place { folder, app: None };
+        let (home, base) = Home::for_tests(&folder).unwrap();
+        let mut place = Place {
+            folder,
+            home,
+            app: None,
+            _base: base,
+        };
         place.start(None).unwrap();
         user(place.app(), "root", &["base.user", "base.system"]).unwrap();
         place
@@ -41,7 +49,7 @@ impl Place {
         let loaded = store::load(&base, &self.folder, &[])?;
         loaded.approvals.save(&self.folder)?;
         let clock = || DateTime::from_secs(NOW).map(Clock::fixed);
-        let db = Db::open(&self.folder, loaded.registry, clock()?)?;
+        let db = self.home.open(loaded.registry, clock()?)?;
         let news = db.news().to_vec();
         let rules = Rules {
             hash_rounds: HASH_ROUNDS,
@@ -70,7 +78,7 @@ impl Place {
     /// As the program does it if the start after the wishes fails.
     pub(crate) fn go_back(&mut self, undo: &Undo, why: &str) {
         self.app = None;
-        undo.restore(&self.folder).unwrap();
+        undo.restore(&self.home).unwrap();
         self.start(Some(why)).unwrap();
     }
 
@@ -260,9 +268,13 @@ fn the_copy_from_before_a_deletion_is_a_whole_installation() {
     place.again();
     let copy = fs::read_dir(place.folder.join("backups")).unwrap().next();
     place.app = None;
+    // In files, wherever the records were.
+    let folder = copy.unwrap().unwrap().path();
     let mut old = Place {
-        folder: copy.unwrap().unwrap().path(),
+        home: Home::new(&folder, None),
+        folder,
         app: None,
+        _base: None,
     };
     old.start(None).unwrap();
     assert_eq!(old.told(id, "state"), "on");
@@ -337,7 +349,7 @@ fn a_start_that_fails_goes_back() {
     let before = fs::read_to_string(place.folder.join(store::APPROVALS)).unwrap();
     place.press(id, "stop").unwrap();
     let undo = manage::settle(place.app(), &place.folder).unwrap().unwrap();
-    undo.restore(&place.folder).unwrap();
+    undo.restore(&place.home).unwrap();
     assert_eq!(
         fs::read_to_string(place.folder.join(store::APPROVALS)).unwrap(),
         before

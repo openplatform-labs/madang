@@ -1,5 +1,5 @@
 use crate::def::registry::{FieldNo, Registry};
-use crate::disk::{Fault, Files, Kept, Postgres, Twin};
+use crate::disk::{Fault, Files, Kept, Postgres, Twin, Which};
 use crate::store::Store;
 use crate::system;
 use crate::tx::Note;
@@ -7,6 +7,7 @@ use crate::tx::{Ctx, Tx};
 use mbase::{Clock, Error, Res, platform};
 use mpg::Place;
 use mpg::testing::{Base, is_asked};
+use std::fs::File;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -18,6 +19,8 @@ pub struct Db {
     files: Option<Files>,
     /// Never together with `files`.
     postgres: Option<Postgres>,
+    /// The data folder, if the records are in PostgreSQL.
+    _lock: Option<File>,
     /// Set while a transaction runs. If it is still set when the next one starts, the last one was cut off or couldn't be
     /// taken back, and the records in memory can't be trusted.
     running: bool,
@@ -35,6 +38,7 @@ impl Db {
             clock,
             files: None,
             postgres: None,
+            _lock: None,
             running: false,
             news: Vec::new(),
         };
@@ -50,14 +54,26 @@ impl Db {
 
     /// Keeps the records in PostgreSQL instead of files. An empty database gets its tables. Refuses one that another
     /// program is using. If this fails, nothing in the database has changed.
+    /// `Home` makes sure that it is the right one.
     pub fn open_in_postgres(place: Place, registry: Registry, clock: Clock) -> Res<Db> {
-        let (postgres, store, added) = Postgres::open(place, &registry)?;
+        Db::open_with(place, &Which::Any, None, registry, clock)
+    }
+
+    pub(crate) fn open_with(
+        place: Place,
+        which: &Which,
+        lock: Option<File>,
+        registry: Registry,
+        clock: Clock,
+    ) -> Res<Db> {
+        let (postgres, store, added) = Postgres::open(place, which, &registry)?;
         let mut db = Db {
             reg: Arc::new(registry),
             store,
             clock,
             files: None,
             postgres: Some(postgres),
+            _lock: lock,
             running: false,
             news: Vec::new(),
         };
@@ -85,6 +101,7 @@ impl Db {
             clock,
             files: None,
             postgres: None,
+            _lock: None,
             running: false,
             news: Vec::new(),
         };
@@ -160,6 +177,12 @@ impl Db {
             Some(postgres) => postgres.compare(&self.reg, &self.store),
             None => Ok(()),
         }
+    }
+
+    /// Whether nothing works any more until the records are opened again: PostgreSQL has other ones than the memory, or a
+    /// transaction was cut off.
+    pub fn is_lost(&self) -> bool {
+        self.running
     }
 
     fn is_strict(&self) -> bool {

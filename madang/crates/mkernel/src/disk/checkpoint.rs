@@ -5,6 +5,7 @@
 //! `snapshot`, `wal` and `wal.next` in this order and skipping what was read already gives every transaction once.
 
 use super::device::Device;
+use super::raw::Raw;
 use super::schema::Schema;
 use super::{LOG, NEXT_LOG, SNAPSHOT, snapshot};
 use crate::def::registry::Registry;
@@ -77,6 +78,19 @@ impl Checkpoint {
 pub struct Twin(Checkpoint);
 
 impl Twin {
+    pub(super) fn of(dir: &Path, raw: &Raw) -> Twin {
+        let tables = raw.tables.iter();
+        let (done, _) = channel();
+        Twin(Checkpoint {
+            dir: dir.to_path_buf(),
+            device: Device::default(),
+            schema: raw.schema.clone(),
+            commits: raw.commits,
+            tables: tables.map(|it| (it.next_id, it.rows.clone())).collect(),
+            done,
+        })
+    }
+
     pub(crate) fn new(dir: &Path, reg: &Registry, store: &Store) -> Res<Twin> {
         let (schema, device) = (Schema::of(reg)?, Device::default());
         let (done, _) = channel();

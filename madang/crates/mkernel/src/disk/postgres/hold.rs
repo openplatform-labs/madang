@@ -15,6 +15,16 @@ use std::time::Duration;
 const LOCK: i64 = 7_236_482_911;
 const PAUSE: Duration = Duration::from_millis(100);
 
+/// Which installation the database has to belong to.
+pub(crate) enum Which {
+    /// For tests: any, or a new one.
+    Any,
+    /// This one, or it is empty yet.
+    New(String),
+    /// This one.
+    Known(String),
+}
+
 /// Why the records can't be had.
 pub(super) enum Bar {
     /// It may be otherwise soon.
@@ -97,8 +107,8 @@ impl Hold {
 
     /// At the start, inside of a transaction: takes the records from whoever had them. Gives the number of the last
     /// transaction.
-    pub fn take(&mut self, client: &mut Client) -> Result<i64, Bar> {
-        shape::begin(client)?;
+    pub fn take(&mut self, client: &mut Client, which: &Which) -> Result<i64, Bar> {
+        shape::begin(client, which)?;
         let owner = self.rename(client)?;
         client.once(
             "update madang_meta.state set owner = $1::bigint returning commits, format",

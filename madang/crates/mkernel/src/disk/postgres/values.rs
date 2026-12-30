@@ -1,6 +1,6 @@
 //! How a value is written in PostgreSQL.
 
-use crate::store::Seen;
+use crate::store::{Row, Seen};
 use crate::value::Value;
 use mbase::{Date, DateTime, Dec, Error, Res};
 
@@ -75,6 +75,29 @@ pub(super) fn text_of(value: Seen) -> Option<String> {
             format!("{{{}}}", ids.join(","))
         }
     })
+}
+
+/// A line for `COPY`.
+pub(super) fn put_line(out: &mut Vec<u8>, row: &Row) {
+    for (place, value) in row.cells().enumerate() {
+        if place > 0 {
+            out.push(b'\t');
+        }
+        let Some(text) = text_of(value) else {
+            out.extend_from_slice(b"\\N");
+            continue;
+        };
+        for byte in text.bytes() {
+            match byte {
+                b'\\' => out.extend_from_slice(b"\\\\"),
+                b'\t' => out.extend_from_slice(b"\\t"),
+                b'\n' => out.extend_from_slice(b"\\n"),
+                b'\r' => out.extend_from_slice(b"\\r"),
+                other => out.push(other),
+            }
+        }
+    }
+    out.push(b'\n');
 }
 
 pub(super) fn value_of(sort: Sort, text: &str) -> Res<Value> {

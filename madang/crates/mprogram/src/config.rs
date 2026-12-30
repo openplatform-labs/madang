@@ -3,12 +3,19 @@
 use mbase::{Error, Res};
 use mpackage::market::list::{Spot, is_word, version};
 use mpackage::market::make;
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 /// What follows the name of the program.
 pub const USAGE: &str = " [옵션]
 
   --data 폴더        자료를 두는 폴더. 없으면 만든다. (MADANG_DATA, 기본값 data)
+  --database 주소    자료를 폴더의 파일 대신 PostgreSQL에 둔다. postgres://사용자@127.0.0.1:5432/이름 (MADANG_DATABASE)
+                     암호화하지 않으므로 이 컴퓨터의 주소만 쓸 수 있다. 자료 폴더도 여전히 있어야 한다.
+  --database-password-file 파일
+                     그 비밀번호가 적힌 파일. (MADANG_DATABASE_PASSWORD_FILE, 비밀번호 자체는 MADANG_DATABASE_PASSWORD)
+  --move-to-postgres 파일에 있는 자료를 --database의 빈 데이터베이스로 옮기고 끝낸다. 서버를 먼저 멈춘다.
+  --move-to-files    --database에 있는 자료를 자료 폴더의 파일로 옮기고 끝낸다. 서버를 먼저 멈춘다.
+  --check-data       자료를 모두 읽어 계산과 제약이 맞는지 확인하고 끝낸다. 서버를 먼저 멈춘다.
   --assets 폴더      화면 파일이 있는 폴더. (MADANG_ASSETS, 기본값 assets)
   --bind 주소        접속을 받을 IP 주소. (MADANG_BIND, 기본값 127.0.0.1)
   --port 번호        접속을 받을 포트. 0이면 빈 포트를 고른다. (MADANG_PORT, 기본값 8900)
@@ -55,16 +62,41 @@ const ADMIN_PORT: u16 = 8901;
 pub enum Wish {
     Serve(Config),
     /// A new password for the administrator of this data folder.
-    NewPassword(String),
+    NewPassword(Data),
+    /// Something with the data while nobody works with it.
+    Tend(Data, Chore),
     Bundle(Bundle),
     /// The list of a store.
     Store(make::Wish),
     Help,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Chore {
+    MoveToPostgres,
+    MoveToFiles,
+    Check,
+}
+
+/// The data folder, and where the records are if not in there.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Data {
+    pub folder: String,
+    pub database: Option<Database>,
+}
+
+/// A database of PostgreSQL on this computer.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Database {
+    pub address: SocketAddr,
+    pub user: String,
+    pub name: String,
+    pub password_file: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Config {
-    pub data: String,
+    pub data: Data,
     pub assets: String,
     /// Where the daily work is done.
     pub office: Door,
@@ -103,6 +135,8 @@ pub struct Door {
 pub fn read<F: Fn(&str) -> Res<Option<String>>>(args: &[String], var: F) -> Res<Wish> {
     let mut found = Texts {
         data: var("MADANG_DATA")?,
+        database: var("MADANG_DATABASE")?,
+        password_file: var("MADANG_DATABASE_PASSWORD_FILE")?,
         assets: var("MADANG_ASSETS")?,
         office: DoorTexts {
             bind: var("MADANG_BIND")?,
@@ -126,6 +160,7 @@ pub fn read<F: Fn(&str) -> Res<Option<String>>>(args: &[String], var: F) -> Res<
         store: StoreTexts::default(),
     };
     let mut wants_password = false;
+    let mut chore = None;
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         let (name, joined) = match arg.split_once('=') {
@@ -150,6 +185,18 @@ pub fn read<F: Fn(&str) -> Res<Option<String>>>(args: &[String], var: F) -> Res<
                 wants_password = true;
                 continue;
             }
+            ("--move-to-postgres" | "--move-to-files" | "--check-data", None) => {
+                let wanted = match name {
+                    "--move-to-postgres" => Chore::MoveToPostgres,
+                    "--move-to-files" => Chore::MoveToFiles,
+                    _ => Chore::Check,
+                };
+                if chore.is_some_and(|other| other != wanted) {
+                    return Err(refuse(&format!("{name}: 한 번에 한 가지만 하십시오.")));
+                }
+                chore = Some(wanted);
+                continue;
+            }
             _ => {}
         }
         let place = found.place(name).ok_or_else(|| {
@@ -162,7 +209,14 @@ pub fn read<F: Fn(&str) -> Res<Option<String>>>(args: &[String], var: F) -> Res<
         place.set(value);
     }
     if wants_password {
-        return Ok(Wish::NewPassword(folder(found.data, DATA)?));
+        return Ok(Wish::NewPassword(found.data()?));
+    }
+    if let Some(chore) = chore {
+        let data = found.data()?;
+        if chore != Chore::Check && data.database.is_none() {
+            return Err(refuse("옮길 때에는 --database를 함께 적으십시오."));
+        }
+        return Ok(Wish::Tend(data, chore));
     }
     if let Some(wish) = found.store.check()? {
         return Ok(Wish::Store(wish));
@@ -196,6 +250,8 @@ fn names(list: Option<String>) -> Vec<String> {
 
 struct Texts {
     data: Option<String>,
+    database: Option<String>,
+    password_file: Option<String>,
     assets: Option<String>,
     office: DoorTexts,
     admin: DoorTexts,
@@ -244,6 +300,8 @@ impl Texts {
     fn place(&mut self, flag: &str) -> Option<Place<'_>> {
         Some(match flag {
             "--data" => Place::One(&mut self.data),
+            "--database" => Place::One(&mut self.database),
+            "--database-password-file" => Place::One(&mut self.password_file),
             "--assets" => Place::One(&mut self.assets),
             "--bind" => Place::One(&mut self.office.bind),
             "--approve-module" => Place::Many(&mut self.approved),
@@ -267,7 +325,18 @@ impl Texts {
         })
     }
 
-    fn check(self) -> Res<Config> {
+    fn data(&mut self) -> Res<Data> {
+        let file = self.password_file.take();
+        let database = self.database.take();
+        let database = database.filter(|text| !text.trim().is_empty());
+        Ok(Data {
+            folder: folder(self.data.take(), DATA)?,
+            database: database.map(|text| server(&text, file)).transpose()?,
+        })
+    }
+
+    fn check(mut self) -> Res<Config> {
+        let data = self.data()?;
         let office = self.office.check(PORT, "--host")?;
         let admin = if self.has_admin {
             Some(self.admin.check(ADMIN_PORT, "--admin-host")?)
@@ -289,7 +358,7 @@ impl Texts {
             approved.push(approval(text)?);
         }
         Ok(Config {
-            data: folder(self.data, DATA)?,
+            data,
             assets: folder(self.assets, "assets")?,
             office,
             admin,
@@ -403,6 +472,43 @@ impl DoorTexts {
             hosts: self.hosts,
         })
     }
+}
+
+fn server(text: &str, password_file: Option<String>) -> Res<Database> {
+    // The text isn't repeated: there may be a password in it.
+    let wrong = || {
+        refuse(
+            "--database에는 postgres://사용자@127.0.0.1:5432/이름을 적으십시오. 비밀번호는 여기에 적지 않습니다. \
+             이름은 영문, 숫자, _, -로 되어 있어야 합니다.",
+        )
+    };
+    let rest = text.strip_prefix("postgres://");
+    let rest = rest.or_else(|| text.strip_prefix("postgresql://"));
+    let (user, rest) = rest.and_then(|it| it.split_once('@')).ok_or_else(wrong)?;
+    let (server, name) = rest.split_once('/').ok_or_else(wrong)?;
+    let is_plain = |word: &str| {
+        let fits = |letter: char| letter.is_ascii_alphanumeric() || "_-".contains(letter);
+        !word.is_empty() && word.chars().all(fits)
+    };
+    if !is_plain(user) || !is_plain(name) {
+        return Err(wrong());
+    }
+    let server = server.replacen("localhost", "127.0.0.1", 1);
+    let address: SocketAddr = match server.parse() {
+        Ok(address) => address,
+        Err(_) => format!("{server}:5432").parse().map_err(|_| wrong())?,
+    };
+    if !address.ip().is_loopback() {
+        return Err(refuse(&format!(
+            "{address}: 암호화하지 않으므로 이 컴퓨터의 PostgreSQL에만 연결합니다. 다른 컴퓨터에 있으면 SSH 터널로 이으십시오."
+        )));
+    }
+    Ok(Database {
+        address,
+        user: user.to_string(),
+        name: name.to_string(),
+        password_file,
+    })
 }
 
 fn folder(text: Option<String>, usual: &str) -> Res<String> {

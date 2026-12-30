@@ -39,6 +39,22 @@ fn no_place(id: i64) -> Error {
 }
 
 impl Rows {
+    /// Where the two are not the same.
+    pub fn difference(&self, other: &Rows) -> Option<String> {
+        if self.len() != other.len() {
+            return Some(format!("{}개, {}개", self.len(), other.len()));
+        }
+        for ((id, row), (other_id, other_row)) in self.iter().zip(other.iter()) {
+            let (mut left, mut right) = (Vec::new(), Vec::new());
+            row.put(&mut left);
+            other_row.put(&mut right);
+            if id != other_id || left != right {
+                return Some(id.to_string());
+            }
+        }
+        None
+    }
+
     pub fn len(&self) -> usize {
         self.count
     }

@@ -104,7 +104,8 @@ cargo build --release -p madang && node web/test/e2e-flow.mjs   # 문의에서 �
 | [docs/UPDATES.md](docs/UPDATES.md) | 쓰는 중인 모듈을 자료를 둔 채 새 버전으로 바꾸고 되돌리는 규칙. 관리 화면에서 바꿀 수 있고, 바꾼 뒤에 돌아가는 화면은 아직 없다 |
 | [docs/MODULE_LANGUAGE.md](docs/MODULE_LANGUAGE.md) | 모듈 파일 쓰기: 선언, 규칙, A2UI 자기소개. 이 언어로 제조와 프로젝트를 만들었다 |
 | [extensions/README.md](extensions/README.md) | 마당을 고치지 않고 밖에서 모듈을 만들어 붙이기. 작은 예제가 있다 |
-| [docs/POSTGRES.md](docs/POSTGRES.md) | PostgreSQL을 주 저장소로 쓰는 설계. 커널의 저장소까지 만들었다. **프로그램에서 고르는 옵션은 아직 없어서 지금은 쓸 수 없다** |
+| [docs/POSTGRES.md](docs/POSTGRES.md) | PostgreSQL을 주 저장소로 쓰는 설계. 왜 이렇게 만들었고 무엇을 확인했는지 |
+| [docs/POSTGRES_OPERATION.md](docs/POSTGRES_OPERATION.md) | 장부를 PostgreSQL에 두고 운영하는 안내서: 시작, 옮기기, 백업, 이어받기, SQL로 읽기 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MODULES.md](docs/MODULES.md) | 설계와 업무 모듈의 약속 |
 | [madang/crates/mkernel/GUIDE.md](madang/crates/mkernel/GUIDE.md), [madang/crates/mui/GUIDE.md](madang/crates/mui/GUIDE.md) | 새 모듈 만들기 |
 | [docs/CATALOG.md](docs/CATALOG.md), [madang/web/README.md](madang/web/README.md) | 화면 부품과 브라우저 쪽 |

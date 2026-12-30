@@ -3,6 +3,8 @@
 use crate::bundle::ENDING;
 use crate::store::{APPROVALS, FOLDER, SINGLE, replace, take_away};
 use mbase::{Error, Res};
+use mkernel::Home;
+use mui::App;
 use std::fs::{self, File, OpenOptions};
 use std::io::{ErrorKind, Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
@@ -17,8 +19,9 @@ const NEXT_LOG: &str = "wal.next";
 const CHANGING: &str = "modules.changing";
 const BLOCK: usize = 1024 * 1024;
 
-/// The copy counts once it has its name, which begins with `name`.
-pub fn make(folder: &Path, name: &str) -> Res<PathBuf> {
+/// The copy counts once it has its name, which begins with `name`. The records come from the memory, so it is the same
+/// wherever they are kept.
+pub fn make(app: &App, folder: &Path, name: &str) -> Res<PathBuf> {
     let all = folder.join(BACKUPS);
     fs::create_dir_all(all.as_path())?;
     let mut to = all.as_path().join(name);
@@ -28,7 +31,7 @@ pub fn make(folder: &Path, name: &str) -> Res<PathBuf> {
         to = all.as_path().join(format!("{name}-{number}"));
     }
     let draft = all.as_path().join(format!("{name}.new"));
-    if let Err(error) = fill(folder, all.as_path(), draft.as_path(), to.as_path()) {
+    if let Err(error) = fill(app, folder, all.as_path(), draft.as_path(), to.as_path()) {
         // Most likely the disk is full, and then a half copy would only make it worse.
         let _ = fs::remove_dir_all(draft.as_path());
         return Err(error);
@@ -36,11 +39,13 @@ pub fn make(folder: &Path, name: &str) -> Res<PathBuf> {
     Ok(to)
 }
 
-fn fill(folder: &Path, all: &Path, draft: &Path, to: &Path) -> Res<()> {
+fn fill(app: &App, folder: &Path, all: &Path, draft: &Path, to: &Path) -> Res<()> {
     fs::create_dir_all(draft.join(FOLDER))?;
-    for file in [SNAPSHOT, LOG, NEXT_LOG, APPROVALS] {
-        copy(folder.join(file).as_path(), draft.join(file).as_path())?;
-    }
+    app.twin(draft)?.write()?;
+    copy(
+        folder.join(APPROVALS).as_path(),
+        draft.join(APPROVALS).as_path(),
+    )?;
     let from = folder.join(FOLDER);
     if from.as_path().is_dir() {
         for entry in fs::read_dir(from.as_path())? {
@@ -63,9 +68,12 @@ fn fill(folder: &Path, all: &Path, draft: &Path, to: &Path) -> Res<()> {
     Ok(File::open(all)?.sync_all()?)
 }
 
-/// Makes the ledger what it was in the copy, which stays. Nobody may have it open. The copy was made right after a new
-/// snapshot, so that has everything. The logs go first: whenever the program is cut off, what is there can be opened.
-pub fn put_back(folder: &Path, from: &Path) -> Res<()> {
+/// Makes the ledger what it was in the copy, which stays. Nobody may have it open. With files the logs go first: whenever the program is cut off, what is there can be opened.
+pub fn put_back(home: &Home, from: &Path) -> Res<()> {
+    if home.is_in_postgres() {
+        return home.put_back(from.join(SNAPSHOT).as_path());
+    }
+    let folder = home.folder();
     let draft = folder.join("snapshot.old");
     take_away(draft.as_path())?;
     copy(from.join(SNAPSHOT).as_path(), draft.as_path())?;
@@ -94,7 +102,8 @@ pub fn forget(folder: &Path) -> Res<()> {
 
 /// If the last program was cut off in the middle of a change, all becomes what it was before. Call it before anything is
 /// read. The program may be cut off here too, and do the same again.
-pub fn recover(folder: &Path) -> Res<bool> {
+pub fn recover(home: &Home) -> Res<bool> {
+    let folder = home.folder();
     let mark = folder.join(CHANGING);
     if !mark.as_path().exists() {
         return Ok(false);
@@ -133,7 +142,7 @@ pub fn recover(folder: &Path) -> Res<bool> {
         }
         Err(error) => return Err(Error::from(error)),
     }
-    put_back(folder, from)?;
+    put_back(home, from)?;
     forget(folder)?;
     Ok(true)
 }

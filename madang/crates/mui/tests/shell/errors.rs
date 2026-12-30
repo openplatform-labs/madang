@@ -65,7 +65,7 @@ fn a_broken_storage_is_a_failure_and_the_request_may_come_again() -> Res<()> {
     ]);
     let message = Json::obj(vec![("action", action)]);
     assert!(browser.post_as("once", vec![message.clone()])?.is_empty());
-    assert_eq!(browser.status, 500);
+    assert_eq!(browser.status, 503);
     app.run(&Ctx::system(), |tx| {
         tx.write("office.task", &[id], vals! { "trouble" => "" })
     })?;

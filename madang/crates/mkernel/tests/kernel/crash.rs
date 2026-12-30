@@ -32,6 +32,10 @@ impl Folder {
         Db::open(&self.0, builder.build()?, clock())
     }
 
+    pub fn path(&self) -> &Path {
+        &self.0
+    }
+
     pub fn file(&self, name: &str) -> PathBuf {
         self.0.join(name)
     }

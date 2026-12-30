@@ -1,8 +1,8 @@
 //! The tables: one for each model, with a column for each stored field, and what Madang notes about them.
 
+use super::hold::{Bar, Which};
 use super::values::{Sort, number, odd};
 use crate::disk::schema::{Schema, StoredModel};
-use crate::store::Store;
 use mbase::{Error, Res};
 use mpg::Client;
 
@@ -13,9 +13,11 @@ const LONGEST: usize = 63;
 const META: &str = "
 create schema madang;
 create schema madang_meta;
+create schema if not exists madang_read;
 create table madang_meta.state (one boolean primary key default true check (one), commits bigint not null,
-  owner bigint not null, format int not null);
+  owner bigint not null, format int not null, id text not null);
 create table madang_meta.models (place int primary key, name text not null unique, next_id bigint not null);
+create table madang_meta.views (name text primary key, sql text not null);
 create table madang_meta.fields (model int, place int, name text not null, stored text not null,
   primary key (model, place));
 create function madang_meta.step(mine bigint, before bigint, after bigint) returns void language plpgsql as $$
@@ -25,11 +27,11 @@ begin
     raise exception 'another program has written here' using errcode = 'MD001';
   end if;
 end $$;
-insert into madang_meta.state (commits, owner, format) values (0, 0, 1)";
+insert into madang_meta.state (commits, owner, format, id) values (0, 0, 1, '')";
 pub(super) const FORMAT: i64 = 1;
 
 /// A name between quotes.
-fn quoted(name: &str) -> Res<String> {
+pub(super) fn quoted(name: &str) -> Res<String> {
     if name.len() > LONGEST {
         return Err(Error::Invalid(format!(
             "{name}: 이름이 PostgreSQL에 쓰기에 너무 깁니다."
@@ -60,13 +62,33 @@ pub(super) fn cell(row: &[Option<String>], place: usize) -> Res<&str> {
     cell.map(|text| text.as_str()).ok_or_else(odd)
 }
 
-/// Makes the schemas in a database that has none.
-pub(super) fn begin(client: &mut Client) -> Res<()> {
+/// Makes sure that this is the right database. One that has nothing of Madang yet gets the schemas, if it may be new.
+pub(super) fn begin(client: &mut Client, which: &Which) -> Result<(), Bar> {
     let known = client.simple("select to_regclass('madang_meta.state') is not null")?;
     if cell(known.first().ok_or_else(odd)?, 0)? != "t" {
+        if let Which::Known(_) = which {
+            return Err(Bar::Closed(Error::Storage(
+                "이 PostgreSQL 데이터베이스에 마당의 자료가 없습니다. --database의 이름과 포트를 확인하십시오."
+                    .to_string(),
+            )));
+        }
         client.simple(META)?;
+        if let Which::New(id) = which {
+            client.once("update madang_meta.state set id = $1", &[Some(id.clone())])?;
+            client.end()?;
+        }
+        return Ok(());
     }
-    Ok(())
+    let found = client.simple("select id from madang_meta.state")?;
+    let found = cell(found.first().ok_or_else(odd)?, 0)?;
+    match which {
+        Which::New(id) | Which::Known(id) if id != found => Err(Bar::Closed(Error::Storage(
+            "이 PostgreSQL 데이터베이스에는 다른 자료 폴더의 자료가 있습니다. 함께 쓰던 폴더를 --data로 적거나, 새로 \
+             시작하는 것이면 빈 데이터베이스를 쓰십시오."
+                .to_string(),
+        ))),
+        _ => Ok(()),
+    }
 }
 
 /// The models as the tables have them, and the next id of each.
@@ -90,9 +112,9 @@ pub(super) fn read(client: &mut Client) -> Res<(Schema, Vec<i64>)> {
     Ok((schema, next_ids))
 }
 
-/// Brings the tables from the models of the last program to those of this one. `Raw::into_store` has made sure that
-/// nothing with a value goes, and that no field has changed what it keeps.
-pub(super) fn change(client: &mut Client, old: &Schema, new: &Schema, store: &Store) -> Res<()> {
+/// Brings the tables from some models to others. Whoever calls this has made sure that no value is lost that is still
+/// needed.
+pub(super) fn change(client: &mut Client, old: &Schema, new: &Schema, next_ids: &[i64]) -> Res<()> {
     for model in &old.models {
         if !new.models.iter().any(|it| it.name == model.name) {
             client.simple(&format!("drop table {}", table(model)?))?;
@@ -111,13 +133,14 @@ pub(super) fn change(client: &mut Client, old: &Schema, new: &Schema, store: &St
             continue;
         };
         let mut changes = Vec::new();
-        for (field, _) in &before.fields {
-            if !model.fields.iter().any(|(name, _)| name == field) {
+        for field in &before.fields {
+            if !model.fields.contains(field) {
+                let (field, _) = field;
                 changes.push(format!("drop column {}", quoted(field)?));
             }
         }
-        for ((field, _), (column, sort)) in model.fields.iter().zip(&columns) {
-            if !before.fields.iter().any(|(name, _)| name == field) {
+        for (field, (column, sort)) in model.fields.iter().zip(&columns) {
+            if !before.fields.contains(field) {
                 let (kind, empty) = (sort.column(), sort.empty());
                 changes.push(format!("add column {column} {kind} default {empty}"));
             }
@@ -126,17 +149,17 @@ pub(super) fn change(client: &mut Client, old: &Schema, new: &Schema, store: &St
             client.simple(&format!("alter table {name} {}", changes.join(", ")))?;
         }
     }
-    note(client, new, store)
+    note(client, new, next_ids)
 }
 
-fn note(client: &mut Client, schema: &Schema, store: &Store) -> Res<()> {
+fn note(client: &mut Client, schema: &Schema, next_ids: &[i64]) -> Res<()> {
     client.simple("delete from madang_meta.models; delete from madang_meta.fields")?;
-    for (place, (model, table)) in schema.models.iter().zip(&store.tables).enumerate() {
+    for (place, (model, next_id)) in schema.models.iter().zip(next_ids).enumerate() {
         let place = Some(place.to_string());
         let values = [
             place.clone(),
             Some(model.name.clone()),
-            Some(table.next_id.to_string()),
+            Some(next_id.to_string()),
         ];
         client.once(
             "insert into madang_meta.models values ($1::int, $2, $3::bigint)",

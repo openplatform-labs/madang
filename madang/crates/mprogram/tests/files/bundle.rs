@@ -350,7 +350,7 @@ fn the_page_can_change_the_files_of_a_bundle_and_undo_it() {
     assert_eq!(files(), ["samples.madang"]);
     let loaded = start(&folder, &[]).unwrap();
     assert!(loaded.registry.has_model("samples.gift"));
-    undo.restore(&folder).unwrap();
+    undo.restore(&mkernel::Home::new(&folder, None)).unwrap();
     assert_eq!(
         (files(), approvals(&folder)),
         (vec!["samples.mod".to_string()], String::new())
@@ -364,7 +364,7 @@ fn the_page_can_change_the_files_of_a_bundle_and_undo_it() {
     assert_eq!(start(&folder, &[]).unwrap().files[0].state, "off");
     let undo = change(Change::Remove).unwrap();
     assert_eq!(files(), Vec::<String>::new());
-    undo.restore(&folder).unwrap();
+    undo.restore(&mkernel::Home::new(&folder, None)).unwrap();
     assert_eq!(files(), ["samples.madang"]);
     assert!(start(&folder, &[]).is_ok());
 }

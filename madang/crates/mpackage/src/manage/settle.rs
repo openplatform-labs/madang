@@ -101,8 +101,7 @@ fn grant(app: &App, folder: &Path, wishes: &[Wish]) -> Res<Undo> {
     if wishes.iter().all(is_simple) {
         return store::change(folder, &changes);
     }
-    app.checkpoint()?;
-    let copy = backup::make(folder, &moment(app)?)?;
+    let copy = backup::make(app, folder, &moment(app)?)?;
     log(
         "info",
         &format!("copied all data to {}", copy.as_path().display()),

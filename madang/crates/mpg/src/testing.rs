@@ -48,7 +48,7 @@ impl Base {
         };
         place.database = name;
         let mut own = Client::connect(&place)?;
-        own.simple("drop schema if exists madang, madang_meta cascade")?;
+        own.simple("drop schema if exists madang_read, madang, madang_meta cascade")?;
         Ok(Base { place, client: own })
     }
 }

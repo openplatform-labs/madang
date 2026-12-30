@@ -15,18 +15,18 @@ use std::thread;
 use std::time::Duration;
 
 /// No limit.
-const ALL: i64 = i64::MAX;
+pub const ALL: i64 = i64::MAX;
 
 /// Stands between the program and the server, and breaks what goes through.
-struct Relay {
-    address: SocketAddr,
-    rules: Arc<Rules>,
+pub struct Relay {
+    pub address: SocketAddr,
+    pub rules: Arc<Rules>,
 }
 
-struct Rules {
+pub struct Rules {
     server: SocketAddr,
     /// So many bytes still go to the server, then the connection breaks.
-    left: AtomicI64,
+    pub left: AtomicI64,
     /// The next answer doesn't arrive, and the connection breaks.
     is_deaf: AtomicBool,
     /// The next answer is nonsense.
@@ -39,7 +39,7 @@ struct Rules {
 }
 
 impl Relay {
-    fn new(server: SocketAddr) -> Relay {
+    pub fn new(server: SocketAddr) -> Relay {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let rules = Arc::new(Rules {
             server,
@@ -371,7 +371,7 @@ fn a_start_that_fails_leaves_nothing_behind() {
         let count = base.client.simple(schemas).unwrap();
         // Only if the very last answer was lost, all of it is there.
         if count[0][0].as_deref() != Some("0") {
-            assert_eq!(count[0][0].as_deref(), Some("2"));
+            assert_eq!(count[0][0].as_deref(), Some("3"));
             break;
         }
     }

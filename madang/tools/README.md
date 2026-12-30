@@ -10,7 +10,7 @@ tools/rattle-check.sh mbase mui   # 이 crate들만 Rattle의 reference front en
 | 도구 | 하는 일 | 상태 |
 |---|---|---|
 | `check-all.sh` | 아래 다섯 검사를 동시에 실행하고 따로 보고한다 | 사용 중 |
-| `postgres-tests.sh [PART]...` | docker로 PostgreSQL을 띄워 커널, 업무, 프로그램의 시험을 거기서 돌리고, 연결을 끊고 서버를 죽여 본다. `check-all.sh`에는 들어 있지 않다. docker가 없으면 건너뛰었다고 말하고 종료 코드 2로 끝난다 | 사용 중 |
+| `postgres-tests.sh [PART]...` | docker로 PostgreSQL을 띄워 커널, 업무, 프로그램, 모듈 바꾸기의 시험을 거기서 돌리고, 연결을 끊고 서버를 죽여 본다. `running`은 켜 놓은 프로그램으로 옮기기, 백업, 끊김을 본다(node와 `target/release/madang`이 있어야 한다). `check-all.sh`에는 들어 있지 않다. docker가 없으면 건너뛰었다고 말하고 종료 코드 2로 끝난다 | 사용 중 |
 | `rattle-check.sh [-v] [--workspace DIR] [CRATE]...` | 의존 순서대로 Rattle의 이름과 타입을 검사한다 | 사용 중 |
 | `subset_lint.py LIBRARY SRC...` | 금지 표기와 Rattle에 없는 메서드 이름을 찾는다 | 사용 중 |
 | `twin_check.py PROVED.rt PLAIN.rs` | `ledger_core`의 `.rt`와 cargo용 `.rs`의 본문이 같은지 본다 | 사용 중 |

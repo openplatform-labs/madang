@@ -70,6 +70,10 @@ cargo run --release -p madang -- --data ~/madang-data --new-admin-password
 | 옵션 | 환경 변수 | 기본값 | 뜻 |
 |---|---|---|---|
 | `--data` | `MADANG_DATA` | `data` | 자료 폴더. 없으면 만든다. 한 프로그램만 쓸 수 있다 |
+| `--database` | `MADANG_DATABASE` | 없음 | 자료를 파일 대신 PostgreSQL에 둔다. `postgres://사용자@127.0.0.1:5432/이름`. 자료 폴더도 여전히 필요하다([안내서](../../../docs/POSTGRES_OPERATION.md)) |
+| `--database-password-file` | `MADANG_DATABASE_PASSWORD_FILE` | 없음 | 그 비밀번호가 적힌 파일. 나만 읽을 수 있어야 한다(0600). 비밀번호를 환경 변수 `MADANG_DATABASE_PASSWORD`로 줄 수도 있다 |
+| `--move-to-postgres`, `--move-to-files` | | | 자료를 그쪽으로 옮기고 견준 뒤 끝낸다. 서버를 멈추고 하며, `--database`를 함께 적는다. 원래 자료는 지우지 않는다 |
+| `--check-data` | | | 자료를 모두 읽어 계산과 제약이 맞는지 확인하고 끝낸다. 서버를 멈추고 한다. 파일에도 쓸 수 있다 |
 | `--assets` | `MADANG_ASSETS` | `assets` | 화면 파일. 시작할 때 읽으므로 바꾸면 다시 시작한다 |
 | `--bind` | `MADANG_BIND` | `127.0.0.1` | 접속을 받을 IP 주소 |
 | `--port` | `MADANG_PORT` | `8900` | 포트. 0이면 빈 포트를 고르고 기록에 알린다 |
@@ -124,10 +128,11 @@ Rattle의 표준 라이브러리에는 신호를 받는 방법이 없어서, 신
 | `modules.trial` | 새 버전의 모듈을 열어 보는 복사본. 끝나면 지운다 |
 | `modules.changing` | 모듈을 바꾸거나 지우는 동안만 있고, 백업의 이름이 적혀 있다. 그 사이에 꺼졌으면 다음에 켤 때 백업에서 모듈과 자료를 되돌린다. **손으로 지우지 않는다** |
 | `backups` | 모듈을 바꾸거나 지우기 전의 복사본. 저절로 지우지 않는다 |
+| `postgres` | 자료가 PostgreSQL에 있다는 표시와 그 데이터베이스의 번호. 이때에는 `snapshot`과 `wal`이 없다. **손으로 지우지 않는다** |
 | `lock` | 두 프로그램이 함께 여는 것을 막는다 |
 | `admin-password` | 만들어 준 관리자 비밀번호. 로그인한 뒤 지운다 |
 
-백업은 프로그램을 멈추고 폴더를 통째로 복사한다. 되돌릴 때에도 멈추고 폴더를 통째로 바꾼다.
+백업은 프로그램을 멈추고 폴더를 통째로 복사한다. 되돌릴 때에도 멈추고 폴더를 통째로 바꾼다. 자료가 PostgreSQL에 있으면 폴더만으로는 백업이 아니다. [안내서](../../../docs/POSTGRES_OPERATION.md#4-백업)대로 둘을 함께 받는다.
 
 ## 상태 확인과 기록
 

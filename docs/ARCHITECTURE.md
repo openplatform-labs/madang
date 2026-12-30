@@ -169,7 +169,7 @@ JSON Schema는 `web/src/catalog.json`이고 `web/tools/`의 정의에서 만든�
 | 무엇 | 어떻게 |
 |---|---|
 | 업무 규칙 | cargo test. 분석 문서의 invariant마다 시험 하나 이상 |
-| PostgreSQL 저장소 | `tools/postgres-tests.sh`: 커널과 업무의 시험을 PostgreSQL에서 한 번 더, 그리고 연결 끊기와 서버 죽이기 |
+| PostgreSQL 저장소 | `tools/postgres-tests.sh`: 커널과 업무의 시험을 PostgreSQL에서 한 번 더, 연결 끊기와 서버 죽이기, 자료 옮기기와 모듈 되돌리기, 실제로 켠 프로그램의 백업과 끊김 |
 | 부분집합 준수 | clippy + `tools/subset_lint.py` |
 | Rattle 이름·타입 | `tools/rattle-check.sh` (reference front end) |
 | Rattle 실제 컴파일 | x86-64 Linux 서버에서 모든 crate의 시험과 실행 파일을 증명 없이 컴파일하고, 그 실행 파일로 같은 종단 시험 (`tools/rattle-remote.sh`) |

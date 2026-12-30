@@ -4,6 +4,7 @@
 mod checkpoint;
 mod device;
 mod frame;
+mod home;
 mod postgres;
 mod raw;
 mod schema;
@@ -22,7 +23,8 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 pub use checkpoint::Twin;
 pub use device::Fault;
-pub(crate) use postgres::{Kept, Postgres};
+pub use home::Home;
+pub(crate) use postgres::{Kept, Postgres, Which};
 pub(crate) use wal::{Change, Commit};
 
 const SNAPSHOT: &str = "snapshot";
@@ -59,12 +61,7 @@ pub(crate) struct Loaded {
 
 impl Files {
     pub fn open(dir: &Path, reg: &Registry) -> Res<(Files, Loaded)> {
-        let lock = fs::create_dir_all(dir)
-            .and_then(|()| open_private(dir.join("lock").as_path()))
-            .map_err(|error| Error::Storage(format!("{}: {error}", dir.display())))?;
-        lock.try_lock().map_err(|_| {
-            Error::Storage(format!("{}: 다른 프로세스가 쓰고 있습니다.", dir.display()))
-        })?;
+        let lock = lock(dir)?;
         let path = dir.join(SNAPSHOT);
         let (mut raw, snapshot_len) = if path.as_path().exists() {
             snapshot::read(path.as_path())?
@@ -101,6 +98,21 @@ impl Files {
             outdated,
         };
         Ok((files, loaded))
+    }
+
+    /// All records in the files, whatever models they have. The folder has to be locked.
+    fn read(dir: &Path) -> Res<raw::Raw> {
+        let mut raw = raw::Raw::default();
+        if dir.join(SNAPSHOT).as_path().exists() {
+            raw = snapshot::read(dir.join(SNAPSHOT).as_path())?.0;
+        }
+        for name in [LOG, NEXT_LOG] {
+            let path = dir.join(name);
+            if path.as_path().exists() {
+                wal::Wal::open(path.as_path(), &device::Device::default(), &mut raw)?;
+            }
+        }
+        Ok(raw)
     }
 
     /// Returns when the commit is safely on the disk.
@@ -207,6 +219,17 @@ impl Drop for Files {
     fn drop(&mut self) {
         let _ = self.wait();
     }
+}
+
+/// Keeps a second program out of the folder, which is made if it isn't there.
+fn lock(dir: &Path) -> Res<File> {
+    let lock = fs::create_dir_all(dir)
+        .and_then(|()| open_private(dir.join("lock").as_path()))
+        .map_err(|error| Error::Storage(format!("{}: {error}", dir.display())))?;
+    lock.try_lock().map_err(|_| {
+        Error::Storage(format!("{}: 다른 프로세스가 쓰고 있습니다.", dir.display()))
+    })?;
+    Ok(lock)
 }
 
 fn cut_off() -> Error {

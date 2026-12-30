@@ -189,13 +189,23 @@ impl App {
         };
         result.unwrap_or_else(|error| {
             log("error", &error.to_string());
-            Response::json(500, "{}".to_string())
+            let status = if let Error::Storage(_) = error {
+                503
+            } else {
+                500
+            };
+            Response::json(status, "{}".to_string())
         })
     }
 
     /// Work on the database that isn't a request, such as seeding and reading a setting.
     pub fn run<T, F: FnOnce(&mut Tx) -> Res<T>>(&self, ctx: &Ctx, work: F) -> Res<T> {
         lock(&self.shared.db).run(ctx, work)
+    }
+
+    /// Whether the program has to open the records again before anything works. See `Db::is_lost`.
+    pub fn is_lost(&self) -> bool {
+        lock(&self.shared.db).is_lost()
     }
 
     /// Writes all data into one file, and gives back when it is complete. The files can be copied then.

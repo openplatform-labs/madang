@@ -1,5 +1,5 @@
 use mbase::{Error, Res};
-use mprogram::config::{Config, USAGE, Wish, read};
+use mprogram::config::{Chore, Config, Data, USAGE, Wish, read};
 use std::net::{IpAddr, Ipv4Addr};
 
 fn with(args: &[&str], vars: &[(&str, &str)]) -> Res<Wish> {
@@ -22,7 +22,7 @@ fn without_options_only_this_machine_can_connect() {
     let usual = config(&[], &[]);
     assert_eq!(usual.office.bind, IpAddr::V4(Ipv4Addr::LOCALHOST));
     assert_eq!(
-        (usual.data.as_str(), usual.assets.as_str()),
+        (usual.data.folder.as_str(), usual.assets.as_str()),
         ("data", "assets")
     );
     assert!(!usual.stops_with_stdin && !usual.wants_demo);
@@ -43,7 +43,7 @@ fn a_flag_wins_over_its_variable() {
     ];
     let from_vars = config(&[], &vars);
     assert_eq!(
-        (from_vars.data.as_str(), from_vars.office.port),
+        (from_vars.data.folder.as_str(), from_vars.office.port),
         ("/a", 1111)
     );
     assert_eq!(from_vars.office.hosts, ["erp.local", "10.0.0.5"]);
@@ -57,7 +57,7 @@ fn a_flag_wins_over_its_variable() {
         "--demo",
     ];
     let both = config(&args, &vars);
-    assert_eq!((both.data.as_str(), both.office.port), ("/a", 2222));
+    assert_eq!((both.data.folder.as_str(), both.office.port), ("/a", 2222));
     assert_eq!(both.office.hosts, ["one", "[::1]"]);
     assert!(both.stops_with_stdin && both.wants_demo);
 }
@@ -89,7 +89,13 @@ fn what_makes_no_sense_is_refused_with_a_reason() {
     }
     assert_eq!(with(&["--port", "x", "--help"], &[]).ok(), Some(Wish::Help));
     let reset = with(&["--new-admin-password", "--data", "/a"], &[]);
-    assert_eq!(reset.ok(), Some(Wish::NewPassword("/a".to_string())));
+    assert_eq!(
+        reset.ok(),
+        Some(Wish::NewPassword(Data {
+            folder: "/a".to_string(),
+            database: None
+        }))
+    );
     let sum = "A".repeat(64);
     let approving = config(&["--approve-module", &format!("samples:{sum}")], &[]);
     let known = ("samples".to_string(), sum.to_lowercase());
@@ -221,4 +227,48 @@ fn a_store_is_made_or_looked_at() {
         let refused = with(&wrong, &[]);
         assert!(matches!(refused, Err(Error::Invalid(_))), "{wrong:?}");
     }
+}
+
+#[test]
+fn a_database_is_one_of_this_computer_and_its_password_stays_out_of_the_address() {
+    let found = |args: &[&str]| config(args, &[]).data.database;
+    assert_eq!(found(&[]), None);
+    let full = found(&["--database", "postgres://erp@127.0.0.1:6000/books"]).unwrap();
+    assert_eq!(full.address.to_string(), "127.0.0.1:6000");
+    assert_eq!((full.user.as_str(), full.name.as_str()), ("erp", "books"));
+    let short = found(&["--database", "postgresql://erp@localhost/books"]).unwrap();
+    assert_eq!(short.address.to_string(), "127.0.0.1:5432");
+    let six = found(&["--database", "postgres://erp@[::1]:6000/books"]).unwrap();
+    assert!(six.address.is_ipv6());
+    for address in [
+        "erp@127.0.0.1/books",
+        "postgres://127.0.0.1/books",
+        "postgres://erp@127.0.0.1",
+        "postgres://erp:s3cret@127.0.0.1/books",
+        "postgres://erp@10.0.0.5:5432/books",
+        "postgres://erp@db.example/books",
+        "postgres://erp@127.0.0.1/books?s3cret",
+    ] {
+        match with(&["--database", address], &[]) {
+            Err(Error::Invalid(text)) => assert!(!text.contains("s3cret"), "{text}"),
+            other => panic!("{address}: {other:?}"),
+        }
+    }
+    let vars = [
+        ("MADANG_DATABASE", "postgres://erp@127.0.0.1/books"),
+        ("MADANG_DATABASE_PASSWORD_FILE", "/secret"),
+    ];
+    match with(&["--move-to-postgres", "--data=/a"], &vars) {
+        Ok(Wish::Tend(data, Chore::MoveToPostgres)) => {
+            let database = data.database.unwrap();
+            assert_eq!(database.password_file.as_deref(), Some("/secret"));
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(with(&["--move-to-files"], &[]).is_err());
+    assert!(with(&["--move-to-files", "--move-to-postgres"], &vars).is_err());
+    assert!(matches!(
+        with(&["--check-data"], &[]),
+        Ok(Wish::Tend(_, Chore::Check))
+    ));
 }

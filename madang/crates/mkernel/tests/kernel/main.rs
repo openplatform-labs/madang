@@ -27,6 +27,8 @@ mod grouping;
 #[cfg(test)]
 mod history;
 #[cfg(test)]
+mod home;
+#[cfg(test)]
 mod limits;
 #[cfg(test)]
 mod looking;

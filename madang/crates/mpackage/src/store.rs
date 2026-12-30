@@ -7,7 +7,7 @@ use crate::fault::{Fault, Faults, lines, refuse};
 use crate::read::{Head, MAX_BYTES, Package, read};
 use mbase::crypto::{sha256, to_hex};
 use mbase::{Error, Json, Res};
-use mkernel::Registry;
+use mkernel::{Home, Registry};
 use mui::Channels;
 use std::fs::{self, File, OpenOptions};
 use std::io::{ErrorKind, Write};
@@ -521,7 +521,7 @@ pub fn change(folder: &Path, changes: &[(String, Change)]) -> Res<Undo> {
     }
     let done = write(folder, changes, before);
     if done.is_err() {
-        undo.restore(folder)?;
+        undo.restore_files(folder)?;
     }
     done.map(|()| undo)
 }
@@ -606,12 +606,13 @@ impl Undo {
     }
 
     /// Nobody may have the ledger open. It comes last: without their files, the modules in it couldn't start.
-    pub fn restore(&self, folder: &Path) -> Res<()> {
+    pub fn restore(&self, home: &Home) -> Res<()> {
+        let folder = home.folder();
         if self.failed.is_none() {
             self.restore_files(folder)?;
         }
         if let Some(copy) = &self.ledger {
-            backup::put_back(folder, copy.as_path())?;
+            backup::put_back(home, copy.as_path())?;
         }
         backup::forget(folder)
     }

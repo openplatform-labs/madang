@@ -453,13 +453,15 @@ fn a_program_that_is_cut_off_in_between_starts_with_the_old_one() {
                 place.start(None).unwrap();
                 place.close();
                 fs::write(place.file(), old("samples.mod")).unwrap();
-                fs::remove_file(place.folder.join("wal")).unwrap();
+                if !place.home.is_in_postgres() {
+                    fs::remove_file(place.folder.join("wal")).unwrap();
+                }
             }
         }
         place.close();
-        assert!(manage::recover(&place.folder).unwrap());
+        assert!(manage::recover(&place.home).unwrap());
         assert_eq!(place.files(), before, "{step}");
-        assert!(!manage::recover(&place.folder).unwrap());
+        assert!(!manage::recover(&place.home).unwrap());
         place.start(Some("꺼졌습니다")).unwrap();
         assert_eq!(place.told(id, "version"), "1.0.0");
         assert_eq!(place.gifts(), 1);
@@ -472,7 +474,7 @@ fn a_program_that_is_cut_off_in_between_starts_with_the_old_one() {
 fn nobody_takes_back_what_another_program_is_doing() {
     let (place, _) = Place::with_samples("busy");
     fs::write(place.folder.join("modules.changing"), "20260101").unwrap();
-    let error = manage::recover(&place.folder).unwrap_err().to_string();
+    let error = manage::recover(&place.home).unwrap_err().to_string();
     has(&error, &["다른 프로세스"]);
 }
 

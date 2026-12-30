@@ -1,11 +1,11 @@
 //! A program from its modules to its end.
 
-use crate::config::{self, Bundle, Config, Door, Wish};
+use crate::config::{self, Bundle, Chore, Config, Data, Door, Wish};
 use crate::{first_start, serve, standard};
 use mbase::platform::{log, spawn_named};
-use mbase::{Clock, Error, Res};
+use mbase::{Clock, Error, Res, Zone};
 use mhttp::{Assets, Request, Server, StopFlag};
-use mkernel::{Ctx, Db, Tx};
+use mkernel::{Ctx, Db, Domain, Home, PostgresPlace, Tx};
 use mpackage::declare::Base;
 use mpackage::manage;
 use mpackage::market::make::{self, Made, make};
@@ -13,17 +13,25 @@ use mpackage::pack::{Packed, pack};
 use mpackage::store::{self, Loaded, Undo};
 use mui::{App, Elsewhere, Module, Rules};
 use std::env::{self, VarError};
+use std::fs;
 use std::io::{self, Write};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::thread::JoinHandle;
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
 
 /// For the thread that only passes requests on to the workers, as the main thread does for the office.
 const FRONT_STACK_BYTES: usize = 1024 * 1024;
 /// Opens a ledger and runs scripts, as the main thread does.
 const TRIAL_STACK_BYTES: usize = 8 * 1024 * 1024;
+/// How often a program that has its records in PostgreSQL looks whether they are still its own. In halves of a second.
+const WATCH: u32 = 10;
+const WATCH_STACK_BYTES: usize = 1024 * 1024;
+/// How long PostgreSQL may be silent.
+const PATIENCE_SECS: u64 = 60;
 const CUT_OFF: &str = "바꾸는 도중에 마당이 꺼졌습니다. 모듈과 자료를 바꾸기 전으로 되돌렸습니다.";
 
 /// Fills an empty installation with something to try.
@@ -56,7 +64,8 @@ impl Program {
     fn run(&self) -> Res<()> {
         match config::read(&arguments()?, variable)? {
             Wish::Serve(config) => self.serve(&config),
-            Wish::NewPassword(folder) => self.new_password(&folder),
+            Wish::NewPassword(data) => self.new_password(&data),
+            Wish::Tend(data, chore) => self.tend(&data, chore),
             Wish::Bundle(bundle) => self.bundle(&bundle),
             Wish::Store(wish) => self.store(&wish),
             Wish::Help => {
@@ -92,13 +101,14 @@ impl Program {
     /// Starts, and starts again whenever the administrator has changed the modules. If the new start fails, the files become
     /// what they were, so that the work can go on.
     fn serve(&self, config: &Config) -> Res<()> {
-        let folder = Path::new(&config.data);
+        let home = home(&config.data)?;
+        let folder = home.folder();
         let mut config = config.clone();
         let stop = StopFlag::new();
         let mut is_first = true;
         let mut undo: Option<Undo> = None;
         let mut failed: Option<String> = None;
-        if manage::recover(folder)? {
+        if manage::recover(&home)? {
             log(
                 "error",
                 "the last start was cut off, went back to the modules and the data from before",
@@ -106,7 +116,7 @@ impl Program {
             failed = Some(CUT_OFF.to_string());
         }
         loop {
-            let started = match self.start(&config, failed.as_deref()) {
+            let started = match self.start(&config, &home, failed.as_deref()) {
                 Ok(started) => started,
                 Err(error) => {
                     let Some(before) = undo.take() else {
@@ -116,7 +126,7 @@ impl Program {
                         log("error", line);
                     }
                     log("error", "going back to the modules from before");
-                    before.restore(folder)?;
+                    before.restore(&home)?;
                     failed = Some(error.user_message());
                     continue;
                 }
@@ -158,7 +168,7 @@ impl Program {
                 && let Some(why) = before.has_failed()
             {
                 log("error", "going back to the modules from before");
-                before.restore(folder)?;
+                before.restore(&home)?;
                 failed = Some(why);
                 undo = None;
             }
@@ -166,9 +176,9 @@ impl Program {
     }
 
     /// First what can fail without a trace: a wrong option or a port in use must not leave a new data folder behind.
-    fn start(&self, config: &Config, failed: Option<&str>) -> Res<Started> {
+    fn start(&self, config: &Config, home: &Home, failed: Option<&str>) -> Res<Started> {
         let assets = Assets::load(&config.assets)?.with_page("index.html")?;
-        let folder = Path::new(&config.data);
+        let folder = home.folder();
         let loaded = self.load(folder, &config.approved)?;
         let mut channels = loaded.channels;
         channels.admin.elsewhere = way("업무 창구로", &config.office);
@@ -185,7 +195,7 @@ impl Program {
         };
         let office = Server::bind(serve::settings(&config.office), assets)?;
         loaded.approvals.save(folder)?;
-        let db = match Db::open(folder, loaded.registry, Clock::system()) {
+        let db = match home.open(loaded.registry, Clock::system()) {
             Ok(db) => db,
             Err(error) => {
                 loaded.approvals.put_back(folder)?;
@@ -227,19 +237,63 @@ impl Program {
         Ok(loaded)
     }
 
-    fn new_password(&self, folder: &str) -> Res<()> {
-        let folder = Path::new(folder);
+    fn new_password(&self, data: &Data) -> Res<()> {
+        let home = home(data)?;
+        let (db, loaded) = self.open_quietly(&home)?;
+        let app = App::new(db, loaded, Clock::system(), Rules::default());
+        first_start::replace(&app, home.folder())
+    }
+
+    /// Moves the records or looks through them.
+    fn tend(&self, data: &Data, chore: Chore) -> Res<()> {
+        let home = home(data)?;
+        let folder = home.folder();
+        let text = match chore {
+            Chore::Check => {
+                let (mut db, _) = self.open_quietly(&home)?;
+                db.compare()?;
+                db.audit()?;
+                "자료가 모두 맞습니다.\n".to_string()
+            }
+            Chore::MoveToPostgres => {
+                // The files count until it is done, and so does what was left unfinished with them.
+                manage::recover(&Home::new(folder, None))?;
+                let now = Clock::system().now().iso_in(Zone::from_minutes(0)?);
+                let now: String = now.chars().filter(|it| it.is_ascii_digit()).collect();
+                let to = folder.join("backups");
+                let to = to.as_path().join(format!("files-{now}"));
+                let count = home.move_to_postgres(to.as_path())?;
+                format!(
+                    "레코드 {count}개를 PostgreSQL로 옮기고 견주었습니다. 이제 --database를 적어 시작하십시오.\n\
+                     전의 파일은 {}에 있습니다.\n",
+                    to.as_path().display()
+                )
+            }
+            Chore::MoveToFiles => {
+                manage::recover(&home)?;
+                let count = home.move_to_files()?;
+                format!(
+                    "레코드 {count}개를 파일로 옮기고 견주었습니다. 이제 --database 없이 시작하십시오.\n\
+                     데이터베이스의 자료는 지우지 않았습니다.\n"
+                )
+            }
+        };
+        Ok(io::stdout().write_all(text.as_bytes())?)
+    }
+
+    /// The records of an installation that is there already.
+    fn open_quietly(&self, home: &Home) -> Res<(Db, mui::Channels)> {
+        let folder = home.folder();
         if !folder.is_dir() {
             return Err(Error::Invalid(format!(
                 "{}: 자료 폴더가 없습니다. --data로 알려 주십시오.",
                 folder.display()
             )));
         }
-        manage::recover(folder)?;
+        manage::recover(home)?;
         let loaded = self.load(folder, &[])?;
-        let db = Db::open(folder, loaded.registry, Clock::system())?;
-        let app = App::new(db, loaded.channels, Clock::system(), Rules::default());
-        first_start::replace(&app, folder)
+        let db = home.open(loaded.registry, Clock::system())?;
+        Ok((db, loaded.channels))
     }
 }
 
@@ -257,6 +311,10 @@ impl Started {
         warn_if_open(&config.office, "");
         let (mut admin_thread, mut trial) = (None, None);
         let (tell, told) = channel();
+        let mut watch = None;
+        if config.data.database.is_some() {
+            watch = Some(start_watch(app.admin(), stop, tell.clone())?);
+        }
         if let (Some(server), Some(door)) = (self.admin, &config.admin) {
             warn_if_open(door, "the administration: ");
             let address = server.address();
@@ -285,6 +343,13 @@ impl Started {
             && thread.join().is_err()
         {
             log("error", "the try of a new version has failed");
+        }
+        if let Some(thread) = watch
+            && thread.join().is_err()
+        {
+            return Err(Error::Bug(
+                "the watch over PostgreSQL has failed".to_string(),
+            ));
         }
         ended?;
         match told.try_recv() {
@@ -331,6 +396,72 @@ fn start_admin(
     Ok(thread)
 }
 
+/// Looks every few seconds whether PostgreSQL is there and the records are still ours, also while nobody works. A lost
+/// connection is made again by that. If the records have become somebody else's, the program ends: only a new start can
+/// read them again.
+fn start_watch(app: App, stop: &StopFlag, tell: Sender<Error>) -> Res<JoinHandle<()>> {
+    let stop = stop.clone();
+    let thread = spawn_named("watch", WATCH_STACK_BYTES, move || {
+        let mut rounds = 0_u32;
+        while !stop.is_stopped() {
+            thread::sleep(Duration::from_millis(500));
+            rounds = rounds.wrapping_add(1);
+            if !rounds.is_multiple_of(WATCH) {
+                continue;
+            }
+            let look = app.run(&Ctx::system(), |tx| tx.count("res.company", Domain::All));
+            if let Err(error) = look {
+                log("error", &format!("the watch over PostgreSQL: {error}"));
+                if app.is_lost() {
+                    let _ = tell.send(error);
+                    stop.stop();
+                }
+            }
+        }
+    })?;
+    Ok(thread)
+}
+
+/// The first line of a file that only its owner can read.
+fn password_in(file: &str) -> Res<String> {
+    let wrong = |what: String| Error::Invalid(format!("{file}: {what}"));
+    let about = fs::metadata(file).map_err(|error| wrong(error.to_string()))?;
+    if about.permissions().mode() & 0o077 != 0 {
+        return Err(wrong(
+            "다른 사용자도 읽을 수 있는 비밀번호 파일은 쓰지 않습니다. chmod 600으로 막으십시오."
+                .to_string(),
+        ));
+    }
+    let text = fs::read_to_string(file).map_err(|error| wrong(error.to_string()))?;
+    Ok(text.lines().next().unwrap_or_default().to_string())
+}
+
+fn home(data: &Data) -> Res<Home> {
+    let folder = Path::new(&data.folder);
+    let Some(database) = &data.database else {
+        return Ok(Home::new(folder, None));
+    };
+    let password = match &database.password_file {
+        Some(file) => password_in(file)?,
+        None => variable("MADANG_DATABASE_PASSWORD")?.unwrap_or_default(),
+    };
+    if password.is_empty() {
+        return Err(Error::Invalid(
+            "PostgreSQL의 비밀번호가 없습니다. --database-password-file이나 MADANG_DATABASE_PASSWORD로 알려 주십시오."
+                .to_string(),
+        ));
+    }
+    let place = PostgresPlace {
+        address: database.address,
+        user: database.user.clone(),
+        database: database.name.clone(),
+        password,
+        application: "madang".to_string(),
+        patience_secs: PATIENCE_SECS,
+    };
+    Ok(Home::new(folder, Some(place)))
+}
+
 /// Tries new versions of modules, one after the other, until nobody can ask any more.
 fn start_trial(
     program: &Program,
@@ -339,7 +470,7 @@ fn start_trial(
     asked: Receiver<()>,
 ) -> Res<JoinHandle<()>> {
     let modules = program.modules.clone();
-    let folder = PathBuf::from(&config.data);
+    let folder = PathBuf::from(&config.data.folder);
     let thread = spawn_named("trial", TRIAL_STACK_BYTES, move || {
         let mut is_first = true;
         // Whoever asked before the last start was cut off still waits.
