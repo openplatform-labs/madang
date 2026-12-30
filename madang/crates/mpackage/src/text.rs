@@ -40,9 +40,9 @@ pub struct Tree {
     pub about: Option<(usize, String)>,
 }
 
-const SIGNS: [&str; 19] = [
-    "==", "!=", "<=", ">=", "<", ">", "=", "(", ")", "[", "]", ",", ":", "+", "-", "*", "/", "{",
-    "}",
+const SIGNS: [&str; 20] = [
+    "->", "==", "!=", "<=", ">=", "<", ">", "=", "(", ")", "[", "]", ",", ":", "+", "-", "*", "/",
+    "{", "}",
 ];
 
 /// `before` is the number before that of the first line. Only the head of a bundle `has_parts`: lines with the path of a file.

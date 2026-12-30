@@ -74,6 +74,7 @@ cargo run --release -p madang -- --data ~/madang-data --new-admin-password
 | `--database-password-file` | `MADANG_DATABASE_PASSWORD_FILE` | 없음 | 그 비밀번호가 적힌 파일. 나만 읽을 수 있어야 한다(0600). 비밀번호를 환경 변수 `MADANG_DATABASE_PASSWORD`로 줄 수도 있다 |
 | `--move-to-postgres`, `--move-to-files` | | | 자료를 그쪽으로 옮기고 견준 뒤 끝낸다. 서버를 멈추고 하며, `--database`를 함께 적는다. 원래 자료는 지우지 않는다 |
 | `--check-data` | | | 자료를 모두 읽어 계산과 제약이 맞는지 확인하고 끝낸다. 서버를 멈추고 한다. 파일에도 쓸 수 있다 |
+| `--after-restore` | | | 백업을 되돌린 뒤 처음 켜기 전에 한 번 돌리고 끝낸다. 바깥 연결과 사원 동기화의 토큰을 모두 없애고, 기다리던 편지를 저절로 보내지 않게 한다. 파일과 PostgreSQL에 모두 쓴다 |
 | `--assets` | `MADANG_ASSETS` | `assets` | 화면 파일. 시작할 때 읽으므로 바꾸면 다시 시작한다 |
 | `--bind` | `MADANG_BIND` | `127.0.0.1` | 접속을 받을 IP 주소 |
 | `--port` | `MADANG_PORT` | `8900` | 포트. 0이면 빈 포트를 고르고 기록에 알린다 |

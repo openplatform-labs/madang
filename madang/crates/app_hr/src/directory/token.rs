@@ -5,8 +5,8 @@ use super::receive::forget_unfinished;
 use super::run::of_admin;
 use super::{MODEL, RIGHT, RUN};
 use crate::employee::only_one;
-use mbase::Res;
 use mbase::crypto::{from_hex, random_bytes, same_bytes, sha256, to_hex};
+use mbase::{Error, Res};
 use mkernel::*;
 
 /// The dialog that shows a new one.
@@ -70,6 +70,22 @@ fn remove(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
     forget_unfinished(tx, directory)?;
     tx.post(MODEL, directory, "토큰을 없앴습니다.")?;
     Ok(Outcome::Notice("토큰을 없앴습니다.".to_string()))
+}
+
+/// All of them, for the first start with a backup that was put back: it also has those that were ended after it. Gives how
+/// many there were.
+pub fn drop_tokens(tx: &mut Tx) -> Res<usize> {
+    if !tx.is_sudo() {
+        return Err(Error::Access("토큰을 없앨 권한이 없습니다.".to_string()));
+    }
+    if !tx.registry().has_model(MODEL) {
+        return Ok(0);
+    }
+    let found = tx.search(MODEL, field("token_made").is_set())?;
+    for directory in &found {
+        remove(tx, &[*directory], &Vals::new())?;
+    }
+    Ok(found.len())
 }
 
 /// The button of the dialog. There is nothing left to do.

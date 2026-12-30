@@ -59,7 +59,7 @@ module samples "견본 나눠 주기"
 
 - `maker`, `version`(수 셋), `language`, `platform`, `summary`는 반드시 적는다.
 - `needs`: 기대는 모듈. 마당의 모듈이 적어도 하나 있어야 한다. 파일 모듈이면 `제작자/이름 1.2`처럼 가장 낮은 버전을 적는다.
-- **권한은 다섯 가지이고, 관리자가 넣을 때 이 목록을 본다.** 적지 않은 것을 쓰면 거부된다.
+- **머리의 권한은 다섯 가지이고, 관리자가 넣을 때 이 목록을 본다.** 바깥에서 받고 보내는 것([3절](#바깥에서-받고-보내기))도 함께 보인다. 적지 않은 것을 쓰면 거부된다.
 
 | 적는 것 | 뜻 |
 |---|---|
@@ -198,7 +198,7 @@ extend form stock.transfer
 
 ## 3. 규칙
 
-규칙은 세 가지다.
+규칙은 세 가지이고, 바깥과 이어지는 문장 셋이 더 있다.
 
 ### 버튼
 
@@ -252,6 +252,43 @@ react on sale.order when state
 ```
 
 마당의 문서가 바뀐 뒤 **자기 모듈의 필드를 적거나 자기 문서를 만든다.** 마당의 업무를 부르지 못하고 `require`로 거절하지도 못한다. `when`에는 그 모델의 필드만 적고 경로는 적지 못한다. 반응이 있는 모듈은 중지할 수 없으므로, 지키기나 `= 식`으로 되면 쓰지 않는다.
+
+### 바깥에서 받고 보내기
+
+```
+talks inquiry.request for inquiry.user
+
+sends inquiry.request to partner_id "답장 쓰기" for inquiry.user where state == "new"
+
+receives inquiry.mail "메일로 온 문의" -> inquiry.request
+  sender text required
+  subject text
+  body multiline
+  do
+    require ask.subject != empty else "제목이 없습니다."
+    create inquiry.request (name: ask.subject, sender: ask.sender, body: ask.body)
+```
+
+모듈은 네트워크를 쓰지 못한다. 실제로 받고 보내는 것은 [연결 프로그램](CONNECTIONS.md)이고, 관리자가 `바깥 연결`에서 일마다 허락해야 움직인다. 통째로 된 예는 [inquiry.mod](../madang/crates/mprogram/tests/files/inquiry.mod)다.
+
+**`talks 모델 for 그룹, …`** 자기 모델의 문서에 바깥 사람과의 대화를 연다. 적은 그룹이 읽는다. 문서도 볼 수 있어야 한다. 모듈의 규칙은 대화를 읽지 못한다.
+
+**`sends 모델 to 필드 "이름" for 그룹, … where 조건`** 보내는 버튼을 만든다.
+
+- `필드`는 거래처(`res.partner`)로 가는 `link`다. 머리에 `reads res.partner: email`을 적는다. 비어 있으면 버튼이 보이지 않는다.
+- 누르면 받는 사람과 주소를 보이고 제목과 내용을 묻는다. **글은 언제나 사람이 쓰고 사람이 보낸다.** 그사이 주소가 바뀌면 거절된다. 이메일 칸에 주소가 둘이거나 이름이 섞여 있어도 거절된다.
+- `for`의 그룹은 `talks`에도 있어야 한다. 마당의 모델이면 그 모델에 대화가 있어야 하는데, 지금은 그런 마당의 모델이 없다.
+- 다른 버튼이나 규칙에서 보내는 문장은 없다.
+
+**`receives 이름 "설명" -> 모델`** 바깥에서 온 것으로 자기 문서를 만든다.
+
+- 이름은 `모듈.`으로 시작한다. 받는 값은 `이름 종류`이고 꼭 있어야 하면 `required`를 붙인다. 종류는 `text`(한 줄), `multiline`, `integer`, `number(자릿수)`, `yesno`, `date`다. 적지 않은 값이 오거나 종류가 다르면 `do`를 시작하기 전에 거절된다.
+- `do`에서는 `ask.이름`으로 읽는다. `this`는 없다. `let`, `if`, `for each`, `require`, `set`, `create`만 쓴다. `->` 뒤의 모델을 **맨 바깥에서 꼭 한 번** `create`한다. 그 문서가 답이 된다.
+- 연결의 계정으로 돈다. `find`는 그 계정이 볼 수 있는 것만 찾고, 볼 권한이 없는 모델이면 거절된다. 관리자가 연결에 그룹을 준다. 보낸 사람이 정말 그 사람인지는 모듈이 알 수 없다.
+- 같은 모델에 `talks`가 있으면 `sender text required`, `subject text`, `body multiline`을 적어야 하고, 온 글이 대화에 저절로 적힌다.
+- 같은 키로 다시 오면 `do`는 돌지 않고 앞의 문서를 답한다.
+
+중지한 모듈은 받지도 보내지도 않는다.
 
 ## 4. 문장과 호출
 
@@ -349,7 +386,7 @@ about
 
 ## 8. 한도
 
-거래 하나에 20,000단계와 호출 128번. 읽기와 셈 하나가 한 단계다. `stock.transfer`, `stock.cost`, `find`, `set`, `create`가 저마다 호출 한 번이다. 줄의 수는 호출의 수에 들지 않는다. 마당의 업무가 일으킨 다른 규칙도 같은 한도에서 뺀다. 넘으면 거절되고 거래는 되돌아간다. `for each`와 `each` 하나, 찾기의 결과는 저마다 32건, 식과 블록은 32겹까지다. `a + b + c`나 `a and b and c`처럼 이어 적은 것도 하나마다 한 겹이다. 찾기 하나가 살펴보는 문서는 10,000건, 규칙이 읽는 값은 거래 하나에 모두 1 MiB까지다.
+거래 하나에 20,000단계와 호출 128번. 읽기와 셈 하나가 한 단계다. `stock.transfer`, `stock.cost`, `find`, `set`, `create`, 대화에 적기가 저마다 호출 한 번이다. 줄의 수는 호출의 수에 들지 않는다. 마당의 업무가 일으킨 다른 규칙도 같은 한도에서 뺀다. 넘으면 거절되고 거래는 되돌아간다. `for each`와 `each` 하나, 찾기의 결과는 저마다 32건, 식과 블록은 32겹까지다. `a + b + c`나 `a and b and c`처럼 이어 적은 것도 하나마다 한 겹이다. 찾기 하나가 살펴보는 문서는 10,000건, 규칙이 읽는 값은 거래 하나에 모두 1 MiB까지다.
 
 ## 9. 폴더로 나누기
 

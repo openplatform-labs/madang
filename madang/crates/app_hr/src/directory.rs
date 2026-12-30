@@ -17,7 +17,7 @@ pub(crate) use screens::{admin, screens};
 
 pub use receive::{Kind, begin, finish, preview, take};
 pub use run::End;
-pub use token::{claimed, groups, opens, sends};
+pub use token::{claimed, drop_tokens, groups, opens, sends};
 
 use crate::employee;
 use app_base::SYSTEM;

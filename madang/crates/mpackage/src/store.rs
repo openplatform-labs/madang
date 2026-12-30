@@ -4,7 +4,7 @@ use crate::backup;
 use crate::bundle;
 use crate::declare::{self, Base};
 use crate::fault::{Fault, Faults, lines, refuse};
-use crate::read::{Head, MAX_BYTES, Package, read};
+use crate::read::{Head, MAX_BYTES, Package, RuleKind, read};
 use mbase::crypto::{sha256, to_hex};
 use mbase::{Error, Json, Res};
 use mkernel::{Home, Registry};
@@ -291,6 +291,12 @@ pub struct Asks {
     pub extends: Vec<String>,
     pub seeds: Vec<String>,
     pub opens: Vec<String>,
+    /// As `inquiry.mail: inquiry.request`.
+    pub receives: Vec<String>,
+    /// As `inquiry.request: partner_id`.
+    pub sends: Vec<String>,
+    /// As `inquiry.request: group, group`.
+    pub talks: Vec<String>,
     /// As `group: group, group`. Whoever gets the first gets the rights of the others too.
     pub groups: Vec<String>,
 }
@@ -305,6 +311,19 @@ impl Asks {
             opens: head.opens.clone(),
             ..Asks::default()
         };
+        for rule in &package.rules {
+            if let RuleKind::Receive(receive) = &rule.what {
+                asks.receives
+                    .push(format!("{}: {}", receive.name, rule.model));
+            }
+        }
+        for send in &package.sends {
+            asks.sends.push(format!("{}: {}", send.model, send.to));
+        }
+        for talk in &package.talks {
+            asks.talks
+                .push(format!("{}: {}", talk.model, talk.groups.join(", ")));
+        }
         for (model, fields) in &head.reads {
             asks.reads.push(format!("{model}: {}", fields.join(", ")));
         }
@@ -321,24 +340,30 @@ impl Asks {
     }
 
     /// With the names that they have in the list of a store.
-    pub fn parts(&self) -> [(&'static str, &[String]); 6] {
+    pub fn parts(&self) -> [(&'static str, &[String]); 9] {
         [
             ("uses", self.uses.as_slice()),
             ("reads", self.reads.as_slice()),
             ("extends", self.extends.as_slice()),
             ("seeds", self.seeds.as_slice()),
             ("opens", self.opens.as_slice()),
+            ("receives", self.receives.as_slice()),
+            ("sends", self.sends.as_slice()),
+            ("talks", self.talks.as_slice()),
             ("groups", self.groups.as_slice()),
         ]
     }
 
-    pub fn places(&mut self) -> [(&'static str, &mut Vec<String>); 6] {
+    pub fn places(&mut self) -> [(&'static str, &mut Vec<String>); 9] {
         [
             ("uses", &mut self.uses),
             ("reads", &mut self.reads),
             ("extends", &mut self.extends),
             ("seeds", &mut self.seeds),
             ("opens", &mut self.opens),
+            ("receives", &mut self.receives),
+            ("sends", &mut self.sends),
+            ("talks", &mut self.talks),
             ("groups", &mut self.groups),
         ]
     }
@@ -365,6 +390,15 @@ impl Asks {
         ] {
             if !models.is_empty() {
                 found.push(format!("{what}: {}", models.join(", ")));
+            }
+        }
+        for (what, lines, link) in [
+            ("바깥에서 받아 문서를 만듦", &self.receives, " → "),
+            ("바깥으로 보냄", &self.sends, ", 받는 사람 "),
+            ("바깥과의 대화를 읽음", &self.talks, ", 그룹 "),
+        ] {
+            for line in lines {
+                found.push(format!("{what}: {}", line.replacen(": ", link, 1)));
             }
         }
         for line in &self.groups {

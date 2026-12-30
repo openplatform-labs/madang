@@ -3,8 +3,8 @@
 use super::{Checker, Mode, Sort, Typed};
 use crate::fault::{Faults, Got, fault};
 use crate::parse::{Ast, Form};
-use crate::read::{AskDecl, ButtonDecl, KindDecl, ReviewDecl, Said, Say};
-use mkernel::script::{Ask, Button, Expr, Review, Rows, Shown, Statement};
+use crate::read::{AskDecl, ButtonDecl, KindDecl, ReceiveDecl, ReviewDecl, Said, Say};
+use mkernel::script::{Ask, Button, Expr, Receive, Review, Rows, Shown, Statement};
 
 /// Where the statements stand.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -13,6 +13,7 @@ pub enum Body {
     Private,
     Guard,
     React,
+    Receive,
 }
 
 impl Checker<'_> {
@@ -37,11 +38,13 @@ impl Checker<'_> {
     ) -> Got<Statement> {
         let fits = match say {
             Say::Let(..) | Say::Each(..) => true,
-            Say::Require(..) => matches!(body, Body::Button | Body::Guard),
+            Say::Require(..) => matches!(body, Body::Button | Body::Guard | Body::Receive),
             Say::If(..) => body != Body::Private,
-            Say::Set(..) | Say::Create(..) => matches!(body, Body::Button | Body::React),
+            Say::Set(..) | Say::Create(..) => {
+                matches!(body, Body::Button | Body::React | Body::Receive)
+            }
             Say::Call(_) => matches!(body, Body::Button | Body::Private),
-            Say::Private(_) => body == Body::Button,
+            Say::Private(_) | Say::Send(_) => body == Body::Button,
         };
         if !fits {
             return Err(fault(line, "여기에는 쓸 수 없는 문장입니다."));
@@ -107,6 +110,17 @@ impl Checker<'_> {
                 }
                 _ => return Err(fault(line, "모르는 문장입니다.")),
             },
+            Say::Send(to) => {
+                let to = self.expr(to)?;
+                let this = self.expr(&crate::parse::at(
+                    line,
+                    Form::Path(vec!["this".to_string()]),
+                ))?;
+                let Sort::Link(model) = this.sort else {
+                    return Err(fault(line, "보낼 문서가 없습니다."));
+                };
+                Statement::Send { model, to: to.expr }
+            }
             Say::Private(inner) => {
                 self.is_private = true;
                 let inner = self.body(inner, Body::Private, faults);
@@ -138,6 +152,52 @@ impl Checker<'_> {
             review,
             body: self.body(&button.body, Body::Button, faults),
             done: button.done.clone(),
+        }
+    }
+
+    /// The document that comes of it is the one record of its model that the body creates, whatever else happens.
+    pub fn receive(
+        &mut self,
+        line: usize,
+        model: &str,
+        decl: &ReceiveDecl,
+        faults: &mut Faults,
+    ) -> Receive {
+        let is_it = |said: &&Said| matches!(&said.what, Say::Create(made, ..) if made == model);
+        let top = decl.body.iter().filter(is_it).count();
+        if top != 1 || created(&decl.body, model) != 1 {
+            let text = format!("do의 맨 바깥에서 {model}을(를) 꼭 한 번 create하십시오.");
+            faults.add(line, &text);
+        }
+        let talks = self.pack.talks.iter().any(|talk| talk.model == model);
+        if talks {
+            for (name, kind, is_required) in [
+                ("sender", KindDecl::Text, true),
+                ("subject", KindDecl::Text, false),
+                ("body", KindDecl::Multiline, false),
+            ] {
+                let mut parts = decl.parts.iter();
+                let part = parts.find(|part| part.name == name && part.kind == kind);
+                if !part.is_some_and(|part| part.is_required || !is_required) {
+                    faults.add(line, "대화가 있는 문서로 받을 때에는 sender text required, subject text, body multiline을 적으십시오.");
+                    break;
+                }
+            }
+        }
+        for part in &decl.parts {
+            let sort = match part.kind {
+                KindDecl::YesNo => Sort::YesNo,
+                KindDecl::Integer => Sort::Whole,
+                KindDecl::Number(_) => Sort::Number,
+                KindDecl::Date => Sort::Date,
+                _ => Sort::Text,
+            };
+            self.ask(&part.name, sort);
+        }
+        Receive {
+            model: model.to_string(),
+            body: self.body(&decl.body, Body::Receive, faults),
+            is_letter: talks,
         }
     }
 
@@ -237,4 +297,15 @@ impl Checker<'_> {
             options,
         })
     }
+}
+
+/// How often it stands there, also inside others.
+fn created(body: &[Said], model: &str) -> usize {
+    let count = |said: &Said| match &said.what {
+        Say::Create(made, ..) => usize::from(made == model),
+        Say::If(_, then, other) => created(then, model).saturating_add(created(other, model)),
+        Say::Each(_, _, inner) | Say::Private(inner) => created(inner, model),
+        _ => 0,
+    };
+    body.iter().map(count).sum()
 }

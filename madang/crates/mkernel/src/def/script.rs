@@ -2,6 +2,7 @@
 //! function of a module. What they mean is up to `Script::run`.
 
 use super::action::Outcome;
+use super::receiver::ReceiveFn;
 use super::spec::{ActionFn, BatchFn, SeedFn};
 use crate::domain::{Op, Operand};
 use crate::tx::Tx;
@@ -47,6 +48,8 @@ pub enum Given {
     Value(Value),
     /// Of a button.
     Outcome(Outcome),
+    /// Of what came from outside: the document that it became.
+    Document(String, i64),
 }
 
 #[derive(Debug, Clone)]
@@ -69,6 +72,7 @@ pub enum Duty {
     /// Shows what a button will do.
     Review(Review),
     Button(Button),
+    Receive(Receive),
     Seed {
         key: String,
         values: Vec<(String, Expr)>,
@@ -82,6 +86,16 @@ pub struct Button {
     pub body: Vec<Statement>,
     /// What the user reads when it is done.
     pub done: String,
+}
+
+/// Makes a document of what a connector has brought. The parts are the answers.
+#[derive(Debug, Clone)]
+pub struct Receive {
+    /// The body creates one record of it.
+    pub model: String,
+    pub body: Vec<Statement>,
+    /// Whether the parts `sender`, `subject` and `body` begin its conversation.
+    pub is_letter: bool,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -135,6 +149,12 @@ pub enum Statement {
         name: String,
     },
     Call(Call),
+    /// Writes what the user has answered as `subject` and `body` to this address, about `this`. No text of a file does it,
+    /// only the button that `sends` makes.
+    Send {
+        model: String,
+        to: Expr,
+    },
     /// Amounts in here are not for the user, so mistakes don't say what they were.
     Private(Vec<Statement>),
 }
@@ -254,6 +274,12 @@ pub enum Where {
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Batch {
     Function(BatchFn),
+    Script(usize),
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Take {
+    Function(ReceiveFn),
     Script(usize),
 }
 

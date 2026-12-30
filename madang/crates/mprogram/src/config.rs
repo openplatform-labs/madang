@@ -16,6 +16,8 @@ pub const USAGE: &str = " [옵션]
   --move-to-postgres 파일에 있는 자료를 --database의 빈 데이터베이스로 옮기고 끝낸다. 서버를 먼저 멈춘다.
   --move-to-files    --database에 있는 자료를 자료 폴더의 파일로 옮기고 끝낸다. 서버를 먼저 멈춘다.
   --check-data       자료를 모두 읽어 계산과 제약이 맞는지 확인하고 끝낸다. 서버를 먼저 멈춘다.
+  --after-restore    백업을 되돌린 뒤 처음 켜기 전에 한 번 한다. 모든 연결 프로그램의 토큰을 없애고, 백업 때 보내지 않았던 것이
+                     저절로 나가지 않게 한 다음 끝낸다. 백업에는 그 뒤에 없앤 토큰이 살아 있다.
   --assets 폴더      화면 파일이 있는 폴더. (MADANG_ASSETS, 기본값 assets)
   --bind 주소        접속을 받을 IP 주소. (MADANG_BIND, 기본값 127.0.0.1)
   --port 번호        접속을 받을 포트. 0이면 빈 포트를 고른다. (MADANG_PORT, 기본값 8900)
@@ -78,6 +80,8 @@ pub enum Chore {
     MoveToPostgres,
     MoveToFiles,
     Check,
+    /// Makes sure that nothing from before the backup opens or sends anything.
+    AfterRestore,
 }
 
 /// The data folder, and where the records are if not in there.
@@ -190,10 +194,14 @@ pub fn read<F: Fn(&str) -> Res<Option<String>>>(args: &[String], var: F) -> Res<
                 wants_password = true;
                 continue;
             }
-            ("--move-to-postgres" | "--move-to-files" | "--check-data", None) => {
+            (
+                "--move-to-postgres" | "--move-to-files" | "--check-data" | "--after-restore",
+                None,
+            ) => {
                 let wanted = match name {
                     "--move-to-postgres" => Chore::MoveToPostgres,
                     "--move-to-files" => Chore::MoveToFiles,
+                    "--after-restore" => Chore::AfterRestore,
                     _ => Chore::Check,
                 };
                 if chore.is_some_and(|other| other != wanted) {
@@ -218,7 +226,8 @@ pub fn read<F: Fn(&str) -> Res<Option<String>>>(args: &[String], var: F) -> Res<
     }
     if let Some(chore) = chore {
         let data = found.data()?;
-        if chore != Chore::Check && data.database.is_none() {
+        let is_move = matches!(chore, Chore::MoveToPostgres | Chore::MoveToFiles);
+        if is_move && data.database.is_none() {
             return Err(refuse("옮길 때에는 --database를 함께 적으십시오."));
         }
         return Ok(Wish::Tend(data, chore));

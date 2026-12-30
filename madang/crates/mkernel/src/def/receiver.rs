@@ -1,5 +1,6 @@
 //! What a module does with something that a connector brings from outside.
 
+use super::script::Take;
 use crate::tx::Tx;
 use crate::vals::Vals;
 use mbase::Res;
@@ -14,7 +15,7 @@ pub struct Receiver {
     pub name: String,
     pub label: String,
     pub parts: Vec<Part>,
-    pub run: ReceiveFn,
+    pub(crate) run: Take,
 }
 
 #[derive(Debug, Clone)]
@@ -38,6 +39,15 @@ pub enum PartKind {
 
 impl Receiver {
     pub fn new(name: &str, label: &str, run: ReceiveFn) -> Receiver {
+        Receiver::with(name, label, Take::Function(run))
+    }
+
+    /// Runs a script of `Builder::script`.
+    pub fn scripted(name: &str, label: &str, script: usize) -> Receiver {
+        Receiver::with(name, label, Take::Script(script))
+    }
+
+    fn with(name: &str, label: &str, run: Take) -> Receiver {
         Receiver {
             name: name.to_string(),
             label: label.to_string(),

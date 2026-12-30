@@ -51,6 +51,28 @@ impl Base {
         own.simple("drop schema if exists madang_read, madang, madang_meta cascade")?;
         Ok(Base { place, client: own })
     }
+
+    /// A second one with the same in it, as a backup that is put back at once. Nobody else may be connected to this one.
+    pub fn twin(&mut self) -> Reply<Base> {
+        let mut client = Client::connect(&server()?)?;
+        client.simple("select pg_advisory_lock(1)")?;
+        // Nothing is copied while somebody is connected, and that somebody would be this.
+        self.client = Client::connect(&server()?)?;
+        let number = COUNT.fetch_add(1, Ordering::Relaxed);
+        let name = format!("madang_test_{}_{number}", std::process::id());
+        let old = &self.place.database;
+        client.simple(&format!(
+            "select pg_terminate_backend(pid) from pg_stat_activity where datname = '{old}'"
+        ))?;
+        client.simple(&format!("create database {name} template {old}"))?;
+        self.client = Client::connect(&self.place)?;
+        let place = Place {
+            database: name,
+            ..self.place.clone()
+        };
+        let own = Client::connect(&place)?;
+        Ok(Base { place, client: own })
+    }
 }
 
 fn server() -> Reply<Place> {

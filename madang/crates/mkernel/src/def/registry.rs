@@ -258,6 +258,11 @@ impl Registry {
         self.model(model).is_ok_and(|model| model.closed)
     }
 
+    /// Whether people talk with others outside about its records, see `ModelBuilder::talks_for`.
+    pub fn talks(&self, model: &str) -> bool {
+        self.model(model).is_ok_and(|model| model.talks.is_some())
+    }
+
     pub fn models(&self) -> &[ModelDef] {
         self.models.as_slice()
     }

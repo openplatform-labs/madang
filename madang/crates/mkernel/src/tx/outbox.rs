@@ -3,6 +3,7 @@
 
 use super::Tx;
 use super::messages::{Letter, Way, is_line};
+use super::record::Sent;
 use crate::def::rules::Access;
 use crate::domain::field;
 use crate::system::SYSTEM_USER;
@@ -125,6 +126,14 @@ impl Tx<'_> {
                 break;
             }
             parcels.extend(self.hand_over(connection, no)?);
+        }
+        if let Some(last) = parcels.last() {
+            let last = Sent {
+                no: last.no,
+                mark: last.mark.clone(),
+                attempt: last.attempt,
+            };
+            self.note_given(connection, &last)?;
         }
         Ok(parcels)
     }

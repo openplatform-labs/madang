@@ -266,6 +266,18 @@ impl Side<'_> {
                 found.put(format!("{what}: {name}"), "", "");
             }
         }
+        for talk in &self.package.talks {
+            for group in &talk.groups {
+                let text = format!("{group}: {}의 바깥 대화 읽기", talk.model);
+                found.put(text, group, "");
+            }
+        }
+        for send in &self.package.sends {
+            for group in &send.groups {
+                let text = format!("{group}: {}에서 바깥으로 보내기", send.model);
+                found.put(text, group, &format!("받는 사람 {}", send.to));
+            }
+        }
         for (model, fields) in &head.reads {
             for field in fields {
                 found.put(format!("{model}을(를) 읽음: {field}"), "", "");
@@ -290,6 +302,11 @@ impl Side<'_> {
             }
         }
         for rule in &self.package.rules {
+            if let RuleKind::Receive(receive) = &rule.what {
+                let parts: Vec<&str> = receive.parts.iter().map(|it| it.name.as_str()).collect();
+                let text = format!("바깥에서 받음: {} → {}", receive.name, rule.model);
+                found.put(text, "", &parts.join(", "));
+            }
             if let RuleKind::Button(button) = &rule.what {
                 let terms = self.from(rule.line, &["where"]);
                 for group in &button.groups {
@@ -357,6 +374,7 @@ impl Side<'_> {
         for rule in &self.package.rules {
             let name = match &rule.what {
                 RuleKind::Button(button) => format!("버튼 {} '{}'", rule.model, button.name),
+                RuleKind::Receive(receive) => format!("받기 '{}'", receive.name),
                 RuleKind::Guard(when, _) => format!("지키기 {} ({})", rule.model, when.join(", ")),
                 RuleKind::React(when, _) => format!("반응 {} ({})", rule.model, when.join(", ")),
             };

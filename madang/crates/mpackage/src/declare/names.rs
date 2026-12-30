@@ -2,7 +2,7 @@
 
 use super::{Base, Found};
 use crate::fault::{Faults, Got, fault};
-use crate::read::{FieldDecl, KindDecl, ModelDecl, Package};
+use crate::read::{FieldDecl, KindDecl, ModelDecl, Package, RuleKind};
 use mkernel::{Access, Kind, Registry};
 
 /// Who may do what. Everybody may read these, but only people decide it.
@@ -141,11 +141,61 @@ impl Names<'_> {
                 }
             }
         }
+        self.outside(faults);
         for seed in &package.seeds {
             faults.rule = format!("seed {}", seed.name);
             let is_own = seed.model.starts_with(&own) && self.has_model(&seed.model);
             if !is_own && !package.head.seeds.contains(&seed.model) {
                 faults.add(seed.line, "심는다고 머리의 seeds에 적지 않았습니다.");
+            }
+        }
+    }
+
+    fn outside(&self, faults: &mut Faults) {
+        let package = self.package;
+        let is_own = |name: &str| {
+            let mut models = package.models.iter();
+            models.any(|model| model.is_new && model.name == *name)
+        };
+        for rule in &package.rules {
+            let RuleKind::Receive(receive) = &rule.what else {
+                continue;
+            };
+            faults.rule = rule.title.clone();
+            let start = format!("{}.", package.head.name);
+            if !receive.name.starts_with(&start) {
+                let text = format!("받는 일의 이름은 {start}으로 시작해야 합니다.");
+                faults.add(rule.line, &text);
+            }
+            if !is_own(&rule.model) {
+                faults.add(
+                    rule.line,
+                    "받은 것으로는 자기 모델의 문서만 만들 수 있습니다.",
+                );
+            }
+        }
+        for talk in &package.talks {
+            faults.rule = format!("talks {}", talk.model);
+            if !is_own(&talk.model) {
+                faults.add(talk.line, "바깥과의 대화는 자기 모델에만 열 수 있습니다.");
+            }
+        }
+        for send in &package.sends {
+            faults.rule = format!("sends {}", send.model);
+            let own = package.talks.iter().find(|talk| talk.model == send.model);
+            if own.is_none() && !self.plain.talks(&send.model) {
+                let text = format!(
+                    "{}: 바깥과의 대화가 없는 문서입니다. 자기 모델이면 talks를 적으십시오.",
+                    send.model
+                );
+                faults.add(send.line, &text);
+            }
+            let reads = |group: &&String| own.is_none_or(|own| own.groups.contains(*group));
+            if !send.groups.iter().all(|group| reads(&group)) {
+                faults.add(
+                    send.line,
+                    "보내는 그룹은 대화를 읽을 수 있어야 하므로 talks의 for에도 적으십시오.",
+                );
             }
         }
     }

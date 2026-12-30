@@ -1,7 +1,7 @@
 //! What goes out and comes in by way of a connection: once, or not at all.
 
 use crate::crash::Folder;
-use crate::messages::{SECRET, connect, declared, letter};
+use crate::messages::{SECRET, connect, connect_for, declared, letter};
 use crate::postgres::{ALL, Relay};
 use crate::shop::{NOW, Shop, clock, fill, refused};
 use mbase::{Clock, DateTime, Error, Json, Res};
@@ -10,7 +10,7 @@ use mpg::testing::Base;
 use std::sync::atomic::Ordering;
 
 /// A letter becomes an order of the partner whose address it comes from.
-fn builder() -> Builder {
+pub fn builder() -> Builder {
     let mut b = declared();
     b.receive(
         Receiver::new("shop.wish", "주문하는 편지", take_wish)
@@ -43,15 +43,15 @@ fn take_wish(tx: &mut Tx, parts: &Vals) -> Res<(String, i64)> {
     Ok(("shop.order".to_string(), order))
 }
 
-struct Post {
-    shop: Shop,
-    order: i64,
-    clerk: i64,
-    connection: i64,
-    token: String,
+pub struct Post {
+    pub shop: Shop,
+    pub order: i64,
+    pub clerk: i64,
+    pub connection: i64,
+    pub token: String,
 }
 
-fn post_in(db: Db) -> Post {
+pub fn post_in(db: Db) -> Post {
     let mut shop = fill(db).unwrap();
     let tea = shop.tea;
     let order = shop.order(&[(tea, 1)]).unwrap();
@@ -72,7 +72,7 @@ fn post_in(db: Db) -> Post {
     }
 }
 
-fn post() -> Post {
+pub fn post() -> Post {
     post_in(Db::for_tests(builder().build().unwrap(), Clock::fixed(at(0))).unwrap())
 }
 
@@ -81,7 +81,7 @@ fn at(secs: i64) -> DateTime {
 }
 
 impl Post {
-    fn send(&mut self) -> Res<i64> {
+    pub fn send(&mut self) -> Res<i64> {
         let order = self.order;
         self.shop.db.run(&Ctx::user(self.clerk), |tx| {
             tx.add_message("shop.order", order, &letter(Way::Out))
@@ -89,18 +89,18 @@ impl Post {
     }
 
     /// As the connector, after its token was looked at.
-    fn come<T, F: FnOnce(&mut Tx, i64) -> Res<T>>(&mut self, work: F) -> Res<T> {
+    pub fn come<T, F: FnOnce(&mut Tx, i64) -> Res<T>>(&mut self, work: F) -> Res<T> {
         let (connection, token) = (self.connection, self.token.clone());
         let ctx = self.shop.run(|tx| tx.connected(connection, &token))?;
         let ctx = ctx.ok_or_else(|| Error::Access("no token".to_string()))?;
         self.shop.db.run(&ctx, |tx| work(tx, connection))
     }
 
-    fn take(&mut self) -> Vec<Parcel> {
+    pub fn take(&mut self) -> Vec<Parcel> {
         self.come(|tx, it| tx.take_messages(it, 10)).unwrap()
     }
 
-    fn end(&mut self, parcel: &Parcel, end: End) -> bool {
+    pub fn end(&mut self, parcel: &Parcel, end: End) -> bool {
         self.come(|tx, it| {
             let which = (parcel.no, parcel.mark.as_str(), parcel.attempt);
             tx.end_parcel(it, which, end, "까닭")
@@ -108,30 +108,30 @@ impl Post {
         .unwrap()
     }
 
-    fn settle(&mut self, message: i64, how: Settle) -> Res<()> {
+    pub fn settle(&mut self, message: i64, how: Settle) -> Res<()> {
         let order = self.order;
         self.shop.db.run(&Ctx::user(self.clerk), |tx| {
             tx.settle_message("shop.order", order, message, how)
         })
     }
 
-    fn state(&mut self) -> State {
+    pub fn state(&mut self) -> State {
         let order = self.order;
         let found = self.shop.run(|tx| tx.messages("shop.order", order, 1));
         found.unwrap()[0].sending.clone().unwrap().state
     }
 
-    fn bring(&mut self, key: &str, parts: &str) -> Res<Received> {
+    pub fn bring(&mut self, key: &str, parts: &str) -> Res<Received> {
         let parts = Json::parse(parts)?;
         self.come(|tx, it| tx.receive(it, "shop.wish", key, &parts))
     }
 
-    fn count(&mut self, model: &str) -> usize {
+    pub fn count(&mut self, model: &str) -> usize {
         self.shop.run(|tx| tx.count(model, Domain::All)).unwrap()
     }
 
     /// The clock of a database stands still in tests, so time passes by moving what has a time.
-    fn wait(&mut self, minutes: i64) {
+    pub fn wait(&mut self, minutes: i64) {
         self.shop
             .run(|tx| {
                 for no in tx.search("mail.outbox", Domain::All)? {
@@ -148,7 +148,7 @@ impl Post {
     }
 }
 
-const WISH: &str = r#"{"sender":"kim@example.com","subject":"녹차","body":"열 상자"}"#;
+pub const WISH: &str = r#"{"sender":"kim@example.com","subject":"녹차","body":"열 상자"}"#;
 
 #[test]
 fn a_letter_goes_once() {
@@ -278,17 +278,10 @@ fn a_connection_does_only_what_it_is_allowed_to() {
     let mut post = post();
     post.send().unwrap();
     let mut others = |company: Option<i64>, tasks: Vec<i64>| {
-        let (connection, token) = connect(&mut post.shop, company);
+        let (connection, token) = connect_for(&mut post.shop, company, tasks);
         let ctx = post
             .shop
-            .run(|tx| {
-                tx.write(
-                    "ir.connection",
-                    &[connection],
-                    vals! { "task_ids" => tasks },
-                )?;
-                tx.connected(connection, &token)
-            })
+            .run(|tx| tx.connected(connection, &token))
             .unwrap()
             .unwrap();
         let wish = Json::parse(WISH).unwrap();
@@ -317,16 +310,7 @@ fn a_connection_does_only_what_it_is_allowed_to() {
         .unwrap();
     let tasks = post.shop.run(|tx| tx.search("ir.task", Domain::All));
     let mut others = |company, tasks: Vec<i64>| {
-        let (connection, token) = connect(&mut post.shop, company);
-        post.shop
-            .run(|tx| {
-                tx.write(
-                    "ir.connection",
-                    &[connection],
-                    vals! { "task_ids" => tasks },
-                )
-            })
-            .unwrap();
+        let (connection, token) = connect_for(&mut post.shop, company, tasks);
         let ctx = post
             .shop
             .run(|tx| tx.connected(connection, &token))

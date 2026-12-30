@@ -36,7 +36,13 @@ fn house() -> Res<House> {
 
 impl House {
     fn call(&self, path: &str, body: &str) -> (u16, Json) {
-        let response = answer(&self.app, &request(&self.token, path, body));
+        self.call_after(path, body, NOTHING)
+    }
+
+    /// As a connector that says this of what it has done.
+    fn call_after(&self, path: &str, body: &str, last: &str) -> (u16, Json) {
+        let body = after(body, last);
+        let response = answer(&self.app, &request(&self.token, path, &body));
         let text = String::from_utf8_lossy(response.body()).to_string();
         (response.status(), Json::parse(&text).unwrap_or(Json::Null))
     }
@@ -61,6 +67,16 @@ fn request(token: &str, path: &str, body: &str) -> Request {
         request.headers.add("Authorization", &value);
     }
     request
+}
+
+/// Of a connector that has done nothing yet.
+const NOTHING: &str = r#"{"out":null,"in":null}"#;
+
+fn after(body: &str, last: &str) -> String {
+    match body {
+        "{}" => format!(r#"{{"last":{last}}}"#),
+        _ => body.replacen('{', &format!(r#"{{"last":{last},"#), 1),
+    }
 }
 
 fn wish(key: &str) -> String {
@@ -115,7 +131,10 @@ fn an_administrator_changes_and_ends_the_token() -> Res<()> {
     }
     house.token = args.text("token");
     assert_eq!(house.call(TAKE, "{}").0, 200);
-    assert_eq!(answer(&house.app, &request(&old, TAKE, "{}")).status(), 401);
+    assert_eq!(
+        answer(&house.app, &request(&old, TAKE, &after("{}", NOTHING))).status(),
+        401
+    );
     house.app.run(&Ctx::admin(root), |tx| {
         tx.run_action("ir.connection", "drop_token", &[1], &vals! {})
             .map(|_| ())
@@ -160,6 +179,7 @@ fn a_demo_can_have_a_connection() -> Res<()> {
 const IN: &str = "/api/in/letters.new";
 const TAKE: &str = "/api/out/take";
 const DONE: &str = "/api/out/done";
+const COMPARE: &str = "/api/out/compare";
 
 #[test]
 fn a_letter_comes_in_and_one_goes_out() -> Res<()> {
@@ -192,7 +212,8 @@ fn a_letter_comes_in_and_one_goes_out() -> Res<()> {
 #[test]
 fn only_the_token_opens_it() -> Res<()> {
     let house = house()?;
-    let status = |token: &str| answer(&house.app, &request(token, TAKE, "{}")).status();
+    let status =
+        |token: &str| answer(&house.app, &request(token, TAKE, &after("{}", NOTHING))).status();
     let mut cut = house.token.clone();
     cut.pop();
     let zeros = format!("madang_c1_{}", "0".repeat(64));
@@ -219,7 +240,7 @@ fn guessing_a_token_gets_slow() -> Res<()> {
     let house = house()?;
     let wrong = format!("madang_c1_{}", "0".repeat(64));
     let from = |last: u8, token: &str| {
-        let mut request = request(token, TAKE, "{}");
+        let mut request = request(token, TAKE, &after("{}", NOTHING));
         request.peer = IpAddr::V4(Ipv4Addr::new(192, 0, 2, last));
         answer(&house.app, &request).status()
     };
@@ -257,8 +278,73 @@ fn what_makes_no_sense_is_refused_with_a_reason() -> Res<()> {
     Ok(())
 }
 
+/// What a connector does is in `tests/kernel/backup.rs`. This is what it hears.
+#[test]
+fn a_connector_that_knows_more_is_stopped_until_somebody_looks() -> Res<()> {
+    let house = house()?;
+    house.write_letters()?;
+    let (_, given) = house.call(TAKE, "{}");
+    let letter = &given.arr("messages")?[9];
+    let (no, mark) = (letter.int("no")?, letter.str("mark")?);
+    let out = |no: i64, attempt: i64| {
+        format!(r#"{{"out":{{"no":{no},"mark":"{mark}","attempt":{attempt}}},"in":null}}"#)
+    };
+    assert_eq!(house.call_after(TAKE, "{}", &out(no, 1)).0, 200);
+    let bodies = [
+        (IN, wish("m1")),
+        (TAKE, "{}".to_string()),
+        (DONE, end(letter, "sent")?),
+    ];
+    // Whoever says nothing of what it has done is told so at once.
+    for (path, body) in &bodies {
+        for last in [
+            "null",
+            "{}",
+            r#"{"out":null}"#,
+            r#"{"out":{"no":1},"in":null}"#,
+        ] {
+            assert_eq!(house.call_after(path, body, last).0, 422, "{path} {last}");
+        }
+        let plain = request(&house.token, path, body);
+        assert_eq!(answer(&house.app, &plain).status(), 422);
+    }
+    let compare = format!(r#"{{"sent":[{{"no":{no},"mark":"{mark}"}},{{"no":900,"mark":"x"}}]}}"#);
+    assert_eq!(house.call(COMPARE, &compare).0, 422, "it hasn't stopped");
+    let later = out(no, 2);
+    for (path, body) in &bodies {
+        let (status, told) = house.call_after(path, body, &later);
+        assert_eq!((status, told.bool("stopped")?), (409, true), "{path}");
+    }
+    assert_eq!(house.count(CASE), 1);
+    let (status, answer) = house.call(COMPARE, &compare);
+    assert_eq!((status, answer.int("missing")?), (200, 1));
+
+    let root = house.app.run(&Ctx::system(), |tx| tx.xid("base.admin"))?;
+    let told = house.app.run(&Ctx::admin(root), |tx| {
+        let log = tx.latest_history("ir.connection", 1, 10)?;
+        Ok(log.iter().map(|it| it.body.clone()).collect::<Vec<_>>())
+    })?;
+    assert!(told[0].contains("이미 간 것 1건") && told[0].contains("사건 #1"));
+    assert!(told[0].contains("여기에는 없는 것이 1건"), "{told:?}");
+    assert!(!told.concat().contains("reader"), "{told:?}");
+    let press = |who: &Ctx| {
+        house.app.run(who, |tx| {
+            tx.run_action("ir.connection", "reopen", &[1], &vals! {})
+        })
+    };
+    assert!(matches!(
+        press(&Ctx::user(house.clerk)),
+        Err(Error::Access(_))
+    ));
+    press(&Ctx::admin(root))?;
+    let (status, answer) = house.call_after(TAKE, "{}", &later);
+    assert_eq!((status, answer.arr("messages")?.len()), (200, 0));
+    Ok(())
+}
+
 fn post(to: SocketAddr, token: &str, path: &str, body: &str) -> (u16, Json) {
     let mut stream = TcpStream::connect(to).unwrap();
+    let body = after(body, NOTHING);
     let length = body.len();
     let text = format!(
         "POST {path} HTTP/1.1\r\nHost: localhost\r\nX-Madang: 1\r\nContent-Type: application/json\r\n\

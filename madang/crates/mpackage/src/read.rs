@@ -2,6 +2,7 @@
 
 mod head;
 mod model;
+mod outside;
 mod rule;
 mod screen;
 
@@ -58,6 +59,9 @@ pub struct Package {
     pub lists: Vec<ListDecl>,
     pub forms: Vec<FormDecl>,
     pub rules: Vec<RuleDecl>,
+    pub talks: Vec<TalkDecl>,
+    /// Each of them is a button among the rules too.
+    pub sends: Vec<SendDecl>,
     /// A2UI, as it stands in the file.
     pub about: String,
     /// The administrator has switched the module off. Its documents can be read, and what guards them goes on.
@@ -260,6 +264,34 @@ pub enum RuleKind {
     Button(Box<ButtonDecl>),
     Guard(Vec<String>, Vec<Said>),
     React(Vec<String>, Vec<Said>),
+    Receive(Box<ReceiveDecl>),
+}
+
+/// `receives inquiry.mail "…" -> inquiry.request`
+#[derive(Debug, Clone, Default)]
+pub struct ReceiveDecl {
+    pub name: String,
+    pub label: String,
+    pub parts: Vec<AskDecl>,
+    pub body: Vec<Said>,
+}
+
+/// `talks inquiry.request for inquiry.user`
+#[derive(Debug, Clone)]
+pub struct TalkDecl {
+    pub line: usize,
+    pub model: String,
+    pub groups: Vec<String>,
+}
+
+/// `sends inquiry.request to partner_id "…" for inquiry.user`
+#[derive(Debug, Clone)]
+pub struct SendDecl {
+    pub line: usize,
+    pub model: String,
+    /// The relation to whoever gets it.
+    pub to: String,
+    pub groups: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -311,6 +343,8 @@ pub enum Say {
     Create(String, Vec<(String, Ast)>, String),
     Call(Ast),
     Private(Vec<Said>),
+    /// The way to the address. Nobody can write it, `sends` makes it.
+    Send(Ast),
 }
 
 /// Reads what it can, of a single file or of a bundle. With faults the result is only good for finding more of them.
@@ -489,6 +523,15 @@ fn declaration(
             package
                 .rules
                 .push(rule::guard(at, line, word == "guard", faults)?);
+        }
+        "receives" => package
+            .rules
+            .push(outside::receives(at, line, names, faults)?),
+        "talks" => package.talks.push(outside::talks(at, line, names)?),
+        "sends" => {
+            let (send, button) = outside::sends(at, line, names)?;
+            package.sends.push(send);
+            package.rules.push(button);
         }
         "module" => return at.bad("module은 파일의 첫 줄에 한 번만 적습니다."),
         _ => return Err(fault(line.no, &format!("{word}: 모르는 선언입니다."))),

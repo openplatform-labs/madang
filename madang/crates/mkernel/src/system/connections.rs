@@ -46,7 +46,28 @@ pub(super) fn register(b: &mut Builder) {
             "last_seen",
             datetime("마지막으로 연결한 때").readonly().no_copy(),
         )
+        // Why it does nothing until an administrator has looked, see `Tx::check_record`.
+        .field("stopped", datetime("멈춘 때").readonly().no_copy())
+        .field("stop_reason", text("멈춘 까닭").readonly().no_copy())
+        .field("compared", datetime("기록을 견준 때").readonly().no_copy())
+        .field(
+            "keeps_record",
+            boolean("기록이 있음").groups(&[]).readonly().no_copy(),
+        )
+        .field(
+            "last_out",
+            text("마지막으로 내준 것").groups(&[]).readonly().no_copy(),
+        )
+        .field(
+            "accepted_out",
+            text("받아들인 발신 기록").groups(&[]).readonly().no_copy(),
+        )
+        .field(
+            "accepted_in",
+            text("받아들인 수신 기록").groups(&[]).readonly().no_copy(),
+        )
         .order("name, id")
+        .constraint(&["active", "company_id", "task_ids"], check_alone)
         .on_create(make_accounts)
         .on_change(&["name", "company_id"], follow)
         .permit("base.system", "cru", Domain::All)
@@ -141,6 +162,34 @@ fn follow(tx: &mut Tx, ids: &[i64]) -> Res<()> {
             "company_ids" => company.into_iter().collect::<Vec<i64>>(),
         };
         tx.write("res.users", &[user], vals)?;
+    }
+    Ok(())
+}
+
+/// Two that carry the same away could not tell what the other has sent if an old backup is put back.
+fn check_alone(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    for id in ids {
+        if !tx.flag("ir.connection", *id, "active")? {
+            continue;
+        }
+        let company = tx.link("ir.connection", *id, "company_id")?;
+        for task in tx.links("ir.connection", *id, "task_ids")? {
+            let work = tx.text("ir.task", task, "name")?;
+            if !work.starts_with("send/") {
+                continue;
+            }
+            let others = field("task_ids.name")
+                .eq(work)
+                .and(field("company_id").eq(company))
+                .and(field("id").ne(*id));
+            if let Some(other) = tx.find("ir.connection", others)? {
+                let label = tx.text("ir.task", task, "label")?;
+                let name = tx.text("ir.connection", other, "name")?;
+                return Err(Error::Invalid(format!(
+                    "'{label}'은(는) 이 회사의 '{name}' 연결이 이미 합니다. 보내는 일은 한 회사에서 연결 하나만 합니다."
+                )));
+            }
+        }
     }
     Ok(())
 }

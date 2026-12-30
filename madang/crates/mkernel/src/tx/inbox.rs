@@ -59,7 +59,7 @@ impl Tx<'_> {
             });
         }
         let was_receiving = std::mem::replace(&mut self.receiving, true);
-        let done = self.op(|tx| (receiver.run)(tx, &vals));
+        let done = self.op(|tx| tx.call_take(receiver.run, &vals));
         self.receiving = was_receiving;
         let (model, id) = done?;
         let vals = vals! {

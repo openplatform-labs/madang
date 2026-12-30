@@ -4,7 +4,7 @@ use super::Tx;
 use super::search::Query;
 use crate::def::action::Outcome;
 use crate::def::registry::CheckRule;
-use crate::def::script::{Batch, Given, Press, Start};
+use crate::def::script::{Batch, Given, Press, Start, Take};
 use crate::vals::Vals;
 use crate::value::Value;
 use mbase::{Error, Res};
@@ -41,6 +41,16 @@ impl Tx<'_> {
                 Given::Outcome(outcome) => outcome,
                 _ => Outcome::Done,
             }),
+        }
+    }
+
+    pub(super) fn call_take(&mut self, call: Take, parts: &Vals) -> Res<(String, i64)> {
+        match call {
+            Take::Function(run) => run(self, parts),
+            Take::Script(no) => match self.call_script(no, &[], parts)? {
+                Given::Document(model, id) => Ok((model, id)),
+                _ => Err(Error::Bug(format!("script {no} has made no document"))),
+            },
         }
     }
 

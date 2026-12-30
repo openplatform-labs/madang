@@ -293,4 +293,9 @@ fn a_database_is_one_of_this_computer_and_its_password_stays_out_of_the_address(
         with(&["--check-data"], &[]),
         Ok(Wish::Tend(_, Chore::Check))
     ));
+    assert!(matches!(
+        with(&["--after-restore"], &[]),
+        Ok(Wish::Tend(_, Chore::AfterRestore))
+    ));
+    assert!(with(&["--after-restore", "--check-data"], &[]).is_err());
 }

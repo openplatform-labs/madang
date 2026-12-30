@@ -6,7 +6,7 @@ mod value;
 
 use mbase::{Error, Res};
 use mkernel::script::{Call, Duty, Expr, Given, Passed, PassedRows, Script, Statement};
-use mkernel::{Cmd, Outcome, Tx, Vals, Value};
+use mkernel::{Cmd, Letter, Outcome, Tx, Vals, Value, Way};
 
 pub use review::{TABLE, cell};
 
@@ -20,6 +20,7 @@ pub fn run(tx: &mut Tx, script: &Script, ids: &[i64], args: &Vals) -> Res<Given>
         names: Vec::new(),
         args,
         is_private: false,
+        made: Vec::new(),
     };
     match &script.duty {
         Duty::Guard(body) | Duty::React(body) => {
@@ -54,6 +55,25 @@ pub fn run(tx: &mut Tx, script: &Script, ids: &[i64], args: &Vals) -> Res<Given>
                 Outcome::Notice(button.done.clone())
             }));
         }
+        Duty::Receive(receive) => {
+            run.body(tx, &receive.body)?;
+            let made = run.made.iter().find(|(model, _)| *model == receive.model);
+            let (model, id) = made
+                .cloned()
+                .ok_or_else(|| Error::Bug("nothing was made of it".to_string()))?;
+            if receive.is_letter {
+                tx.count_call()?;
+                let letter = Letter {
+                    way: Way::In,
+                    other: args.text("sender"),
+                    subject: args.text("subject"),
+                    body: args.text("body"),
+                };
+                // The account of the connection may bring a letter, and need not be able to read the document.
+                tx.sudo(|tx| tx.add_message(&model, id, &letter))?;
+            }
+            return Ok(Given::Document(model, id));
+        }
         Duty::Seed { key, values } => {
             if tx.xid(key).is_err() {
                 let values = run.values(tx, values)?;
@@ -75,6 +95,13 @@ fn refuse(text: &str) -> Error {
     Error::Invalid(text.to_string())
 }
 
+/// One address, and nothing with which a mail program would make several of it or call it by another name.
+fn is_address(text: &str) -> bool {
+    let is_odd = |it: char| it.is_whitespace() || it.is_control() || "<>,;:\"()[]\\".contains(it);
+    let (name, place) = text.split_once('@').unwrap_or_default();
+    !name.is_empty() && !place.is_empty() && !place.contains('@') && !text.contains(is_odd)
+}
+
 struct Run<'s> {
     module: &'s str,
     /// `this` first, then what `let` and `each` have named.
@@ -82,12 +109,19 @@ struct Run<'s> {
     /// The answers to a review, and what was shown in it.
     args: &'s Vals,
     is_private: bool,
+    /// What `create` has made.
+    made: Vec<(String, i64)>,
 }
 
 impl Run<'_> {
     /// Starts again with this record.
     fn about(&mut self, id: i64) {
         self.names = vec![("this".to_string(), Value::Ref(id))];
+    }
+
+    fn this(&self) -> Vec<i64> {
+        let this = self.names.first().and_then(|(_, value)| value.as_ref_id());
+        this.into_iter().collect()
     }
 
     fn body(&mut self, tx: &mut Tx, body: &[Statement]) -> Res<()> {
@@ -144,12 +178,33 @@ impl Run<'_> {
                 let values = self.values(tx, values)?;
                 tx.count_call()?;
                 let made = tx.sudo(|tx| tx.create(model, values))?;
+                self.made.push((model.clone(), made));
                 if !name.is_empty() {
                     self.names.push((name.clone(), Value::Ref(made)));
                 }
             }
             Statement::Call(call) => {
                 self.call(tx, call)?;
+            }
+            Statement::Send { model, to } => {
+                let to = match self.value(tx, to)? {
+                    Value::Text(to) => to.trim().to_string(),
+                    _ => String::new(),
+                };
+                let this = one(&self.this())?;
+                if !is_address(&to) {
+                    return Err(refuse(
+                        "받는 사람에게 적힌 이메일이 주소 하나가 아닙니다. 거래처에서 고치십시오.",
+                    ));
+                }
+                tx.count_call()?;
+                let letter = Letter {
+                    way: Way::Out,
+                    other: to,
+                    subject: self.args.text("subject"),
+                    body: self.args.text("body"),
+                };
+                tx.add_message(model, this, &letter)?;
             }
             Statement::Private(body) => {
                 self.is_private = true;

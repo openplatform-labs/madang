@@ -5,17 +5,19 @@
 use mbase::platform::log;
 use mbase::{Error, Json, Res, Zone};
 use mhttp::{Method, Request, Response};
-use mkernel::{Ctx, End, Parcel, Received, claimed_connection};
+use mkernel::{Ctx, End, Parcel, Received, Record, Sent, Tx, claimed_connection};
 use mui::App;
 
 const WRONG: &str = "토큰이 맞지 않습니다.";
 /// How many messages a connector gets at once. Each may have 64 KiB.
 const MOST: usize = 10;
+/// How many of its own list a stopped connector sends at once.
+const MOST_COMPARED: usize = 1000;
+const PATHS: [&str; 3] = ["/api/out/take", "/api/out/done", "/api/out/compare"];
 
 pub fn answer(app: &App, request: &Request) -> Response {
     let path = request.path.as_str();
-    let is_known =
-        path == "/api/out/take" || path == "/api/out/done" || path.starts_with("/api/in/");
+    let is_known = PATHS.contains(&path) || path.starts_with("/api/in/");
     if request.method != Method::Post || !is_known {
         return Response::text(404, "찾는 주소가 없습니다.\n");
     }
@@ -26,8 +28,9 @@ pub fn answer(app: &App, request: &Request) -> Response {
         Err(error) => return failed(&error),
     };
     let result = request.json().and_then(|body| match path {
-        "/api/out/take" => take(app, connection, &ctx),
+        "/api/out/take" => take(app, connection, &ctx, &body),
         "/api/out/done" => done(app, connection, &ctx, &body),
+        "/api/out/compare" => compare(app, connection, &ctx, &body),
         _ => {
             let task = path.strip_prefix("/api/in/").unwrap_or_default();
             bring(app, connection, &ctx, task, &body)
@@ -35,7 +38,15 @@ pub fn answer(app: &App, request: &Request) -> Response {
     });
     match result {
         Ok(Ok(answer)) => Response::json(200, answer.to_string()),
-        Ok(Err(text)) => refuse(409, text),
+        Ok(Err(Unfit::Here(text))) => refuse(409, text),
+        Ok(Err(Unfit::Stopped(why))) => Response::json(
+            409,
+            Json::obj(vec![
+                ("error", Json::from(why.as_str())),
+                ("stopped", Json::from(true)),
+            ])
+            .to_string(),
+        ),
         Err(Error::Invalid(text)) => refuse(422, &text),
         Err(Error::Access(text)) => refuse(403, &text),
         Err(error) => failed(&error),
@@ -61,25 +72,79 @@ fn enter(app: &App, request: &Request) -> Res<Option<(i64, Ctx)>> {
     Ok(None)
 }
 
-/// Or why it doesn't fit what is here.
-type Answer = Res<Result<Json, &'static str>>;
+/// Why something doesn't fit what is here.
+enum Unfit {
+    Here(&'static str),
+    /// The connector can do nothing until an administrator has looked, except to compare.
+    Stopped(String),
+}
+
+type Answer = Res<Result<Json, Unfit>>;
+
+/// Does something for the connector if its record fits this ledger. Both are one transaction, so that no backup can come
+/// between them, and whoever has stopped stays so.
+fn come<T, F: FnOnce(&mut Tx) -> Res<T>>(
+    app: &App,
+    connection: i64,
+    ctx: &Ctx,
+    body: &Json,
+    is_carrying: bool,
+    work: F,
+) -> Res<Result<T, Unfit>> {
+    let record = record(body).ok_or_else(|| unreadable("last"))?;
+    app.run(ctx, |tx| {
+        Ok(match tx.check_record(connection, &record, is_carrying)? {
+            Some(why) => Err(Unfit::Stopped(why)),
+            None => Ok(work(tx)?),
+        })
+    })
+}
+
+/// `{"out": {"no", "mark", "attempt"}, "in": {"task", "key"}}`, each `null` as long as there was none. Both have to be
+/// there: a connector that keeps no record would find out too late.
+fn record(body: &Json) -> Option<Record> {
+    let last = body.get("last")?;
+    let (out, received) = (last.get("out")?, last.get("in")?);
+    let out = if out.is_null() {
+        None
+    } else {
+        Some(Sent {
+            no: out.int("no").ok()?,
+            mark: out.str("mark").ok()?.to_string(),
+            attempt: out.int("attempt").ok()?,
+        })
+    };
+    let received = if received.is_null() {
+        None
+    } else {
+        let word = |name: &str| received.str(name).ok().map(|it| it.to_string());
+        Some((word("task")?, word("key")?))
+    };
+    Some(Record { out, received })
+}
 
 fn bring(app: &App, connection: i64, ctx: &Ctx, task: &str, body: &Json) -> Answer {
     let key = body.str("key").map_err(|_| unreadable("key"))?;
     let parts = body.get("parts").unwrap_or(&Json::Null);
-    Ok(
-        match app.run(ctx, |tx| tx.receive(connection, task, key, parts))? {
-            Received::Done { model, id } => Ok(Json::obj(vec![
-                ("model", Json::from(model.as_str())),
-                ("id", Json::from(id)),
-            ])),
-            Received::Different => Err("같은 키로 다른 내용이 이미 왔습니다."),
-        },
-    )
+    let received = come(app, connection, ctx, body, false, |tx| {
+        tx.receive(connection, task, key, parts)
+    })?;
+    Ok(received.and_then(|received| match received {
+        Received::Done { model, id } => Ok(Json::obj(vec![
+            ("model", Json::from(model.as_str())),
+            ("id", Json::from(id)),
+        ])),
+        Received::Different => Err(Unfit::Here("같은 키로 다른 내용이 이미 왔습니다.")),
+    }))
 }
 
-fn take(app: &App, connection: i64, ctx: &Ctx) -> Answer {
-    let parcels = app.run(ctx, |tx| tx.take_messages(connection, MOST))?;
+fn take(app: &App, connection: i64, ctx: &Ctx, body: &Json) -> Answer {
+    let parcels = match come(app, connection, ctx, body, true, |tx| {
+        tx.take_messages(connection, MOST)
+    })? {
+        Ok(parcels) => parcels,
+        Err(unfit) => return Ok(Err(unfit)),
+    };
     let mut messages = Vec::new();
     for parcel in &parcels {
         messages.push(told(parcel)?);
@@ -116,12 +181,37 @@ fn done(app: &App, connection: i64, ctx: &Ctx, body: &Json) -> Answer {
         None => "",
         Some(_) => word("reason")?,
     };
-    let is_noted = app.run(ctx, |tx| tx.end_parcel(connection, which, end, reason))?;
-    Ok(if is_noted {
-        Ok(Json::obj(vec![("no", Json::from(which.0))]))
-    } else {
-        Err("이 연결이 맡은 메시지가 아니거나 이미 끝났습니다.")
-    })
+    let is_noted = come(app, connection, ctx, body, true, |tx| {
+        tx.end_parcel(connection, which, end, reason)
+    })?;
+    Ok(is_noted.and_then(|is_noted| {
+        if is_noted {
+            Ok(Json::obj(vec![("no", Json::from(which.0))]))
+        } else {
+            Err(Unfit::Here(
+                "이 연결이 맡은 메시지가 아니거나 이미 끝났습니다.",
+            ))
+        }
+    }))
+}
+
+/// What a stopped connector has sent, from its own list.
+fn compare(app: &App, connection: i64, ctx: &Ctx, body: &Json) -> Answer {
+    let list = body.arr("sent").map_err(|_| unreadable("sent"))?;
+    if list.len() > MOST_COMPARED {
+        return Err(Error::Invalid(format!(
+            "한 번에 {MOST_COMPARED}개까지 견줍니다."
+        )));
+    }
+    let mut sent = Vec::new();
+    for one in list {
+        let no = one.int("no").map_err(|_| unreadable("sent"))?;
+        let mark = one.str("mark").map_err(|_| unreadable("sent"))?;
+        sent.push((no, mark.to_string()));
+    }
+    let missing = app.run(ctx, |tx| tx.compare_sent(connection, &sent))?;
+    let missing = i64::try_from(missing).unwrap_or(i64::MAX);
+    Ok(Ok(Json::obj(vec![("missing", Json::from(missing))])))
 }
 
 fn unreadable(name: &str) -> Error {

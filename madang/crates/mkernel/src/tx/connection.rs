@@ -63,14 +63,24 @@ impl Tx<'_> {
         })
     }
 
-    /// The names of what the connection may do that begin like this. Nobody but its own account asks.
+    /// Nobody but its own account works for a connection.
+    pub(super) fn check_own(&mut self, connection: i64) -> Res<()> {
+        let own = field("id")
+            .eq(connection)
+            .and(field("user_id").eq(self.uid));
+        match self.sudo(|tx| tx.find(MODEL, own))? {
+            Some(_) => Ok(()),
+            None => Err(Error::Access("이 연결의 계정이 아닙니다.".to_string())),
+        }
+    }
+
+    /// The names of what the connection may do that begin like this. Nothing while it has stopped.
     pub(super) fn tasks_of(&mut self, connection: i64, start: &str) -> Res<Vec<String>> {
-        let user = self.uid;
+        self.check_own(connection)?;
+        if let Some(why) = self.stopped(connection)? {
+            return Err(Error::Access(why));
+        }
         self.sudo(|tx| {
-            let own = field("id").eq(connection).and(field("user_id").eq(user));
-            if tx.find(MODEL, own)?.is_none() {
-                return Err(Error::Access("이 연결의 계정이 아닙니다.".to_string()));
-            }
             let mut names = Vec::new();
             for task in tx.links(MODEL, connection, "task_ids")? {
                 let name = tx.text("ir.task", task, "name")?;

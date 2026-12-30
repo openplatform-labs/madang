@@ -2,6 +2,7 @@
 
 use crate::config::{self, Bundle, Chore, Config, Data, Door, Wish};
 use crate::{connect, first_start, serve, standard};
+use app_hr::directory;
 use mbase::platform::{log, spawn_named};
 use mbase::{Clock, Error, Res, Zone};
 use mhttp::{Assets, Request, Server, StopFlag};
@@ -266,6 +267,17 @@ impl Program {
                 db.compare()?;
                 db.audit()?;
                 "자료가 모두 맞습니다.\n".to_string()
+            }
+            Chore::AfterRestore => {
+                let (mut db, _) = self.open_quietly(&home)?;
+                let count = db.run(&Ctx::system(), |tx| {
+                    let connections = tx.close_connections()?;
+                    Ok(connections.saturating_add(directory::drop_tokens(tx)?))
+                })?;
+                format!(
+                    "토큰 {count}개를 없앴습니다. 연결을 다시 쓰려면 관리 창구에서 토큰을 새로 만드십시오.\n\
+                     백업 뒤에 바꾼 비밀번호와 막은 계정도 옛것으로 돌아갔습니다. 사용자 목록을 확인하십시오.\n"
+                )
             }
             Chore::MoveToPostgres => {
                 // The files count until it is done, and so does what was left unfinished with them.

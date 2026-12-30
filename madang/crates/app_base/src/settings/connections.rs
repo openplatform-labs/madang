@@ -27,6 +27,11 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
                 .visible_when(field("token_made").is_set())
                 .ask("토큰을 없앨까요? 연결 프로그램이 더는 아무것도 주고받지 못합니다."),
         )
+        .action(
+            of_admin(Action::new("reopen", "다시 열기", reopen))
+                .visible_when(field("stopped").is_set())
+                .ask("연결을 다시 열까요? 이미 갔는지 모르는 것은 다시 열어도 저절로 나가지 않고, 보낸 사람이 정합니다."),
+        )
         .action(of_admin(Action::new("keep_token", "적어 두었습니다", kept)))
         .done()
 }
@@ -59,6 +64,13 @@ fn remove(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
     Ok(Outcome::Notice("토큰을 없앴습니다.".to_string()))
 }
 
+fn reopen(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
+    let id = only_one(ids)?;
+    tx.reopen_connection(id)?;
+    tx.post(MODEL, id, "연결을 다시 열었습니다.")?;
+    Ok(Outcome::Notice("연결을 다시 열었습니다.".to_string()))
+}
+
 /// The button of the dialog. There is nothing left to do.
 fn kept(_: &mut Tx, _: &[i64], _: &Vals) -> Res<Outcome> {
     Ok(Outcome::Done)
@@ -70,6 +82,7 @@ pub(super) fn admin(s: &mut Screens) {
             .stage(CONNECTIONS)
             .groups(&[SYSTEM])
             .columns(&["name", "company_id", "task_ids", "last_seen"])
+            .facet(Facet::new("stopped", "멈춤", field("stopped").is_set()))
             .facet(Facet::new("archived", "보관됨", field("active").eq(false)))
             .new_button("새 연결")
             .empty("메일처럼 바깥과 주고받는 연결 프로그램이 없습니다. 연결을 만들고 토큰을 연결 프로그램에 줍니다."),
@@ -81,6 +94,21 @@ pub(super) fn admin(s: &mut Screens) {
             .facts(&["last_seen"])
             .hide_when("new_token", field("token_made").is_empty()) // the warning has the button
             .hide("keep_token")
+            .hide_when("reopen", field("stopped").is_set()) // so has this one
+            .warning_with(
+                Tone::Bad,
+                "멈췄습니다. 연결 프로그램이 자기 기록과 아직 견주지 않았습니다. 프로그램이 도는지 먼저 보십시오.",
+                field("stopped")
+                    .is_set()
+                    .and(field("compared").is_empty()),
+                "reopen",
+            )
+            .warning_with(
+                Tone::Bad,
+                "멈췄습니다. 견준 결과를 아래의 이력에서 보고 다시 여십시오.",
+                field("stopped").is_set().and(field("compared").is_set()),
+                "reopen",
+            )
             .warning_with(
                 Tone::Info,
                 "토큰이 없어 연결 프로그램이 아직 들어올 수 없습니다.",
@@ -93,6 +121,12 @@ pub(super) fn admin(s: &mut Screens) {
                     .fields(&["name", "company_id"])
                     .item(Item::new("task_ids").wide())
                     .fields(&["last_seen", "token_made"]),
+            )
+            .section(
+                Section::new("stop", "멈춘 까닭")
+                    .when(field("stopped").is_set())
+                    .item(Item::new("stop_reason").wide())
+                    .fields(&["stopped", "compared"]),
             )
             .section(
                 Section::new("rights", "권한")

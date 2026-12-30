@@ -146,7 +146,7 @@ pub fn guard(
     })
 }
 
-fn body(lines: &[Line], faults: &mut Faults) -> Vec<Said> {
+pub(super) fn body(lines: &[Line], faults: &mut Faults) -> Vec<Said> {
     let mut found: Vec<Said> = Vec::new();
     for line in lines {
         let mut at = Cursor::new(line);

@@ -4,7 +4,7 @@ use crate::check::rule::Body;
 use crate::check::{Checker, Mode, fits};
 use crate::fault::{Faults, Got, fault};
 use crate::read::{
-    AllowDecl, FieldDecl, KindDecl, ModelDecl, Package, RuleDecl, RuleKind, SeedDecl,
+    AllowDecl, FieldDecl, KindDecl, ModelDecl, Package, RuleDecl, RuleKind, SeedDecl, SendDecl,
 };
 use crate::run::run;
 use mbase::Res;
@@ -177,7 +177,22 @@ pub fn declare(package: &Package, reg: &Registry, b: &mut Builder, faults: &mut 
                 builder = builder.restrict(letters, domain);
             }
         }
+        if let Some(talk) = package.talks.iter().find(|it| it.model == model.name) {
+            faults.rule = format!("talks {}", talk.model);
+            for group in &talk.groups {
+                faults.keep(maker.checker(Mode::Full).group(talk.line, group));
+            }
+            // What was said can still be read while the module is switched off.
+            let sends = package.sends.iter();
+            let sends = sends.filter(|it| it.model == model.name && !package.is_off);
+            let senders: Vec<&str> = sends.flat_map(|it| names(&it.groups)).collect();
+            builder = builder.talks_for(&names(&talk.groups), &senders);
+        }
         builder.done()?;
+    }
+    for send in &package.sends {
+        faults.rule = format!("sends {}", send.model);
+        faults.keep(maker.receiver_of(send));
     }
     for seed in &package.seeds {
         faults.rule = format!("seed {}", seed.name);
@@ -185,7 +200,8 @@ pub fn declare(package: &Package, reg: &Registry, b: &mut Builder, faults: &mut 
     }
     for rule in &package.rules {
         faults.rule = rule.title.clone();
-        if !(package.is_off && matches!(rule.what, RuleKind::Button(_))) {
+        let is_asked = matches!(rule.what, RuleKind::Button(_) | RuleKind::Receive(_));
+        if !(package.is_off && is_asked) {
             maker.rule(rule, b, faults)?;
         }
     }
@@ -392,6 +408,20 @@ impl<'p> Maker<'p> {
         b.seed_scripted(script);
     }
 
+    /// Whoever gets a letter is a partner that the document names.
+    fn receiver_of(&self, send: &SendDecl) -> Got<()> {
+        let sort = self
+            .checker(Mode::User)
+            .field(send.line, &send.model, &send.to)?;
+        if sort != crate::check::Sort::Link("res.partner".to_string()) {
+            return Err(fault(
+                send.line,
+                "to 뒤에는 이 문서에 적힌 거래처(res.partner)로 가는 link의 이름을 적으십시오.",
+            ));
+        }
+        Ok(())
+    }
+
     fn rule(&self, rule: &RuleDecl, b: &mut Builder, faults: &mut Faults) -> Res<()> {
         let model = rule.model.as_str();
         let is_own = self.checker(Mode::Full).has_made(model);
@@ -427,6 +457,29 @@ impl<'p> Maker<'p> {
                 b.extend(model)
                     .on_change_scripted(&names(when), script)
                     .done()
+            }
+            RuleKind::Receive(receive) => {
+                let mut checker = self.checker(Mode::User);
+                let made = checker.receive(rule.line, model, receive, faults);
+                let script = self.script(model, Duty::Receive(made), b);
+                let mut receiver = Receiver::scripted(&receive.name, &receive.label, script);
+                for part in &receive.parts {
+                    let kind = match part.kind {
+                        KindDecl::Multiline => PartKind::Text,
+                        KindDecl::YesNo => PartKind::YesNo,
+                        KindDecl::Integer => PartKind::Whole,
+                        KindDecl::Number(_) => PartKind::Number,
+                        KindDecl::Date => PartKind::Day,
+                        _ => PartKind::Line,
+                    };
+                    receiver = if part.is_required {
+                        receiver.required(&part.name, kind)
+                    } else {
+                        receiver.part(&part.name, kind)
+                    };
+                }
+                b.receive(receiver);
+                Ok(())
             }
             RuleKind::Button(button) => {
                 for group in &button.groups {

@@ -66,6 +66,14 @@ fn stuck_letters(tx: &mut Tx) -> Res<Option<StatValue>> {
     if !tx.may("ir.connection", Access::Update)? {
         return Ok(None);
     }
+    let stopped = tx.count("ir.connection", field("stopped").is_set())?;
+    if stopped > 0 {
+        return step(
+            &format!("연결 {stopped}개가 멈춤"),
+            "까닭을 보고 다시 여십시오.",
+            "list/ir.connection",
+        );
+    }
     let (waiting, undecided) = tx.stuck_messages()?;
     if waiting > 0 {
         return step(

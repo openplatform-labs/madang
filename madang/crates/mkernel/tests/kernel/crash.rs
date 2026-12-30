@@ -63,6 +63,32 @@ impl Folder {
     }
 }
 
+/// The records as they were at some moment.
+pub enum Backup {
+    Files(Vec<u8>, Vec<u8>),
+    Base(Box<Base>),
+}
+
+impl Folder {
+    /// While nobody has it open.
+    pub fn back_up(&mut self) -> Backup {
+        match &mut self.1 {
+            Some(base) => Backup::Base(Box::new(base.twin().unwrap())),
+            None => {
+                let (snapshot, wal) = self.bytes();
+                Backup::Files(snapshot, wal)
+            }
+        }
+    }
+
+    pub fn put_back(&mut self, backup: Backup) {
+        match backup {
+            Backup::Files(snapshot, wal) => self.put(&snapshot, &wal),
+            Backup::Base(base) => self.1 = Some(*base),
+        }
+    }
+}
+
 impl Drop for Folder {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);

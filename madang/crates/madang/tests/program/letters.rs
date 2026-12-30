@@ -75,5 +75,35 @@ pub fn load(tx: &mut Tx) -> Res<String> {
         "ir.connection",
         vals! { "name" => "우체국", "task_ids" => tasks },
     )?;
+    // A rule of a module file that looks for something finds what the account may read. An administrator chooses this.
+    let mut groups = Vec::new();
+    for group in tx.search("res.groups", Domain::All)? {
+        if tx.text("res.groups", group, "code")?.ends_with(".user") {
+            groups.push(group);
+        }
+    }
+    let account = tx.link("ir.connection", connection, "user_id")?;
+    let account = account.ok_or_else(|| Error::Bug("no account".to_string()))?;
+    tx.write(
+        "res.users",
+        &[account],
+        vals! { "group_ids" => groups.clone() },
+    )?;
+    // The groups of a module are nobody's at first, not even the administrator's.
+    for user in tx.search("res.users", field("login").eq("admin"))? {
+        let mut all = tx.links("res.users", user, "group_ids")?;
+        all.extend(
+            groups
+                .iter()
+                .filter(|group| !all.contains(group))
+                .copied()
+                .collect::<Vec<_>>(),
+        );
+        tx.write("res.users", &[user], vals! { "group_ids" => all })?;
+    }
+    tx.create(
+        "res.partner",
+        vals! { "name" => "김손님", "email" => "kim@example.com" },
+    )?;
     tx.new_token(connection)
 }
