@@ -4,6 +4,7 @@
 mod checkpoint;
 mod device;
 mod frame;
+mod postgres;
 mod raw;
 mod schema;
 mod snapshot;
@@ -21,6 +22,7 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 pub use checkpoint::Twin;
 pub use device::Fault;
+pub(crate) use postgres::{Kept, Postgres};
 pub(crate) use wal::{Change, Commit};
 
 const SNAPSHOT: &str = "snapshot";

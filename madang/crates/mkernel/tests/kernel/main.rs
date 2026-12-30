@@ -35,6 +35,8 @@ mod numbers;
 #[cfg(test)]
 mod oldfiles;
 #[cfg(test)]
+mod postgres;
+#[cfg(test)]
 mod private;
 #[cfg(test)]
 mod random;

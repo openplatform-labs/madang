@@ -166,7 +166,7 @@ fn a_decimal_shows_the_digits_that_it_has() -> Res<()> {
         .field("discount", decimal("할인율").digits(2))
         .done()?;
     let clock = mbase::Clock::fixed(mbase::DateTime::from_secs(0)?);
-    let mut db = Db::in_memory(b.build()?, clock)?;
+    let mut db = Db::for_tests(b.build()?, clock)?;
     db.run(&Ctx::system(), |tx| {
         for (typed, weight, discount) in [
             ("12000", "12,000", "12,000"),

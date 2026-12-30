@@ -128,7 +128,7 @@ fn a_session_ends_after_a_while_without_use() -> Res<()> {
     let start = DateTime::from_secs(1_798_070_400)?;
     let clock = Clock::fixed(start);
     let (registry, views) = mui::declare(&[crate::office::OFFICE])?;
-    let db = Db::in_memory(registry, Clock::fixed(start))?;
+    let db = Db::for_tests(registry, Clock::fixed(start))?;
     let rules = Rules {
         sessions: SessionRules {
             idle_secs: 0,
@@ -225,7 +225,7 @@ fn a_request_that_comes_twice_at_the_same_time_acts_once() -> Res<()> {
 fn slow_app(modules: &[Module], max_hashing: usize) -> Res<App> {
     let now = DateTime::from_secs(1_798_070_400)?;
     let (registry, views) = mui::declare(modules)?;
-    let db = Db::in_memory(registry, Clock::fixed(now))?;
+    let db = Db::for_tests(registry, Clock::fixed(now))?;
     let rules = Rules {
         hash_rounds: 30_000,
         max_hashing,
@@ -390,7 +390,7 @@ fn only_an_administrator_is_shown_the_way_to_the_other_channel() -> Res<()> {
         hash_rounds: HASH_ROUNDS,
         ..Rules::default()
     };
-    let app = App::new(Db::in_memory(registry, clock())?, channels, clock(), rules);
+    let app = App::new(Db::for_tests(registry, clock())?, channels, clock(), rules);
     let admin = app.admin();
     let root = user(&app, "root", &["base.system", "office.clerk"])?;
     let clerk = user(&app, "clerk", &["office.clerk"])?;

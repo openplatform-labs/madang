@@ -73,7 +73,7 @@ fn only_the_same_work_keeps_its_ties() -> Res<()> {
         .field("order_line", integer("주문 줄").carried())
         .done()?;
     let clock = Clock::fixed(DateTime::from_secs(1_798_070_400)?);
-    let mut db = Db::in_memory(b.build()?, clock)?;
+    let mut db = Db::for_tests(b.build()?, clock)?;
     db.run(&Ctx::system(), |tx| {
         let part = Cmd::Create(vals! { "order_line" => 7 });
         let vals = vals! { "name" => "책", "order" => "S1", "part_ids" => vec![part] };

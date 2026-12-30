@@ -15,7 +15,7 @@ fn double(tx: &mut Tx, ids: &[i64]) -> Res<()> {
 
 /// Files with one order of 3,000.
 fn filled(name: &str) -> Folder {
-    let folder = Folder::new(name);
+    let folder = Folder::either(name);
     let mut shop = fill(folder.open(builder().unwrap()).unwrap()).unwrap();
     let tea = shop.tea;
     shop.order(&[(tea, 2)]).unwrap();
@@ -200,7 +200,7 @@ fn a_program_that_can_not_start_leaves_the_files_alone() {
 /// The history was written when names were for everybody, and doesn't say which records they belonged to.
 #[test]
 fn old_names_become_private_too() {
-    let folder = Folder::new("private");
+    let folder = Folder::either("private");
     let mut shop = fill(folder.open(builder().unwrap()).unwrap()).unwrap();
     let (lee, tea) = (shop.lee, shop.tea);
     let id = shop.order(&[(tea, 1)]).unwrap();

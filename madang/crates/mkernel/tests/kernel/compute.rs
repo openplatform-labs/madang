@@ -547,7 +547,7 @@ fn houses() -> Res<Db> {
                 .editable(),
         )
         .done()?;
-    Ok(open(b)?.db)
+    Db::for_tests(b.build()?, crate::shop::clock())
 }
 
 #[test]

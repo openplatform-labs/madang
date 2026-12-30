@@ -17,7 +17,7 @@ pub fn open(modules: &[Module]) -> Res<Db> {
     for known in modules {
         (known.models)(&mut builder)?;
     }
-    Db::in_memory(builder.build()?, Clock::fixed(DateTime::from_secs(NOW)?))
+    Db::for_tests(builder.build()?, Clock::fixed(DateTime::from_secs(NOW)?))
 }
 
 /// Without orders.

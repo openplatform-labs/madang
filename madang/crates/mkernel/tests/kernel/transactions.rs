@@ -195,6 +195,7 @@ fn after_a_transaction_that_was_cut_off_nothing_runs() {
     // Even less may it get into a snapshot.
     assert!(refused(shop.db.checkpoint()).starts_with("bug:"));
     assert!(refused(shop.db.audit()).starts_with("bug:"));
+    shop.is_lost = true;
 }
 
 fn note_new(tx: &mut Tx, ids: &[i64]) -> Res<()> {

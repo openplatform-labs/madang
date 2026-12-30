@@ -502,7 +502,7 @@ fn compare_all(tx: &mut Tx, dice: &mut Dice, domain: &Domain, sees_all: bool) ->
 
 fn play(seed: u64, rounds: usize) {
     let mut dice = Dice::new(seed);
-    let mut db = Db::in_memory(builder().unwrap().build().unwrap(), clock()).unwrap();
+    let mut db = Db::for_tests(builder().unwrap().build().unwrap(), clock()).unwrap();
     let clerk = db
         .run(&Ctx::system(), |tx| {
             fill(tx, &mut dice)?;
@@ -542,7 +542,7 @@ fn the_quick_ways_find_what_the_slow_way_finds() {
 /// The last search is kept for the next one, but not over a change or for somebody else.
 #[test]
 fn the_same_search_looks_again_after_a_change() {
-    let mut db = Db::in_memory(builder().unwrap().build().unwrap(), clock()).unwrap();
+    let mut db = Db::for_tests(builder().unwrap().build().unwrap(), clock()).unwrap();
     db.run(&Ctx::system(), |tx| {
         let secret = tx.create("way.tag", vals! { "name" => "가", "is_secret" => true })?;
         tx.create("way.tag", vals! { "name" => "가" })?;

@@ -22,7 +22,7 @@ pub fn with(module: fn(&mut Builder) -> Res<()>) -> Res<Db> {
         (known.models)(&mut builder)?;
     }
     module(&mut builder)?;
-    Db::in_memory(builder.build()?, Clock::fixed(DateTime::from_secs(NOW)?))
+    Db::for_tests(builder.build()?, Clock::fixed(DateTime::from_secs(NOW)?))
 }
 
 /// Does something as the program on an empty database, and then looks whether everything still fits together.

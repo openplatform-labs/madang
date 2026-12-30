@@ -20,7 +20,7 @@ pub fn with(module: fn(&mut Builder) -> Res<()>) -> Res<Db> {
     let mut builder = Builder::new();
     (MODULE.models)(&mut builder)?;
     module(&mut builder)?;
-    Db::in_memory(builder.build()?, Clock::fixed(DateTime::from_secs(NOW)?))
+    Db::for_tests(builder.build()?, Clock::fixed(DateTime::from_secs(NOW)?))
 }
 
 /// The program with the demo.

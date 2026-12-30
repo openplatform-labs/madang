@@ -29,10 +29,19 @@ pub struct Firm {
     now: i64,
 }
 
+/// Whatever a story did, PostgreSQL has the same as the memory.
+impl Drop for Firm {
+    fn drop(&mut self) {
+        if !std::thread::panicking() {
+            self.db.compare().unwrap();
+        }
+    }
+}
+
 impl Firm {
     pub fn open() -> Res<Firm> {
         let (registry, views) = declare(standard::MODULES)?;
-        let mut db = Db::in_memory(registry, Clock::fixed(DateTime::from_secs(NOW)?))?;
+        let mut db = Db::for_tests(registry, Clock::fixed(DateTime::from_secs(NOW)?))?;
         db.run(&Ctx::system(), standard::load_demo)?;
         Ok(Firm {
             db,

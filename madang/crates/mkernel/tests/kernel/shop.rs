@@ -368,6 +368,8 @@ pub fn clock() -> Clock {
 /// What a test starts with.
 pub struct Shop {
     pub db: Db,
+    /// To be set when a test has made it unusable.
+    pub is_lost: bool,
     pub won: i64,
     pub kim: i64,
     pub lee: i64,
@@ -376,7 +378,7 @@ pub struct Shop {
 }
 
 pub fn open(b: Builder) -> Res<Shop> {
-    fill(Db::in_memory(b.build()?, clock())?)
+    fill(Db::for_tests(b.build()?, clock())?)
 }
 
 pub fn fill(mut db: Db) -> Res<Shop> {
@@ -397,12 +399,22 @@ pub fn fill(mut db: Db) -> Res<Shop> {
     let (won, kim, lee, tea, cup) = ids;
     Ok(Shop {
         db,
+        is_lost: false,
         won,
         kim,
         lee,
         tea,
         cup,
     })
+}
+
+/// Whatever a test did, PostgreSQL has the same as the memory.
+impl Drop for Shop {
+    fn drop(&mut self) {
+        if !self.is_lost && !std::thread::panicking() {
+            self.db.compare().unwrap();
+        }
+    }
 }
 
 impl Shop {

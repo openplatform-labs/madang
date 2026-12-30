@@ -35,7 +35,7 @@ pub fn open_with(registry: Registry, views: Channels, folder: Option<&Path>) -> 
     let now = DateTime::from_secs(NOW)?;
     let db = match folder {
         Some(folder) => Db::open(folder, registry, Clock::fixed(now))?,
-        None => Db::in_memory(registry, Clock::fixed(now))?,
+        None => Db::for_tests(registry, Clock::fixed(now))?,
     };
     let rules = Rules {
         hash_rounds: HASH_ROUNDS,

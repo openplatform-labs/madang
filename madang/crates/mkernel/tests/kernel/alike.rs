@@ -218,7 +218,7 @@ fn values_that_look_alike_are_told_apart() {
 
 #[test]
 fn a_unique_key_refuses_only_the_same_values() {
-    let mut db = Db::in_memory(builder().unwrap().build().unwrap(), crate::shop::clock()).unwrap();
+    let mut db = Db::for_tests(builder().unwrap().build().unwrap(), crate::shop::clock()).unwrap();
     let mut add = |word: &str| {
         db.run(&Ctx::system(), |tx| {
             tx.create("two.key", vals! { "word" => word })
@@ -242,7 +242,7 @@ fn a_unique_key_refuses_only_the_same_values() {
 /// More records than fit into one piece of an index, added and taken out in different orders.
 #[test]
 fn an_index_grows_and_shrinks() {
-    let mut db = Db::in_memory(builder().unwrap().build().unwrap(), crate::shop::clock()).unwrap();
+    let mut db = Db::for_tests(builder().unwrap().build().unwrap(), crate::shop::clock()).unwrap();
     let mut dice = Dice::new(7);
     let count = |tx: &mut Tx, number: i32| tx.count("two.item", field("number").eq(number));
     let ids = db

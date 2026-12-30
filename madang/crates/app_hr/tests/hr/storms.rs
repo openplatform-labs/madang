@@ -13,7 +13,7 @@ fn open() -> Res<Db> {
     app_base::register(&mut b)?;
     app_hr::register(&mut b)?;
     let now = DateTime::from_secs(1_798_070_400)?;
-    Db::in_memory(b.build()?, Clock::fixed(now))
+    Db::for_tests(b.build()?, Clock::fixed(now))
 }
 
 /// A directory with one group for rights, and four people with accounts whom it doesn't know.

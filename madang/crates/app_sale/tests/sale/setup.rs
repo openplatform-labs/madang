@@ -60,7 +60,7 @@ pub fn open(days: i64) -> Res<Db> {
     }
     let now = NOW.saturating_add(days.saturating_mul(86_400));
     let clock = Clock::fixed(DateTime::from_secs(now)?);
-    Db::in_memory(builder.build()?, clock)
+    Db::for_tests(builder.build()?, clock)
 }
 
 /// The program without its screens.

@@ -19,7 +19,7 @@ const DAY: i64 = 24 * 60 * 60;
 fn company(days: i64) -> Res<(Db, Views)> {
     let (registry, views) = declare(standard::MODULES)?;
     let now = NOW.saturating_add(days.saturating_mul(DAY));
-    let mut db = Db::in_memory(registry, Clock::fixed(DateTime::from_secs(now)?))?;
+    let mut db = Db::for_tests(registry, Clock::fixed(DateTime::from_secs(now)?))?;
     db.run(&Ctx::system(), standard::load_demo)?;
     Ok((db, views.office))
 }

@@ -27,7 +27,7 @@ impl Desk {
     fn new(currency: &str) -> Res<Desk> {
         let (registry, views) = declare(standard::MODULES)?;
         let clock = Clock::fixed(DateTime::from_secs(1_798_070_400)?);
-        let mut db = Db::in_memory(registry, clock)?;
+        let mut db = Db::for_tests(registry, clock)?;
         db.run(&Ctx::system(), |tx| {
             let currency = tx.xid(&format!("base.currency/{currency}"))?;
             tx.set("res.currency", currency, "active", true)?;

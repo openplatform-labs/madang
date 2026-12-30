@@ -65,4 +65,4 @@ if [ ${#failed[@]} -gt 0 ]; then
     echo "check-all: FAILED: ${failed[*]}"
     exit 1
 fi
-echo "check-all: all passed"
+echo "check-all: all passed. Nothing was tested with PostgreSQL, that is tools/postgres-tests.sh."

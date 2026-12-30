@@ -90,6 +90,12 @@ impl Kind {
             {
                 Value::Null
             }
+            // PostgreSQL can't keep it.
+            (Kind::Text | Kind::LongText, Value::Text(text)) if text.contains('\0') => {
+                return Err(Error::Invalid(
+                    "글에 쓸 수 없는 문자가 있습니다.".to_string(),
+                ));
+            }
             (Kind::Text | Kind::LongText, Value::Text(text)) => Value::Text(text),
             (Kind::Choice(options), Value::Text(key)) => {
                 if !options.iter().any(|(known, _)| *known == key) {

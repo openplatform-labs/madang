@@ -21,7 +21,7 @@ pub fn with(module: fn(&mut Builder) -> Res<()>) -> Res<Db> {
         (known.models)(&mut builder)?;
     }
     module(&mut builder)?;
-    Db::in_memory(builder.build()?, Clock::fixed(DateTime::from_secs(NOW)?))
+    Db::for_tests(builder.build()?, Clock::fixed(DateTime::from_secs(NOW)?))
 }
 
 /// The program without a browser: its data and its reports.
@@ -34,7 +34,7 @@ impl Office {
     pub fn new() -> Res<Office> {
         let (registry, views) = declare(MODULES)?;
         let clock = Clock::fixed(DateTime::from_secs(NOW)?);
-        let db = Db::in_memory(registry, clock)?;
+        let db = Db::for_tests(registry, clock)?;
         Ok(Office {
             db,
             views: views.office,

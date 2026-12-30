@@ -19,7 +19,8 @@ madang/
     ledger_core/  증명 대상 순수 함수. src/lib.rt(계약) + rustc/lib.rs(쌍둥이). 의존성 없음
     mbase/        오류, Dec, 날짜, JSON, 암호, 텍스트, platform(잠금·스레드·시계)
     mcalc/        반올림 배분, 세금, 지급 조건, 단위 환산, 가격 규칙 (순수 함수)
-    mkernel/      모델 등록부, 저장소+WAL, 트랜잭션, 도메인, 권한, 재계산, 초안
+    mpg/          PostgreSQL과 말하는 통신 코드 (`docs/POSTGRES.md`)
+    mkernel/      모델 등록부, 저장소+WAL(또는 PostgreSQL), 트랜잭션, 도메인, 권한, 재계산, 초안
     mhttp/        HTTP/1.1 서버, 세션, 정적 파일
     mui/          화면 기술자 → A2UI 메시지, 행동(action) 분배
     app_base/     사용자·그룹·회사·통화·국가·거래처·단위·상품·가격표
@@ -33,7 +34,7 @@ madang/
   tools/          subset 검사, Rattle 프런트엔드 검사, 쌍둥이 검사, 실행 스크립트
 ```
 
-의존 방향: `ledger_core ← mcalc`, `mbase ← 모두`, `mkernel ← mui ← app_*`, `app_base ← app_hr, app_stock, app_account, app_crm ← app_sale, app_purchase, app_valuation ← mprogram ← madang`, `mui ← mpackage ← mprogram`. 밖의 프로그램은 `madang` 대신 `mprogram`에 붙는다(`extensions/`). 거꾸로 부르지 않는다. 아래 모듈이 위 모듈의 일을 알아야 하면 kernel의 확장(`extend`)과 hook으로 푼다.
+의존 방향: `ledger_core ← mcalc`, `mbase ← 모두`, `mpg ← mkernel`, `mkernel ← mui ← app_*`, `app_base ← app_hr, app_stock, app_account, app_crm ← app_sale, app_purchase, app_valuation ← mprogram ← madang`, `mui ← mpackage ← mprogram`. 밖의 프로그램은 `madang` 대신 `mprogram`에 붙는다(`extensions/`). 거꾸로 부르지 않는다. 아래 모듈이 위 모듈의 일을 알아야 하면 kernel의 확장(`extend`)과 hook으로 푼다.
 
 ## 3. 코딩 규칙
 
@@ -168,6 +169,7 @@ JSON Schema는 `web/src/catalog.json`이고 `web/tools/`의 정의에서 만든�
 | 무엇 | 어떻게 |
 |---|---|
 | 업무 규칙 | cargo test. 분석 문서의 invariant마다 시험 하나 이상 |
+| PostgreSQL 저장소 | `tools/postgres-tests.sh`: 커널과 업무의 시험을 PostgreSQL에서 한 번 더, 그리고 연결 끊기와 서버 죽이기 |
 | 부분집합 준수 | clippy + `tools/subset_lint.py` |
 | Rattle 이름·타입 | `tools/rattle-check.sh` (reference front end) |
 | Rattle 실제 컴파일 | x86-64 Linux 서버에서 모든 crate의 시험과 실행 파일을 증명 없이 컴파일하고, 그 실행 파일로 같은 종단 시험 (`tools/rattle-remote.sh`) |

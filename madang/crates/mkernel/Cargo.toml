@@ -11,3 +11,4 @@ workspace = true
 
 [dependencies]
 mbase = { path = "../mbase" }
+mpg = { path = "../mpg" }

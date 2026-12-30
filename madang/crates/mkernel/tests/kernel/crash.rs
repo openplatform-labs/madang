@@ -3,21 +3,32 @@
 use crate::shop::{Shop, builder, clock, fill, line, refused};
 use mbase::Res;
 use mkernel::*;
+use mpg::testing::{Base, is_asked};
 use std::fs;
 use std::path::{Path, PathBuf};
 
 /// A folder for one test, which goes away at its end.
-pub struct Folder(PathBuf);
+pub struct Folder(PathBuf, Option<Base>);
 
 impl Folder {
     pub fn new(name: &str) -> Folder {
         let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("mkernel-{name}"));
         let _ = fs::remove_dir_all(&path);
         fs::create_dir_all(&path).unwrap();
-        Folder(path)
+        Folder(path, None)
+    }
+
+    /// The same, or an empty database in PostgreSQL if the tests are run for that.
+    pub fn either(name: &str) -> Folder {
+        let mut folder = Folder::new(name);
+        folder.1 = is_asked().then(|| Base::new().unwrap());
+        folder
     }
 
     pub fn open(&self, builder: Builder) -> Res<Db> {
+        if let Some(base) = &self.1 {
+            return Db::open_in_postgres(base.place.clone(), builder.build()?, clock());
+        }
         Db::open(&self.0, builder.build()?, clock())
     }
 
@@ -30,6 +41,9 @@ impl Folder {
     }
 
     pub fn bytes(&self) -> (Vec<u8>, Vec<u8>) {
+        if let Some(base) = &self.1 {
+            return (contents(base), Vec::new());
+        }
         (
             fs::read(self.file("snapshot")).unwrap(),
             fs::read(self.file("wal")).unwrap(),
@@ -49,6 +63,24 @@ impl Drop for Folder {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+/// All tables with their columns, but not who has them.
+fn contents(base: &Base) -> Vec<u8> {
+    let mut client = mpg::Client::connect(&base.place).unwrap();
+    let tables = "select table_schema || '.\"' || table_name || '\"' from information_schema.tables \
+                  where table_schema like 'madang%' and table_name <> 'state' order by 1";
+    let mut all = String::new();
+    for row in client.simple(tables).unwrap() {
+        let table = row[0].clone().unwrap();
+        let rows = client.simple(&format!(
+            "select to_json(t) from {table} t order by 1::text"
+        ));
+        all.push_str(&format!("{table} {:?}\n", rows.unwrap()));
+    }
+    let commits = client.simple("select commits from madang_meta.state");
+    all.push_str(&format!("{:?}", commits.unwrap()));
+    all.into_bytes()
 }
 
 pub fn dump(db: &mut Db) -> String {
