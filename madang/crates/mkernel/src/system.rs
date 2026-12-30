@@ -27,6 +27,7 @@ pub(crate) fn register(b: &mut Builder) {
     register_sequences(b);
     register_records(b);
     register_history(b);
+    register_messages(b);
 }
 
 fn register_people(b: &mut Builder) {
@@ -185,6 +186,26 @@ fn register_history(b: &mut Builder) {
         .end();
 }
 
+/// What is said with people outside. A model of its own, so that a note can't become a letter by one wrong value.
+fn register_messages(b: &mut Builder) {
+    let ways = [("in", "받음"), ("out", "보냄")];
+    b.model("mail.message", "바깥 대화")
+        .field("model", text("모델").required())
+        .field("res_id", integer("번호").required().indexed())
+        .field("company_id", many2one("회사", "res.company").required())
+        .field("way", choice("방향", &ways).required())
+        .field("sender", text("보낸 사람"))
+        .field("receiver", text("받는 사람"))
+        .field("subject", text("제목"))
+        .field("body", multiline("내용"))
+        .field("user_id", many2one("사용자", "res.users"))
+        .field("date", datetime("때").required())
+        .order("id desc")
+        .private_names()
+        .closed()
+        .end();
+}
+
 fn check_zone(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     for id in ids {
         Zone::parse(&tx.text("res.company", *id, "zone")?)?;
@@ -210,6 +231,11 @@ fn check_model(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         let model = tx.text("ir.access", *id, "model")?;
         if !tx.registry().has_model(&model) {
             return Err(Error::Invalid(format!("{model} 모델이 없습니다.")));
+        }
+        if tx.registry().is_closed(&model) {
+            return Err(Error::Invalid(
+                "바깥 대화의 권한은 문서마다 정해져 있어 여기서 줄 수 없습니다.".to_string(),
+            ));
         }
     }
     Ok(())

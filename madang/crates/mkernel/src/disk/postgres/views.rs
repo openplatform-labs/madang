@@ -1,4 +1,5 @@
-//! Views for whoever reads with SQL. What nobody is shown, such as the hash of a password, isn't in them. Apart from that
+//! Views for whoever reads with SQL. What nobody is shown, such as the hash of a password, isn't in them, and
+//! neither is what is said with people outside. Apart from that
 //! they know nothing of the rights in Madang.
 
 use super::shape::{cell, quoted, table};
@@ -44,8 +45,12 @@ pub(super) fn around<F: FnOnce(&mut Client) -> Res<()>>(
 pub(super) fn of(reg: &Registry, schema: &Schema) -> Res<Vec<(String, String)>> {
     let mut views = Vec::new();
     for (number, model) in schema.models.iter().enumerate() {
+        let def = reg.model_def(ModelNo(number))?;
+        if def.closed {
+            continue;
+        }
         let mut columns = Vec::new();
-        let slots = &reg.model_def(ModelNo(number))?.slots;
+        let slots = &def.slots;
         for (field, (name, _)) in slots.iter().zip(&model.fields) {
             let groups = &reg.def(*field)?.groups;
             if !groups.as_ref().is_some_and(|groups| groups.is_empty()) {

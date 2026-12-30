@@ -149,6 +149,9 @@ impl Linker {
             if rule.letters.is_empty() || !rule.letters.chars().all(known) {
                 self.problem(&rule.key, "권한은 c, r, u, d로 씁니다.");
             }
+            if self.reg.is_closed(&rule.model) {
+                self.problem(&rule.key, "닫힌 모델에는 권한을 줄 수 없습니다.");
+            }
             if let Some(model) = self.reg.names.get(&rule.model).copied() {
                 let result = self.check_domain(Place { model, this: None }, &rule.domain);
                 self.keep(&rule.key, result);
@@ -213,7 +216,9 @@ impl Linker {
             return;
         };
         let (name, actions) = (def.name.clone(), def.actions.clone());
-        for group in def.history_groups.clone() {
+        let talks = def.talks.clone().into_iter();
+        let talking = talks.flat_map(|talks| [talks.readers, talks.senders].concat());
+        for group in def.history_groups.clone().into_iter().chain(talking) {
             if !groups.contains_key(&group) {
                 self.problem(&name, &format!("{group} 그룹이 없습니다."));
             }

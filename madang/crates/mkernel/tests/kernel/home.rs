@@ -223,6 +223,8 @@ fn who_only_reads_sees_no_secrets_and_changes_nothing() {
         "select password from madang_read.\"res.users\"",
         "select password from madang.\"res.users\"",
         "select value from madang_read.\"ir.setting\"",
+        "select subject from madang_read.\"mail.message\"",
+        "select subject from madang.\"mail.message\"",
         "select * from madang_meta.state",
         "update madang_read.\"res.users\" set login = 'x'",
         "delete from madang_read.\"res.users\"",
@@ -245,6 +247,9 @@ fn who_only_reads_sees_no_secrets_and_changes_nothing() {
         .simple("select \"new\" from madang_read.\"mail.log.change\"")
         .unwrap();
     assert!(!format!("{changes:?}").contains("s3cret"));
+    let views = "select count(*)::text from pg_views where schemaname = 'madang_read' and viewname like 'mail.%'";
+    let views = base.client.simple(views).unwrap();
+    assert_eq!(views, [[Some("2".to_string())]]);
     drop(db);
 
     // A view that has to change is made again, and may still be read.

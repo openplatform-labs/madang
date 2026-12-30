@@ -6,7 +6,7 @@ use super::kind::Kind;
 use super::offer::Offer;
 use super::rules::{GroupSpec, RuleSpec, Sequence};
 use super::script::{Batch, Court, Script, Source, Start};
-use super::spec::{BatchFn, InverseFn, RecordFn};
+use super::spec::{BatchFn, InverseFn, RecordFn, Talks};
 use crate::domain::Domain;
 use mbase::{Error, Res};
 use std::collections::{BTreeMap, BTreeSet};
@@ -51,6 +51,10 @@ pub struct ModelDef {
     pub(crate) history_groups: Vec<String>,
     /// See `ModelBuilder::private_names`.
     pub(crate) private_names: bool,
+    /// See `ModelBuilder::closed`.
+    pub(crate) closed: bool,
+    /// See `ModelBuilder::talks_for`.
+    pub(crate) talks: Option<Talks>,
     pub actions: Vec<Action>,
     pub(crate) no: ModelNo,
     pub(crate) names: BTreeMap<String, FieldNo>,
@@ -245,6 +249,11 @@ impl Registry {
 
     pub fn is_secret_model(&self, model: &str) -> bool {
         self.secrets.contains(&(model.to_string(), String::new()))
+    }
+
+    /// Whether only the kernel itself reads and writes the records, see `ModelBuilder::closed`.
+    pub fn is_closed(&self, model: &str) -> bool {
+        self.model(model).is_ok_and(|model| model.closed)
     }
 
     pub fn models(&self) -> &[ModelDef] {

@@ -147,3 +147,29 @@ fn a_record_is_not_called_like_one_with_a_private_name() {
     let all = faults(&[&text.replace("  title product_id\n", "  title lead_id\n")]);
     assert!(all.contains("이름을 아무에게나"), "{all}");
 }
+
+/// What is said with people outside is not for a module's rules, whatever its head asks for.
+#[test]
+fn messages_with_people_outside_are_closed_to_files() {
+    for (old, new) in [
+        (
+            "  reads stock.warehouse: company_id\n",
+            "  reads stock.warehouse: company_id\n  reads mail.message: body\n",
+        ),
+        (
+            "  extends stock.location, ",
+            "  extends mail.message, stock.location, ",
+        ),
+        (
+            "  seeds stock.location, ",
+            "  seeds mail.message, stock.location, ",
+        ),
+        (
+            "  opens account.account\n",
+            "  opens account.account, mail.message\n",
+        ),
+    ] {
+        let all = wrong(old, new);
+        assert!(all.contains("쓸 수 없는 모델"), "{new}: {all}");
+    }
+}

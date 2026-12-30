@@ -136,7 +136,7 @@ impl Tx<'_> {
         }))
     }
 
-    fn check_present(&mut self, model: &ModelDef, id: i64) -> Res<()> {
+    pub(super) fn check_present(&mut self, model: &ModelDef, id: i64) -> Res<()> {
         if !self.has_row(model.no, id)? {
             return Err(super::change::no_record(model, id));
         }
@@ -197,7 +197,7 @@ fn difference(def: &FieldDef, old: String, new: String) -> Option<LogChange> {
     (old != new).then_some(LogChange { label, old, new })
 }
 
-fn of_record(model: &ModelDef, id: i64) -> Domain {
+pub(super) fn of_record(model: &ModelDef, id: i64) -> Domain {
     field("res_id")
         .eq(id)
         .and(field("model").eq(model.name.as_str()))

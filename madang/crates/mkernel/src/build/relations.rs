@@ -41,6 +41,11 @@ impl Linker {
             _ => return Ok(()),
         };
         let target = self.model_named(to)?;
+        if self.reg.model_def(target)?.closed && !self.reg.model_def(def.model)?.closed {
+            return Err(Error::Bug(format!(
+                "{to}은(는) 닫힌 모델이라 연결할 수 없습니다."
+            )));
+        }
         self.change_field(no, |def| def.target = Some(target));
         let Some(inverse) = inverse else {
             return Ok(());

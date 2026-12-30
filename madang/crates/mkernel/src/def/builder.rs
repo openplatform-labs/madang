@@ -4,7 +4,7 @@ use super::offer::{Arg, Offer};
 use super::registry::Registry;
 use super::rules::{GroupSpec, RuleSpec, Sequence};
 use super::script::{Batch, Court, Judge, Script, Source, Start};
-use super::spec::{BatchFn, ComputeSpec, ModelSpec, RecordFn, SeedFn, UniqueSpec};
+use super::spec::{BatchFn, ComputeSpec, ModelSpec, RecordFn, SeedFn, Talks, UniqueSpec};
 use crate::domain::Domain;
 use mbase::Res;
 use std::collections::{BTreeMap, BTreeSet};
@@ -364,6 +364,23 @@ impl ModelBuilder<'_> {
     /// to.
     pub fn private_names(self) -> Self {
         self.spec.private_names = true;
+        self
+    }
+
+    /// What is said with people outside about a record: `readers` may read it and `senders` may write to them, if they may
+    /// also read the record. It is kept apart from the history and its notes, see `Tx::messages`.
+    pub fn talks_for(self, readers: &[&str], senders: &[&str]) -> Self {
+        self.spec.talks = Some(Talks {
+            readers: names(readers),
+            senders: names(senders),
+        });
+        self
+    }
+
+    /// Only the kernel reads and writes these records. No rule opens them to anybody, no relation of another model leads
+    /// to them, and there is no view of them for SQL.
+    pub(crate) fn closed(self) -> Self {
+        self.spec.closed = true;
         self
     }
 

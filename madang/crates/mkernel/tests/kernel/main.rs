@@ -33,6 +33,8 @@ mod limits;
 #[cfg(test)]
 mod looking;
 #[cfg(test)]
+mod messages;
+#[cfg(test)]
 mod numbers;
 #[cfg(test)]
 mod oldfiles;

@@ -29,7 +29,8 @@ pub use domain::{
 pub use mpg::Place as PostgresPlace;
 pub use mpg::testing::Base as PostgresForTests;
 pub use tx::{
-    Channel, Ctx, Draft, DraftLine, Group, LogChange, LogEntry, Note, Query, Savepoint, Tx,
+    Channel, Ctx, Draft, DraftLine, Group, Letter, LogChange, LogEntry, Message, Note, Query,
+    Savepoint, Tx, Way,
 };
 pub use vals::{Cmd, Input, Vals};
 pub use value::Value;

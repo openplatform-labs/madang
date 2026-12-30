@@ -40,6 +40,15 @@ pub(crate) struct ModelSpec {
     pub logged: bool,
     pub history_groups: Vec<String>,
     pub private_names: bool,
+    pub closed: bool,
+    pub talks: Option<Talks>,
+}
+
+/// The groups that take part in what is said with people outside about a record.
+#[derive(Debug, Clone)]
+pub(crate) struct Talks {
+    pub readers: Vec<String>,
+    pub senders: Vec<String>,
 }
 
 #[derive(Debug, Clone)]

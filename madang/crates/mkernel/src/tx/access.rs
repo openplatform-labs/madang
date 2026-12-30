@@ -184,6 +184,9 @@ impl Tx<'_> {
     }
 
     fn build_access(&mut self, model: &ModelDef, access: Access) -> Res<Plan> {
+        if model.closed {
+            return Ok(Plan::Always(false));
+        }
         let groups = self.my_groups()?;
         let mut granted = Vec::new();
         let mut limits = Vec::new();

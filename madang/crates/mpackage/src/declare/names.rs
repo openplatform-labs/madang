@@ -52,6 +52,10 @@ impl Names<'_> {
             if !self.has_model(model) {
                 faults.add(head.line, &format!("{model}: 없는 모델입니다."));
             }
+            if self.plain.is_closed(model) {
+                let text = format!("{model}: 모듈이 쓸 수 없는 모델입니다.");
+                faults.add(head.line, &text);
+            }
         }
         // What only the administrator or the program itself writes or sees stays so.
         for (models, access) in [(&head.seeds, Access::Create), (&head.opens, Access::Read)] {
