@@ -6,6 +6,7 @@ mod change;
 mod check;
 mod compile;
 mod compute;
+mod connection;
 mod copy;
 mod create;
 mod delete;
@@ -13,11 +14,13 @@ mod draft;
 mod finish;
 mod groups;
 mod history;
+mod inbox;
 mod lines;
 mod messages;
 mod names;
 mod number;
 mod order;
+mod outbox;
 mod plan;
 mod read;
 pub(crate) mod review;
@@ -40,10 +43,13 @@ use crate::value::Value;
 use mbase::{Date, DateTime, Error, Res, Zone};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub use connection::claimed_connection;
 pub use draft::{Draft, DraftLine};
 pub use groups::Group;
 pub use history::{LogChange, LogEntry};
+pub use inbox::Received;
 pub use messages::{Letter, Message, Way};
+pub use outbox::{End, Parcel, Sending, Settle, State};
 pub use review::Note;
 pub use savepoint::Savepoint;
 pub use search::Query;
@@ -119,6 +125,8 @@ pub struct Tx<'a> {
     company: Option<i64>,
     companies: Vec<i64>,
     now: DateTime,
+    /// Whether a module takes in what a connection has brought.
+    receiving: bool,
     /// Those of the action that runs now.
     args: Vals,
     frames: Vec<compute::Frame>,
@@ -194,6 +202,7 @@ impl<'a> Tx<'a> {
             company: None,
             companies: Vec::new(),
             now,
+            receiving: false,
             args: Vals::new(),
             frames: Vec::new(),
             shields: Vec::new(),
@@ -301,6 +310,29 @@ impl<'a> Tx<'a> {
         let before = std::mem::replace(&mut self.sudo, true);
         let result = work(self);
         self.sudo = before;
+        result
+    }
+
+    /// Runs `work` with the rights that another user has at the daily work now, for what they have asked for earlier.
+    fn as_user<T, F: FnOnce(&mut Tx<'a>) -> Res<T>>(
+        &mut self,
+        user: i64,
+        company: Option<i64>,
+        work: F,
+    ) -> Res<T> {
+        let mut ctx = Ctx::user(user);
+        ctx.company = company;
+        let before = (self.uid, self.sudo, self.channel, self.company);
+        let companies = self.companies.clone();
+        self.forget();
+        (self.uid, self.channel, self.sudo) = (user, ctx.channel, true);
+        let result = self.enter(&ctx).and_then(|()| {
+            self.sudo = false;
+            work(self)
+        });
+        (self.uid, self.sudo, self.channel, self.company) = before;
+        self.companies = companies;
+        self.forget();
         result
     }
 

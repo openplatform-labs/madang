@@ -1,5 +1,6 @@
 //! The models that the platform itself needs. `app_base` adds to them what an office needs.
 
+mod connections;
 mod rights;
 
 use crate::def::builder::Builder;
@@ -28,6 +29,7 @@ pub(crate) fn register(b: &mut Builder) {
     register_records(b);
     register_history(b);
     register_messages(b);
+    connections::register(b);
 }
 
 fn register_people(b: &mut Builder) {
@@ -273,6 +275,7 @@ pub(crate) fn sync(tx: &mut Tx, news: &mut Vec<Note>) -> Res<()> {
     }
     rights::sync_groups(tx, news)?;
     rights::sync_rules(tx, news)?;
+    connections::sync(tx)?;
     for sequence in &tx.registry().sequences {
         tx.seed(
             &format!("sequence/{}", sequence.code),

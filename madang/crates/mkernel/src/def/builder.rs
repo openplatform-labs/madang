@@ -1,6 +1,7 @@
 use super::action::Action;
 use super::field::Field;
 use super::offer::{Arg, Offer};
+use super::receiver::Receiver;
 use super::registry::Registry;
 use super::rules::{GroupSpec, RuleSpec, Sequence};
 use super::script::{Batch, Court, Judge, Script, Source, Start};
@@ -23,6 +24,7 @@ pub struct Builder {
     pub(crate) sources: Vec<Source>,
     pub(crate) offers: BTreeMap<String, Offer>,
     pub(crate) secrets: BTreeSet<(String, String)>,
+    pub(crate) receivers: BTreeMap<String, Receiver>,
     pub(crate) court: Court,
     pub(crate) problems: Vec<String>,
     /// Takes what is declared on a model that doesn't exist.
@@ -125,6 +127,15 @@ impl Builder {
     /// Lets scripts call a function of this module.
     pub fn offer(&mut self, offer: Offer) {
         self.offers.insert(offer.name.clone(), offer);
+    }
+
+    /// Lets connections bring something from outside, if an administrator allows it to them.
+    pub fn receive(&mut self, receiver: Receiver) {
+        let name = receiver.name.clone();
+        if self.receivers.insert(name.clone(), receiver).is_some() {
+            self.problems
+                .push(format!("{name}: 받는 일을 두 번 선언했습니다."));
+        }
     }
 
     /// Adds an argument to what an earlier module offers.

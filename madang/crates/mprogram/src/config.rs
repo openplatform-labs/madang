@@ -26,6 +26,8 @@ pub const USAGE: &str = " [옵션]
   --office-url 주소  브라우저에서 업무 창구를 여는 주소. 관리 창구의 사용자 메뉴에 나온다. (MADANG_OFFICE_URL)
   --admin-url 주소   브라우저에서 관리 창구를 여는 주소. 업무 창구에서 관리자의 사용자 메뉴에 나온다. (MADANG_ADMIN_URL)
   --no-admin         관리 창구를 열지 않는다.
+  --api-port 번호    바깥 연결 프로그램이 부르는 포트를 연다. 적지 않으면 열지 않는다. 이 컴퓨터에서만 부를 수 있고, 다른
+                     컴퓨터의 프로그램은 SSH 터널로 온다. (MADANG_API_PORT)
   --demo             처음 시작할 때 지어낸 회사의 자료를 넣는다. 쓰던 자료에는 넣지 않는다.
   --approve-module 이름:SHA-256
                      자료 폴더의 modules/이름.mod나 이름.madang을 허락하고 시작한다. 여러 번 적을 수 있다. 허락하지 않은 파일은
@@ -60,7 +62,7 @@ const ADMIN_PORT: u16 = 8901;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Wish {
-    Serve(Config),
+    Serve(Box<Config>),
     /// A new password for the administrator of this data folder.
     NewPassword(Data),
     /// Something with the data while nobody works with it.
@@ -103,6 +105,8 @@ pub struct Config {
     /// Where the administration is, unless it stays closed. It never follows the options of the office: whoever opens that
     /// to others hasn't opened this.
     pub admin: Option<Door>,
+    /// Where connectors call, unless it stays closed. Only this computer reaches it.
+    pub api: Option<Door>,
     /// Whether a new installation begins with an invented company, to try the program out.
     pub wants_demo: bool,
     pub stops_with_stdin: bool,
@@ -150,6 +154,7 @@ pub fn read<F: Fn(&str) -> Res<Option<String>>>(args: &[String], var: F) -> Res<
             url: var("MADANG_ADMIN_URL")?,
             hosts: Vec::new(),
         },
+        api_port: var("MADANG_API_PORT")?,
         has_admin: true,
         wants_demo: false,
         stops_with_stdin: false,
@@ -239,7 +244,7 @@ pub fn read<F: Fn(&str) -> Res<Option<String>>>(args: &[String], var: F) -> Res<
     if found.admin.hosts.is_empty() {
         found.admin.hosts = names(var("MADANG_ADMIN_HOSTS")?);
     }
-    Ok(Wish::Serve(found.check()?))
+    Ok(Wish::Serve(Box::new(found.check()?)))
 }
 
 fn names(list: Option<String>) -> Vec<String> {
@@ -255,6 +260,7 @@ struct Texts {
     assets: Option<String>,
     office: DoorTexts,
     admin: DoorTexts,
+    api_port: Option<String>,
     has_admin: bool,
     wants_demo: bool,
     stops_with_stdin: bool,
@@ -320,6 +326,7 @@ impl Texts {
             "--admin-url" => Place::One(&mut self.admin.url),
             "--admin-bind" => Place::One(&mut self.admin.bind),
             "--admin-port" => Place::One(&mut self.admin.port),
+            "--api-port" => Place::One(&mut self.api_port),
             "--admin-host" => Place::Many(&mut self.admin.hosts),
             _ => return None,
         })
@@ -353,6 +360,19 @@ impl Texts {
                 admin.port
             )));
         }
+        let api = match self.api_port.take() {
+            Some(port) => Some(DoorTexts::own(port).check(0, "")?),
+            None => None,
+        };
+        if let Some(api) = &api
+            && api.port != 0
+            && (api.port == office.port || admin.as_ref().is_some_and(|it| it.port == api.port))
+        {
+            return Err(refuse(&format!(
+                "{}: 바깥 연결의 포트가 다른 창구와 같습니다. --api-port를 바꾸십시오.",
+                api.port
+            )));
+        }
         let mut approved = Vec::new();
         for text in &self.approved {
             approved.push(approval(text)?);
@@ -362,6 +382,7 @@ impl Texts {
             assets: folder(self.assets, "assets")?,
             office,
             admin,
+            api,
             wants_demo: self.wants_demo,
             stops_with_stdin: self.stops_with_stdin,
             approved,
@@ -435,6 +456,16 @@ fn withdrawal(text: &str) -> Res<(String, String, String)> {
 }
 
 impl DoorTexts {
+    /// A port on this computer alone.
+    fn own(port: String) -> DoorTexts {
+        DoorTexts {
+            bind: None,
+            port: Some(port),
+            url: None,
+            hosts: Vec::new(),
+        }
+    }
+
     /// `flag` is the option for its names.
     fn check(self, usual_port: u16, flag: &str) -> Res<Door> {
         let bind = match &self.bind {

@@ -71,10 +71,8 @@ fn link(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
         .link("user")
         .map_err(|_| refuse("'계정'을 고르십시오."))?;
     // The dialog offers nothing else, but the answer comes from outside.
-    let is_open = tx.exists(user::MODEL, account)?
-        && tx.flag(user::MODEL, account, "active")?
-        && tx.text(user::MODEL, account, "login")? != user::SYSTEM_LOGIN;
-    if !is_open {
+    let open = user::people().and(field("id").eq(account));
+    if tx.find(user::MODEL, open)?.is_none() {
         return Err(refuse("'계정'은 사용 중인 것이어야 합니다."));
     }
     let company = company_of(tx, id)?;

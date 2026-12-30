@@ -20,6 +20,7 @@
 
 pub mod api;
 pub mod config;
+pub mod connect;
 pub mod first_start;
 mod program;
 pub mod serve;

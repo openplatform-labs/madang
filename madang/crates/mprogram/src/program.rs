@@ -1,7 +1,7 @@
 //! A program from its modules to its end.
 
 use crate::config::{self, Bundle, Chore, Config, Data, Door, Wish};
-use crate::{first_start, serve, standard};
+use crate::{connect, first_start, serve, standard};
 use mbase::platform::{log, spawn_named};
 use mbase::{Clock, Error, Res, Zone};
 use mhttp::{Assets, Request, Server, StopFlag};
@@ -142,6 +142,9 @@ impl Program {
             if let (Some(door), Some(server)) = (&mut config.admin, &started.admin) {
                 door.port = server.address().port();
             }
+            if let (Some(door), Some(server)) = (&mut config.api, &started.api) {
+                door.port = server.address().port();
+            }
             let has_just_settled = undo.take().is_some() || failed.take().is_some();
             let app = started.app.admin();
             // From before the program was stopped.
@@ -194,6 +197,10 @@ impl Program {
             None => None,
         };
         let office = Server::bind(serve::settings(&config.office), assets)?;
+        let api = match &config.api {
+            Some(door) => Some(Server::bind(serve::settings(door), Assets::none())?),
+            None => None,
+        };
         loaded.approvals.save(folder)?;
         let db = match home.open(loaded.registry, Clock::system()) {
             Ok(db) => db,
@@ -220,7 +227,12 @@ impl Program {
         app.run(&Ctx::system(), |tx| {
             manage::tell(tx, &own, &loaded.files, failed)
         })?;
-        Ok(Started { app, office, admin })
+        Ok(Started {
+            app,
+            office,
+            admin,
+            api,
+        })
     }
 
     /// The modules of the program and those of the data folder, before anybody touches the data.
@@ -302,6 +314,7 @@ struct Started {
     app: App,
     office: Server,
     admin: Option<Server>,
+    api: Option<Server>,
 }
 
 impl Started {
@@ -314,6 +327,12 @@ impl Started {
         let mut watch = None;
         if config.data.database.is_some() {
             watch = Some(start_watch(app.admin(), stop, tell.clone())?);
+        }
+        let mut api_thread = None;
+        if let Some(server) = self.api {
+            let address = server.address();
+            api_thread = Some(start_api(server, app.admin(), stop, tell.clone())?);
+            log("info", &format!("connections at http://{address}/"));
         }
         if let (Some(server), Some(door)) = (self.admin, &config.admin) {
             warn_if_open(door, "the administration: ");
@@ -338,6 +357,13 @@ impl Started {
             && thread.join().is_err()
         {
             return Err(Error::Bug("the administration has failed".to_string()));
+        }
+        if let Some(thread) = api_thread
+            && thread.join().is_err()
+        {
+            return Err(Error::Bug(
+                "the port of the connections has failed".to_string(),
+            ));
         }
         if let Some(thread) = trial
             && thread.join().is_err()
@@ -388,6 +414,24 @@ fn start_admin(
     let thread = spawn_named("admin", FRONT_STACK_BYTES, move || {
         let round = stop.clone();
         let answer = move |request: Request| serve::answer(&app, &request, &round, Some(&ask));
+        if let Err(error) = server.run(Box::new(answer), &stop) {
+            let _ = tell.send(error);
+        }
+        stop.stop();
+    })?;
+    Ok(thread)
+}
+
+/// The same at the port of the connections.
+fn start_api(
+    server: Server,
+    app: App,
+    stop: &StopFlag,
+    tell: Sender<Error>,
+) -> Res<JoinHandle<()>> {
+    let stop = stop.clone();
+    let thread = spawn_named("api", FRONT_STACK_BYTES, move || {
+        let answer = move |request: Request| connect::answer(&app, &request);
         if let Err(error) = server.run(Box::new(answer), &stop) {
             let _ = tell.send(error);
         }

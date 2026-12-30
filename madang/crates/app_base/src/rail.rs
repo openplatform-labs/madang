@@ -8,6 +8,7 @@ pub(crate) const PRICES: &str = "base.prices";
 pub(crate) const COMPANY: &str = "base.company";
 /// At both. Used by `app_hr`, which comes later.
 const PEOPLE: &str = "base.people";
+pub(crate) const CONNECTIONS: &str = "base.connections";
 pub(crate) const USERS: &str = "base.users";
 
 /// The whole rail stands here, since the first module would otherwise put its own stage on top. A stage without lists
@@ -29,4 +30,5 @@ pub(crate) fn admin(s: &mut Screens) {
     s.stage(USERS, "사용자와 권한", StageIcon::Users);
     s.stage(PEOPLE, "사원 계정과 동기화", StageIcon::Sync);
     s.stage(COMPANY, "회사", StageIcon::Company);
+    s.stage(CONNECTIONS, "바깥 연결", StageIcon::Sync);
 }

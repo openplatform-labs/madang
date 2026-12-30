@@ -54,13 +54,10 @@ pub fn prepare(app: &App, folder: &Path, chosen: Option<&str>, demo: Option<Demo
     Ok(())
 }
 
-/// Everybody but the administrator, who comes last, and the program's own account, which never logs in.
+/// Everybody but the administrator, who comes last.
 fn let_in(tx: &mut Tx, hash: &str) -> Res<()> {
     let admin = tx.xid(ADMIN)?;
-    let is_other = field("id")
-        .ne(admin)
-        .and(field("login").ne(user::SYSTEM_LOGIN));
-    let others = tx.search(user::MODEL, is_other)?;
+    let others = tx.search(user::MODEL, user::people().and(field("id").ne(admin)))?;
     tx.write(user::MODEL, &others, vals! { "password" => hash })
 }
 

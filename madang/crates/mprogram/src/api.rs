@@ -48,8 +48,7 @@ pub fn answer(app: &App, path: &str, request: &Request) -> Response {
 
 /// The directory whose token came with the request. A wrong one costs time, like a wrong password.
 fn enter(app: &App, request: &Request) -> Res<Option<i64>> {
-    let token = request.header("authorization").and_then(bearer);
-    let Some(token) = token else {
+    let Some(token) = request.bearer() else {
         return Ok(None);
     };
     let claimed = directory::claimed(token);
@@ -64,11 +63,6 @@ fn enter(app: &App, request: &Request) -> Res<Option<i64>> {
     }
     app.guard().succeeded(&account, request.peer);
     Ok(Some(directory))
-}
-
-fn bearer(value: &str) -> Option<&str> {
-    let (kind, token) = value.split_once(' ')?;
-    kind.eq_ignore_ascii_case("bearer").then_some(token.trim())
 }
 
 /// Nothing if there is no such run that this directory may send.

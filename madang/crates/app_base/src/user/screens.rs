@@ -1,4 +1,4 @@
-use super::{MODEL, SYSTEM_LOGIN};
+use super::{MODEL, people};
 use crate::rail::USERS;
 use mkernel::{field, me};
 use mui::*;
@@ -39,7 +39,7 @@ pub(crate) fn admin(s: &mut Screens) {
     s.list(
         ListView::new(MODEL, "사용자")
             .stage(USERS)
-            .only(field("login").ne(SYSTEM_LOGIN))
+            .only(people())
             .columns(&["name", "login", "email", "company_id"])
             .column(Column::new("group_ids").hide_narrow())
             .facet(Facet::new("me", "나", field("id").eq(me())))

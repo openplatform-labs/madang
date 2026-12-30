@@ -134,6 +134,7 @@ fn accounts(tx: &mut Tx, employees: &BTreeMap<i64, Employee>) -> Res<BTreeMap<i6
             is_active: tx.flag(user::MODEL, id, "active")?,
             has_password: !tx.text(user::MODEL, id, "password")?.is_empty(),
             is_admin: login != user::SYSTEM_LOGIN
+                && tx.links(user::MODEL, id, "connection_ids")?.is_empty()
                 && groups.iter().any(|group| admins.contains(group)),
             login,
             is_closed_by_sync: tx.flag(user::MODEL, id, "closed_by_sync")?,

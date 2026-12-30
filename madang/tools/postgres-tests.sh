@@ -50,7 +50,7 @@ part() {
 
 cargo test --quiet --workspace --no-run || exit 1
 # These two are about time, so they are alone.
-part breaking cargo test --quiet -p mkernel --test kernel -- postgres:: home:: --ignored --skip a_server_that_is_killed
+part breaking cargo test --quiet -p mkernel --test kernel -- postgres:: home:: post:: --ignored --skip a_server_that_is_killed
 if [[ " $wanted " == *" killing "* ]]; then
     (for _ in 1 2 3 4; do sleep 4; docker kill "$name" && docker start "$name"; done) > /dev/null 2>&1 &
     part killing cargo test --quiet -p mkernel --test kernel -- a_server_that_is_killed --ignored --nocapture

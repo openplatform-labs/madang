@@ -32,7 +32,7 @@ const wrongNumber = partner.number.replace(/\d$/, digit => (Number(digit) + 1) %
 
 // All lists of the administration. What a synchronization has written down is for nobody to change, and employees are changed
 // in the office.
-const ADMINISTERED = ['hr.directory', 'ir.access', 'ir.sequence', 'res.company', 'res.country', 'res.currency', 'res.groups', 'res.users'];
+const ADMINISTERED = ['hr.directory', 'ir.access', 'ir.connection', 'ir.sequence', 'res.company', 'res.country', 'res.currency', 'res.groups', 'res.users'];
 const ONLY_READ = ['hr.employee', 'hr.sync.held', 'hr.sync.run'];
 
 /** Opens a stage of the rail with all its groups. Gives the addresses below it. */
@@ -106,10 +106,26 @@ await office.work({
     await root.signIn('admin', office.password);
     await root.shown('home');
     await root.shot('admin/home');
-    const {changed, read} = await walk(root, 'admin/', [2, 3, 4].map(n => `.rail > ul > li:nth-child(${n})`));
+    // A connector gets a token, which is shown this once. Its account isn't one of the people.
+    await root.visit('list/ir.connection');
+    await root.press('new');
+    await root.fill({name: '메일'});
+    await root.save();
+    const connection = `form/ir.connection/${await root.saved('ir.connection')}`;
+    await root.shot('admin/ir.connection/closed');
+    await root.press('help');
+    await root.shows('dialog[open]');
+    assert.match(await root.value('dialog[open] textarea'), /^madang_c\d+_[0-9a-f]{64}$/);
+    await root.shot('admin/ir.connection/token', {full: false});
+    await root.click('dialog[open] button[data-primary]');
+    await root.visit(connection);
+    assert.equal(await root.count(root.at('run_new_token')), 0);
+    await root.visit('list/res.users');
+    assert.ok(!(await root.rows()).some(row => row.includes('메일')));
+    const {changed, read} = await walk(root, 'admin/', [2, 3, 4, 5].map(n => `.rail > ul > li:nth-child(${n})`));
     assert.deepEqual(changed, ADMINISTERED);
     assert.deepEqual(read, ONLY_READ);
-    assert.equal(await root.count('.rail > ul > li'), 5, 'the last one has the modules, which have their own check');
+    assert.equal(await root.count('.rail > ul > li'), 6, 'the last one has the modules, which have their own check');
     assert.equal(await root.page.js('document.title.endsWith("마당 관리")'), true);
     assert.equal(await boss.page.js('document.title.endsWith("마당")'), true);
     boss.quiet();
@@ -394,7 +410,7 @@ await office.work({
     await root.saved('res.users');
     // As long as there is no password, the button stands in the warning that says so.
     assert.equal(await root.count(root.at('run_reset_password')), 0);
-    await root.click('madang-notice button');
+    await root.press('help');
     await root.shows('dialog[open]');
     await root.shot('user/1-password', {full: false});
     await root.page.click('dialog[open] input');

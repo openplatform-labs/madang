@@ -12,7 +12,7 @@ fn with(args: &[&str], vars: &[(&str, &str)]) -> Res<Wish> {
 
 fn config(args: &[&str], vars: &[(&str, &str)]) -> Config {
     match with(args, vars) {
-        Ok(Wish::Serve(config)) => config,
+        Ok(Wish::Serve(config)) => *config,
         other => panic!("{other:?}"),
     }
 }
@@ -142,6 +142,28 @@ fn the_two_channels_need_two_ports() {
     // Each takes a free one.
     config(&["--port", "0", "--admin-port", "0"], &[]);
     config(&["--port", "8901", "--no-admin"], &[]);
+}
+
+#[test]
+fn connections_have_a_port_only_when_it_is_asked_for() {
+    assert_eq!(config(&[], &[]).api, None);
+    let vars = [("MADANG_API_PORT", "8902"), ("MADANG_BIND", "0.0.0.0")];
+    let vars = [vars[0], vars[1], ("MADANG_HOSTS", "erp.local")];
+    let api = config(&[], &vars).api.unwrap();
+    assert!(api.bind.is_loopback() && api.hosts.is_empty());
+    assert_eq!(api.port, 8902);
+    assert_eq!(
+        config(&["--api-port", "8903"], &vars).api.unwrap().port,
+        8903
+    );
+    for port in ["8900", "8901", "x", "70000"] {
+        assert!(with(&["--api-port", port], &[]).is_err(), "{port}");
+    }
+    config(&["--api-port", "8901", "--no-admin"], &[]);
+    config(
+        &["--port", "0", "--admin-port", "0", "--api-port", "0"],
+        &[],
+    );
 }
 
 #[test]

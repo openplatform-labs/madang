@@ -2,6 +2,7 @@
 
 use super::Tx;
 use super::history::of_record;
+use super::outbox::Sending;
 use crate::def::registry::ModelDef;
 use crate::def::spec::Talks;
 use crate::domain::field;
@@ -10,9 +11,9 @@ use mbase::{DateTime, Error, Res};
 use std::collections::BTreeSet;
 
 /// In characters, as in a mail.
-const MAX_LINE: usize = 998;
+pub(super) const MAX_LINE: usize = 998;
 /// In bytes. All records are in the memory.
-const MAX_BODY: usize = 65_536;
+pub(super) const MAX_BODY: usize = 65_536;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Way {
@@ -40,28 +41,39 @@ pub struct Message {
     /// Who wrote it here, or which connection received it.
     pub user: String,
     pub letter: Letter,
+    /// Nothing for what came from outside.
+    pub sending: Option<Sending>,
 }
 
 impl Tx<'_> {
-    /// Keeps a message with a record that the user may read. Only the kernel's own side of a connection, which runs with
-    /// `sudo`, may say that something came from outside.
+    /// Keeps a message with a record that the user may read. One to the outside waits for a connection from then on, and is
+    /// always sent with the user's own rights, also within `sudo`. Only a `Receiver` or `sudo` may say that something came
+    /// from outside.
     pub fn add_message(&mut self, model: &str, id: i64, letter: &Letter) -> Res<i64> {
         let known = self.reg.model(model)?;
-        let talks = talks_of(known)?;
-        self.check_present(known, id)?;
-        if !self.is_reader(talks)? || !self.is_in_one(&talks.senders)? {
-            return Err(Error::Access(format!(
-                "'{}'에서 바깥으로 보낼 권한이 없습니다.",
-                known.label
-            )));
-        }
-        if letter.way == Way::In && !self.sudo {
-            return Err(Error::Access(
-                "바깥에서 온 것으로 적을 수 없습니다.".to_string(),
-            ));
-        }
+        talks_of(known)?;
         check(letter)?;
+        self.check_present(known, id)?;
         let company = self.company_of(known, id)?;
+        match letter.way {
+            Way::In if self.sudo || self.receiving => {}
+            Way::In => {
+                return Err(Error::Access(
+                    "바깥에서 온 것으로 적을 수 없습니다.".to_string(),
+                ));
+            }
+            Way::Out => {
+                self.check_person()?;
+                let user = self.uid;
+                self.as_user(user, Some(company), |tx| tx.check_sender(model, id))?;
+                if !self.has_carrier(company, model)? {
+                    return Err(Error::Invalid(format!(
+                        "'{}'의 말을 바깥으로 보낼 연결이 없습니다. 관리자가 연결을 만들어야 합니다.",
+                        known.label
+                    )));
+                }
+            }
+        }
         let (way, end) = match letter.way {
             Way::In => ("in", "sender"),
             Way::Out => ("out", "receiver"),
@@ -77,7 +89,13 @@ impl Tx<'_> {
             "user_id" => self.uid,
             "date" => self.now,
         };
-        self.op(|tx| tx.sudo(|tx| tx.create("mail.message", vals)))
+        self.op(|tx| {
+            let message = tx.sudo(|tx| tx.create("mail.message", vals))?;
+            if letter.way == Way::Out {
+                tx.queue(message, company)?;
+            }
+            Ok(message)
+        })
     }
 
     /// The last messages about a record, the newest first. What was said for a company that isn't one of the user's is
@@ -121,6 +139,20 @@ impl Tx<'_> {
         }
     }
 
+    /// The user may read the record and what is said about it, and may write to people outside.
+    pub(super) fn check_sender(&mut self, model: &str, id: i64) -> Res<()> {
+        let known = self.reg.model(model)?;
+        let talks = talks_of(known)?;
+        self.check_present(known, id)?;
+        if self.is_reader(talks)? && self.is_in_one(&talks.senders)? {
+            return Ok(());
+        }
+        Err(Error::Access(format!(
+            "'{}'에서 바깥으로 보낼 권한이 없습니다.",
+            known.label
+        )))
+    }
+
     fn message(&mut self, id: i64) -> Res<Message> {
         let model = "mail.message";
         let (way, end) = match self.text(model, id, "way")?.as_str() {
@@ -137,6 +169,7 @@ impl Tx<'_> {
                 subject: self.text(model, id, "subject")?,
                 body: self.text(model, id, "body")?,
             },
+            sending: self.sending_of(id)?,
         })
     }
 
@@ -203,13 +236,21 @@ fn check(letter: &Letter) -> Res<()> {
         return refuse("바깥의 상대를 적으십시오.");
     }
     for line in [&letter.other, &letter.subject] {
-        if line.chars().any(|it| it.is_control()) || line.chars().count() > MAX_LINE {
+        if !is_line(line) {
             return refuse("상대와 제목은 998자까지의 한 줄이어야 합니다.");
         }
     }
-    let is_odd = |it: char| it.is_control() && it != '\n' && it != '\t';
-    if letter.body.len() > MAX_BODY || letter.body.chars().any(is_odd) {
+    if letter.body.len() > MAX_BODY || !is_text(&letter.body) {
         return refuse("내용은 64 KiB까지의 글이어야 합니다.");
     }
     Ok(())
+}
+
+pub(super) fn is_line(text: &str) -> bool {
+    text.chars().count() <= MAX_LINE && !text.chars().any(|it| it.is_control())
+}
+
+pub(super) fn is_text(text: &str) -> bool {
+    let is_odd = |it: char| it.is_control() && it != '\n' && it != '\t';
+    !text.chars().any(is_odd)
 }

@@ -5,10 +5,10 @@ use mbase::Res;
 use mkernel::*;
 use std::path::Path;
 
-const SECRET: &str = "특별 할인";
+pub const SECRET: &str = "특별 할인";
 
 /// Clerks sell, but only the front desk talks to people outside: `shop.ear` reads and `shop.mouth` also writes.
-fn declared() -> Builder {
+pub fn declared() -> Builder {
     let mut b = builder().unwrap();
     b.group("shop.ear", "읽는 사람", &["shop.clerk"]);
     b.group("shop.mouth", "보내는 사람", &["shop.ear"]);
@@ -21,7 +21,7 @@ fn declared() -> Builder {
     b
 }
 
-fn letter(way: Way) -> Letter {
+pub fn letter(way: Way) -> Letter {
     Letter {
         way,
         other: "kim@example.com".to_string(),
@@ -37,6 +37,20 @@ fn say(shop: &mut Shop, who: &Ctx, model: &str, id: i64) -> Res<i64> {
 
 fn heard(shop: &mut Shop, who: &Ctx, model: &str, id: i64) -> Res<Vec<Message>> {
     shop.db.run(who, |tx| tx.messages(model, id, 10))
+}
+
+/// A connection that may do all that is declared, and its token.
+pub fn connect(shop: &mut Shop, company: Option<i64>) -> (i64, String) {
+    shop.run(|tx| {
+        let tasks = tx.search("ir.task", Domain::All)?;
+        let mut vals = vals! { "name" => "우체국", "task_ids" => tasks };
+        if let Some(company) = company {
+            vals.put("company_id", company);
+        }
+        let id = tx.create("ir.connection", vals)?;
+        Ok((id, tx.new_token(id)?))
+    })
+    .unwrap()
 }
 
 struct Desk {
@@ -58,15 +72,16 @@ fn desk() -> Desk {
     let (ear, mouth) = (user("ear", "shop.ear"), user("mouth", "shop.mouth"));
     let (clerk, guest) = (user("clerk", "shop.clerk"), user("guest", "base.user"));
     let far = shop.user("far", &["shop.mouth", "shop.manager"]).unwrap();
-    shop.run(|tx| {
-        let other = tx.create("res.company", vals! { "name" => "다른 회사" })?;
-        tx.write(
-            "res.users",
-            &[far],
-            vals! { "company_id" => other, "company_ids" => vec![other] },
-        )
-    })
-    .unwrap();
+    let other = shop
+        .run(|tx| {
+            let other = tx.create("res.company", vals! { "name" => "다른 회사" })?;
+            let vals = vals! { "company_id" => other, "company_ids" => vec![other] };
+            tx.write("res.users", &[far], vals)?;
+            Ok(other)
+        })
+        .unwrap();
+    connect(&mut shop, None);
+    connect(&mut shop, Some(other));
     Desk {
         shop,
         order,
@@ -340,7 +355,7 @@ fn a_hundred_thousand_messages() {
                 for place in 0..1_000 {
                     let one = Letter {
                         body: format!("{place} {}", "가".repeat(letters)),
-                        ..letter(Way::Out)
+                        ..letter(Way::In)
                     };
                     tx.add_message("shop.partner", kim, &one)?;
                 }

@@ -100,6 +100,12 @@ impl Request {
         cookie_value(self.headers.get("cookie")?, name)
     }
 
+    /// The token in `Authorization: Bearer …`.
+    pub fn bearer(&self) -> Option<&str> {
+        let (kind, token) = self.header("authorization")?.split_once(' ')?;
+        kind.eq_ignore_ascii_case("bearer").then_some(token.trim())
+    }
+
     pub fn json(&self) -> Res<Json> {
         // Each value but the first follows one of these.
         let marks = self

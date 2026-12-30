@@ -104,7 +104,7 @@ cargo build --release -p madang && node web/test/e2e-flow.mjs   # 문의에서 �
 | [docs/UPDATES.md](docs/UPDATES.md) | 쓰는 중인 모듈을 자료를 둔 채 새 버전으로 바꾸고 되돌리는 규칙. 관리 화면에서 바꿀 수 있고, 바꾼 뒤에 돌아가는 화면은 아직 없다 |
 | [docs/MODULE_LANGUAGE.md](docs/MODULE_LANGUAGE.md) | 모듈 파일 쓰기: 선언, 규칙, A2UI 자기소개. 이 언어로 제조와 프로젝트를 만들었다 |
 | [extensions/README.md](extensions/README.md) | 마당을 고치지 않고 밖에서 모듈을 만들어 붙이기. 작은 예제가 있다 |
-| [docs/CONNECTIONS.md](docs/CONNECTIONS.md) | 문서의 대화와 메일, 채팅, AI, API로 바깥과 잇는 설계. 대화의 모델과 권한만 만들었고 **화면과 연결은 아직 없다** |
+| [docs/CONNECTIONS.md](docs/CONNECTIONS.md) | 문서의 대화와 메일, 채팅, AI, API로 바깥과 잇는 설계. 대화의 모델, 수신함과 발신함, 연결용 API까지 만들었고 **대화 화면과 메일, 채팅 연결은 아직 없다** |
 | [docs/POSTGRES.md](docs/POSTGRES.md) | PostgreSQL을 주 저장소로 쓰는 설계. 왜 이렇게 만들었고 무엇을 확인했는지 |
 | [docs/POSTGRES_OPERATION.md](docs/POSTGRES_OPERATION.md) | 장부를 PostgreSQL에 두고 운영하는 안내서: 시작, 옮기기, 백업, 이어받기, SQL로 읽기 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MODULES.md](docs/MODULES.md) | 설계와 업무 모듈의 약속 |

@@ -19,6 +19,13 @@ pub const MODEL: &str = "res.users";
 /// Does what no person does, and can't log in.
 pub const SYSTEM_LOGIN: &str = "__system__";
 
+/// The accounts that people log in with: neither the program's own nor those of connections to the outside.
+pub fn people() -> Domain {
+    field("login")
+        .ne(SYSTEM_LOGIN)
+        .and(field("connection_ids").is_empty())
+}
+
 pub(crate) fn register(b: &mut Builder) -> Res<()> {
     b.extend(MODEL)
         .change("group_ids", |groups| groups.default_with(usual_group))

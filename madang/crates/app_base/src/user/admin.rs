@@ -1,6 +1,6 @@
 //! Somebody must always be able to manage the users.
 
-use super::{MODEL, SYSTEM_LOGIN};
+use super::{MODEL, people};
 use crate::{SYSTEM, refuse};
 use mbase::Res;
 use mkernel::*;
@@ -27,9 +27,7 @@ pub fn members(tx: &mut Tx, group: &str) -> Res<Vec<i64>> {
             }
         }
         let groups: Vec<i64> = groups.into_iter().collect();
-        let people = field("group_ids")
-            .is_in(groups)
-            .and(field("login").ne(SYSTEM_LOGIN));
+        let people = people().and(field("group_ids").is_in(groups));
         tx.search(MODEL, people)
     })
 }

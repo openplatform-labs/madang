@@ -10,6 +10,8 @@ mod calling;
 mod chance;
 mod channels;
 #[cfg(test)]
+mod connecting;
+#[cfg(test)]
 mod counting;
 #[cfg(test)]
 mod crawl;
@@ -27,6 +29,8 @@ mod firm;
 mod hands;
 #[cfg(test)]
 mod http;
+#[cfg(test)]
+mod letters;
 #[cfg(test)]
 mod load;
 #[cfg(test)]

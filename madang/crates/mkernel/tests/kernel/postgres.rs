@@ -34,7 +34,7 @@ pub struct Rules {
     /// Milliseconds that the next bytes to the server have to wait. The connection stays.
     delay: AtomicU64,
     is_closed: AtomicBool,
-    sent: AtomicI64,
+    pub sent: AtomicI64,
     open: Mutex<Vec<TcpStream>>,
 }
 

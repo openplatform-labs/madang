@@ -15,6 +15,7 @@ mod value;
 
 pub use db::Db;
 pub use def::offer::{Arg, ArgKind, Gives, Offer, OfferFn};
+pub use def::receiver::{Part, PartKind, ReceiveFn, Receiver};
 pub use def::script;
 pub use def::{
     Access, Action, Builder, Field, FieldDef, Kind, ModelBuilder, ModelDef, Outcome, Registry,
@@ -29,8 +30,8 @@ pub use domain::{
 pub use mpg::Place as PostgresPlace;
 pub use mpg::testing::Base as PostgresForTests;
 pub use tx::{
-    Channel, Ctx, Draft, DraftLine, Group, Letter, LogChange, LogEntry, Message, Note, Query,
-    Savepoint, Tx, Way,
+    Channel, Ctx, Draft, DraftLine, End, Group, Letter, LogChange, LogEntry, Message, Note, Parcel,
+    Query, Received, Savepoint, Sending, Settle, State, Tx, Way, claimed_connection,
 };
 pub use vals::{Cmd, Input, Vals};
 pub use value::Value;

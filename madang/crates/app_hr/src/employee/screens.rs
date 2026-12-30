@@ -156,7 +156,7 @@ fn accounts(s: &mut Screens) {
             .note("이 사람이 쓰는 계정인지 꼭 확인하십시오. 퇴사로 바꾸면 이 계정이 막힙니다.")
             .param(
                 Param::record("user", "계정", user::MODEL)
-                    .limit_to(field("login").ne(user::SYSTEM_LOGIN))
+                    .limit_to(user::people())
                     .required(),
             )
             .run("link_account", "잇기"),

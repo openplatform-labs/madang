@@ -39,6 +39,8 @@ mod numbers;
 #[cfg(test)]
 mod oldfiles;
 #[cfg(test)]
+mod post;
+#[cfg(test)]
 mod postgres;
 #[cfg(test)]
 mod private;

@@ -16,6 +16,11 @@ pub(crate) fn screens(s: &mut Screens) {
 
 pub(crate) fn admin(s: &mut Screens) {
     s.stat(Stat::computed("base.company", "우리 회사", company_lacks).first());
+    s.stat(Stat::computed(
+        "base.outbox",
+        "바깥으로 보낼 것",
+        stuck_letters,
+    ));
     s.stat(Stat::computed("base.users", "사용자", no_colleague).first());
 }
 
@@ -45,9 +50,7 @@ fn company_lacks(tx: &mut Tx) -> Res<Option<StatValue>> {
 }
 
 fn no_colleague(tx: &mut Tx) -> Res<Option<StatValue>> {
-    let others = field("login")
-        .ne(user::SYSTEM_LOGIN)
-        .and(field("id").ne(tx.uid()));
+    let others = user::people().and(field("id").ne(tx.uid()));
     if !tx.may(user::MODEL, Access::Create)? || tx.find(user::MODEL, others)?.is_some() {
         return Ok(None);
     }
@@ -56,6 +59,29 @@ fn no_colleague(tx: &mut Tx) -> Res<Option<StatValue>> {
         "함께 일할 사람을 더하십시오.",
         "form/res.users/new",
     )
+}
+
+/// The letters themselves are nobody's business here, only that they don't go.
+fn stuck_letters(tx: &mut Tx) -> Res<Option<StatValue>> {
+    if !tx.may("ir.connection", Access::Update)? {
+        return Ok(None);
+    }
+    let (waiting, undecided) = tx.stuck_messages()?;
+    if waiting > 0 {
+        return step(
+            &format!("{waiting}개가 오래 기다림"),
+            "연결 프로그램이 도는지 보십시오.",
+            "list/ir.connection",
+        );
+    }
+    if undecided > 0 {
+        return step(
+            &format!("{undecided}개가 갔는지 모르거나 못 감"),
+            "보낸 사람이 문서에서 정해야 합니다.",
+            "list/ir.connection",
+        );
+    }
+    Ok(None)
 }
 
 /// Our own companies are partners as well.
