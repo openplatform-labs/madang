@@ -208,6 +208,8 @@ fn who_only_reads_sees_no_secrets_and_changes_nothing() {
              alter default privileges in schema madang_read grant select on tables to {role}"
         ))
         .unwrap();
+    db.run(&Ctx::system(), |tx| tx.set_setting("test.key", "s3cret"))
+        .unwrap();
     let place = PostgresPlace {
         user: role.clone(),
         ..base.place.clone()
@@ -220,6 +222,7 @@ fn who_only_reads_sees_no_secrets_and_changes_nothing() {
     for sql in [
         "select password from madang_read.\"res.users\"",
         "select password from madang.\"res.users\"",
+        "select value from madang_read.\"ir.setting\"",
         "select * from madang_meta.state",
         "update madang_read.\"res.users\" set login = 'x'",
         "delete from madang_read.\"res.users\"",
@@ -233,6 +236,11 @@ fn who_only_reads_sees_no_secrets_and_changes_nothing() {
         .simple("select to_json(t)::text from madang_read.\"res.users\" t")
         .unwrap();
     assert!(!format!("{all:?}").contains("s3cret"));
+    let settings = reader
+        .simple("select to_json(t)::text from madang_read.\"ir.setting\" t")
+        .unwrap();
+    let settings = format!("{settings:?}");
+    assert!(settings.contains("test.key") && !settings.contains("s3cret"));
     let changes = reader
         .simple("select \"new\" from madang_read.\"mail.log.change\"")
         .unwrap();

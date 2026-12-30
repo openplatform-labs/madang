@@ -179,7 +179,7 @@ alter default privileges in schema madang_read grant select on tables to reporti
 select id, name, date, total from madang_read."sale.order" order by id desc limit 10;
 ```
 
-- **마당의 권한은 여기에 적용되지 않는다.** 이 역할은 모든 회사의 원가, 사원 정보, 전표를 읽는다. 비밀번호와 토큰의 해시처럼 마당에서 아무도 볼 수 없는 필드만 빠져 있다.
+- **마당의 권한은 여기에 적용되지 않는다.** 이 역할은 모든 회사의 원가, 사원 정보, 전표를 읽는다. 비밀번호와 토큰의 해시, 서명 열쇠가 든 설정의 값처럼 마당에서 아무도 볼 수 없는 필드만 빠져 있다.
 - 모델이 바뀌면 그 뷰를 지우고 새로 만든다. 그 위에 다른 뷰를 만들어 두었으면 마당이 시작하지 못한다. 따로 만들 것은 다른 데이터베이스에 둔다.
 - 모듈을 바꾸는 동안에는 긴 조회와 `pg_dump`를 멈춘다. 표를 쥐고 있으면 모듈을 바꾸지 못하고 앞의 모습으로 돌아간다.
 

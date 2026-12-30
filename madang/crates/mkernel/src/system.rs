@@ -143,7 +143,8 @@ fn register_sequences(b: &mut Builder) {
 fn register_records(b: &mut Builder) {
     b.model("ir.setting", "설정")
         .field("key", text("키").required().indexed())
-        .field("value", multiline("값"))
+        // One of them is the key that forms are signed with.
+        .field("value", multiline("값").groups(&[]))
         .title("key")
         .unique(&["key"], "이미 있는 설정입니다.")
         .end();
