@@ -83,6 +83,9 @@ export const VARIANTS = {
     {id: '1', title: 'S00011', sub: LONG, amount: '₩1,234,567,890', due: {text: '유효기간 41일 지남', tone: 'bad'}, location: 'form/sale.order/11', action: {id: 'confirm', label: '주문 확정'}},
   ]}}),
   TimelineEmpty: vary('Timeline', {log: []}),
+  TimelineLong: vary('Timeline', {log: [
+    {id: 'm1', kind: 'received', author: LONG, at: '오늘 09:55', other: `${'a'.repeat(120)}@example.com`, subject: LONG.repeat(3), text: `${'가나다라'.repeat(80)}\n`.repeat(20)},
+  ]}),
   FlowStripDone: vary('FlowStrip', {flow: EXAMPLES.FlowStrip.createSurface.dataModel.flow.map(s => ({...s, status: 'done', docs: s.docs.length ? s.docs : [
     {id: s.id, title: s.id === 'invoice' ? 'INV/2026/00041' : '입금 1월 12일', state: {text: '완료', tone: 'good'}, amount: '₩3,630,000', date: '1월 12일', location: 'home'},
   ]}))}),

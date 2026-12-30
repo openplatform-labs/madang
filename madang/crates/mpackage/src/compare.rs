@@ -337,6 +337,10 @@ impl Side<'_> {
     fn limits(&self, other: &Side<'_>) -> Rights {
         let mut found = Rights::default();
         for model in &self.package.models {
+            if model.has_private_names {
+                let text = format!("{}의 이름은 볼 수 있는 사람에게만 보임", model.name);
+                found.put(text, "", "");
+            }
             for (letters, test) in &model.only {
                 let terms = self.from(test.line, &["where"]);
                 for letter in letters.chars() {
@@ -393,8 +397,12 @@ impl Side<'_> {
             if other.package.models.iter().any(|it| it.name == model.name) {
                 let shown = [("title", &model.title), ("order", &model.order)];
                 let shown = shown.iter().filter(|(_, what)| !what.is_empty());
-                let shown = shown.map(|(word, what)| format!("{word} {what}"));
-                found.insert(format!("모델 {}", model.name), shown.collect());
+                let mut shown: Vec<String> =
+                    shown.map(|(word, what)| format!("{word} {what}")).collect();
+                if model.has_private_names {
+                    shown.push("private_names".to_string());
+                }
+                found.insert(format!("모델 {}", model.name), shown);
             }
         }
         found

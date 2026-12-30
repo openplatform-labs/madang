@@ -67,7 +67,7 @@ X-Madang: 1
 
 - 응답을 기다리는 동안 같은 component가 같은 context로 보내는 행동은 버린다.
 - `form.change`, `list.query`, 검색 함수는 기다리는 것 중 마지막만 보낸다.
-- 두 번 누르기의 두 번째 누름은 `form.save`, `form.new`, `form.discard`, `form.edit`, `record.action`, `dialog.submit`, `log.post`, `auth.*`를 보내지 않는다.
+- 두 번 누르기의 두 번째 누름은 `form.save`, `form.new`, `form.discard`, `form.edit`, `record.action`, `dialog.submit`, `log.post`, `message.settle`, `auth.*`를 보내지 않는다.
 - 응답 때문에 사라진 화면이 보내려던 행동은 버린다.
 
 ### 행동 결과를 화면으로

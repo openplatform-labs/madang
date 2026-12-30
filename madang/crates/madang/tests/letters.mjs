@@ -19,6 +19,15 @@ const isFalse = error => error.code === 'ERR_ASSERTION';
 const {MADANG_TEST_POSTGRES: server, MADANG_TEST_POSTGRES_PASSWORD_FILE: secret, MADANG_TEST_CONTAINER: container} = process.env;
 const sql = text => execFileSync('docker', ['exec', container, 'psql', '-h', '127.0.0.1', '-U', 'madang', '-d', 'madang', '-Atc', text]);
 
+/** The first part of an answer that `is` likes. */
+function find(it, is) {
+  if (is(it)) return it;
+  for (const inner of Object.values(it ?? {})) {
+    const found = typeof inner === 'object' && find(inner, is);
+    if (found) return found;
+  }
+}
+
 /** An installation: its folder, its database if there is one, and the program while it runs. */
 class House {
   static count = 0;
@@ -223,7 +232,8 @@ await run({
       connector.loop(async () => { await house.write(); pressed++; await sleep(60); }),
     ];
     const failed = Promise.race(workers);
-    while (deaths < 25) {
+    // On a busy machine a life may be too short for a button, so there are more of them until some have been pressed.
+    while (deaths < 25 || (pressed < 3 && deaths < 200)) {
       await Promise.race([sleep(100 + Math.random() * 250), failed]);
       await house.end('SIGKILL');
       deaths++;
@@ -235,7 +245,7 @@ await run({
     await connector.report();
 
     const {came, world} = connector;
-    assert.ok(came.size > 50 && world.size > 50, `${came.size} in, ${world.size} out`);
+    assert.ok(came.size > 50 && world.size > 50, `${came.size} in, ${world.size} out, pressed ${pressed} times, killed ${deaths} times`);
     connector.check();
     // Asked again, each key still names its own document, and there are no others.
     for (const [mine, id] of [...came]) assert.equal((await connector.bring(mine)).id, id);
@@ -283,10 +293,18 @@ await run({
       assert.equal(connector.world.size, gone, 'something that may have gone went by itself');
       doubtful += MANY;
       assert.equal((await connector.bring(key)).status, 200);
+      // A person who knows that the last one has not gone sends it again from the document.
+      const here = 'form/letters.case/1';
+      const page = JSON.parse(await house.act('nav.open', {location: here}));
+      const open = find(page, it => it?.undecided === true);
+      const settled = await house.act('message.settle', {here, id: open.id, how: 'again'});
+      assert.ok(settled.includes('보낼 차례를 기다림'), settled.slice(0, 500));
+      await connector.carryAll();
+      assert.equal(connector.world.size, gone + 1);
       // It goes on as before.
       await house.write();
       await connector.carryAll();
-      assert.equal(connector.world.size, gone + MANY);
+      assert.equal(connector.world.size, gone + 1 + MANY);
       connector.check();
     }
     console.log(`     4 backups, ${connector.world.size} went out once, ${missed} of them after a backup, ${doubtful} and more wait for a person`);
@@ -323,13 +341,6 @@ await run({
     const here = `form/inquiry.request/${id}`;
     const opened = await house.act('record.action', {here, action: 'send_to_partner_id'});
     assert.ok(opened.includes('kim@example.com'), opened.slice(0, 500));
-    const find = (it, is) => {
-      if (is(it)) return it;
-      for (const inner of Object.values(it ?? {})) {
-        const found = typeof inner === 'object' && find(inner, is);
-        if (found) return found;
-      }
-    };
     const submit = find(JSON.parse(opened), it => it?.event?.name === 'dialog.submit').event.context;
     const {answers: shown} = find(JSON.parse(opened), it => it?.answers);
     const answers = {subject: '답장', body: '있습니다.'};

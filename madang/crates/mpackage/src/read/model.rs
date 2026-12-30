@@ -91,6 +91,12 @@ fn part(line: &Line, model: &mut ModelDecl, names: &mut Names) -> Got<()> {
         }
         "order" if model.is_new => model.order = at.text()?,
         "title" if model.is_new => model.title = at.short_name()?,
+        "private_names" if model.is_new => {
+            if model.has_private_names {
+                return Err(fault(line.no, "private_names: 두 번 적었습니다."));
+            }
+            model.has_private_names = true;
+        }
         "unique" if model.is_new => {
             let fields = at.names()?;
             model.uniques.push((fields, at.text()?));

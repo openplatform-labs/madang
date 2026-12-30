@@ -169,6 +169,12 @@ export class MockApp {
     return [put('main', '/log', this.data.log)];
   }
 
+  message_settle({id, how}) {
+    this.data.log = this.data.log.map(entry => entry.id !== id ? entry
+      : {...entry, undecided: false, reason: '', state: how === 'sent' ? {text: '보냄', tone: 'good'} : {text: '보낼 차례를 기다림', tone: 'neutral'}});
+    return [put('main', '/log', this.data.log)];
+  }
+
   // ---- searches
 
   search({functionCallId, callFunction: {'@call': name, args}}) {

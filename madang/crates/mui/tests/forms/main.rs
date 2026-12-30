@@ -23,6 +23,8 @@ mod searching;
 #[cfg(test)]
 mod tables;
 #[cfg(test)]
+mod talks;
+#[cfg(test)]
 mod tampering;
 #[cfg(test)]
 mod typing;

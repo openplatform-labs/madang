@@ -87,5 +87,6 @@ components! {
     Timeline = "Timeline" (E entries: At<Vec<TimelineEntry>> = "entries") {
         title: Text = "title",
         on_post: Event = "onPost",
+        on_settle: Event = "onSettle",
     }
 }

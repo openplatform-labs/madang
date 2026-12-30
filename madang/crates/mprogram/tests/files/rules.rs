@@ -320,3 +320,117 @@ fn broken_files_give_messages_and_never_end_the_program() {
     let nots = format!("    require {}yes else \"가\"\n", "not ".repeat(20_000));
     assert!(!faults(&[&changed(START, &nots)]).is_empty());
 }
+
+const SECRETS: &str = r#"module secrets "비밀"
+  maker madang
+  version 1.0.0
+  language 1
+  platform 1
+  summary "가진 사람만 아는 일과, 거기에 이어진 쪽지입니다."
+  needs app_base
+
+group secrets.user "비밀 담당" includes base.user
+
+model secrets.plan "계획"
+  field name text "이름" required
+  field owner_id link res.users "가진 사람" required
+  private_names
+  allow secrets.user read, create, write, delete where owner_id == me
+
+model secrets.note "쪽지"
+  field name text "제목" required
+  field plan_id link secrets.plan "계획" tracked
+  allow secrets.user read, create, write, delete
+
+menu crm notes "쪽지"
+
+list secrets.note "쪽지" in notes
+  columns name, plan_id
+
+form secrets.note
+  section main "쪽지": name, plan_id
+about
+  {"version": "1.0", "createSurface": {"surfaceId": "about", "catalogId": "urn:madang:catalog:1",
+    "components": [{"id": "root", "component": "Column", "children": ["what"]},
+      {"id": "what", "component": "Text", "text": "비밀"}]}}
+"#;
+
+/// Whoever may not read the document learns nothing of it from others that lead to it.
+#[test]
+fn a_file_keeps_the_names_of_its_documents_to_those_who_read_them() {
+    let shown = |text: &str| {
+        let (registry, views) = crate::common::load(&[text]).unwrap();
+        let app = mui::testing::open_with(registry, views, None).unwrap();
+        let owner = mui::testing::user(&app, "owner", &["secrets.user"]).unwrap();
+        let other = mui::testing::user(&app, "other", &["secrets.user"]).unwrap();
+        let (plan, note) = app
+            .run(&Ctx::user(owner), |tx| {
+                let plan = vals! { "name" => "합병", "owner_id" => owner };
+                let plan = tx.create("secrets.plan", plan)?;
+                let note = tx.create("secrets.note", vals! { "name" => "할 일" })?;
+                Ok((plan, note))
+            })
+            .unwrap();
+        app.run(&Ctx::user(owner), |tx| {
+            tx.write("secrets.note", &[note], vals! { "plan_id" => plan })
+        })
+        .unwrap();
+        [owner, other].map(|user| {
+            let mut page = Browser::of(&app, user).unwrap();
+            page.visit(&format!("form/secrets.note/{note}")).unwrap();
+            let mut all = page.data("main", "").to_string();
+            all += &Json::Arr(page.components("main").to_vec()).to_string();
+            page.visit("list/secrets.note").unwrap();
+            all += &page.data("main", "").to_string();
+            all
+        })
+    };
+    let [owner, other] = shown(SECRETS);
+    assert!(
+        owner.contains("합병") && !owner.contains("비공개"),
+        "{owner}"
+    );
+    assert!(
+        !other.contains("합병") && other.contains("비공개"),
+        "{other}"
+    );
+    // Without the word everybody sees it, as before.
+    let [_, other] = shown(&SECRETS.replace("  private_names\n", ""));
+    assert!(other.contains("합병"), "{other}");
+}
+
+#[test]
+fn private_names_stand_once_and_only_with_an_own_model() {
+    assert_eq!(faults(&[SECRETS]), "");
+    let word = "  private_names\n";
+    for (old, new, wanted) in [
+        (word, "  private_names\n  private_names\n", "두 번"),
+        (word, "  private_names yes\n", "뒷부분을 읽을 수 없습니다"),
+        // Whoever reads the note would read the name.
+        (
+            "  field plan_id link secrets.plan \"계획\" tracked\n",
+            "  field plan_id link secrets.plan \"계획\" tracked\n  title plan_id\n",
+            "이름을 아무에게나",
+        ),
+        (
+            "group secrets",
+            "extend res.partner\n  private_names\ngroup secrets",
+            "쓸 수 없는 말",
+        ),
+    ] {
+        let all = faults(&[&SECRETS.replacen(old, new, 1)]);
+        assert!(!all.is_empty() && all.contains(wanted), "{new}: {all}");
+    }
+    let read = |text: &str| {
+        mpackage::declare::read_all(&[text.to_string()])
+            .unwrap()
+            .remove(0)
+    };
+    let open = SECRETS.replace(word, "");
+    let found = mpackage::compare::compare((&read(SECRETS), SECRETS), (&read(&open), &open));
+    let gains: Vec<&str> = found.gains.iter().map(|gain| gain.text.as_str()).collect();
+    assert!(
+        gains.join("\n").contains("secrets.plan의 이름은"),
+        "{gains:?}"
+    );
+}

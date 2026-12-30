@@ -169,7 +169,7 @@ export function order(data, o) {
     {id: 'lines', component: 'Section', title: '품목', children: ['items']},
     {id: 'items', component: 'LineItems', '@accessibility': {label: '품목'}, columns: LINE_COLUMNS, lines: at('/lines'), titleField: 'name', readonly: true},
     {id: 'sums', component: 'Totals', rows: at('/totals')},
-    {id: 'log', component: 'Timeline', entries: at('/log'), onPost: event('log.post', {model: 'sale.order', id: o.id})},
+    {id: 'log', component: 'Timeline', entries: at('/log'), onPost: event('log.post', {model: 'sale.order', id: o.id}), onSettle: event('message.settle', {model: 'sale.order', id: o.id})},
   // the unused one of the two primary buttons is not sent: every component must be reachable
   ].filter(c => c.id !== (quote ? 'deliver' : 'confirm')), {flow: flow(o), lines: sums.lines, totals: sums.totals, log: data.log});
 }

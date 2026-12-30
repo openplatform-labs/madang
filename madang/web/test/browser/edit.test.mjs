@@ -206,6 +206,22 @@ test('a note is posted and the box is emptied only then',{timeout:65000},async t
   await screen.clean(/Failed to load resource.*400/);
 });
 
+test('a letter that may have gone is decided by its buttons',{timeout:65000},async t => {
+  const screen = await openEditor(t,{edit:false,setup(app) {
+    const letter = (id,state,undecided) => ({id,kind:'sent',at:'오늘 10:20',author:'박지훈',other:'lee@example.com',subject:`견적 ${id}`,
+      text:'확인 부탁드립니다.',state,undecided});
+    app.data.log = [letter('m2',{text:'갔는지 모름',tone:'warn'},true),letter('m1',{text:'보냄',tone:'good'},false),...app.data.log];
+  }});
+  const {page} = screen;
+  await page.wait("document.querySelector('.entry-settle')");
+  assert.equal(await page.js("document.querySelectorAll('.entry-settle').length"),1);
+  assert.equal(await page.js("document.querySelector('.entry-settle').getAttribute('aria-label').includes('견적 m2')"),true);
+  await page.click('.entry-settle button:last-child');
+  await page.wait("!document.querySelector('.entry-settle')");
+  assert.equal(await page.js("document.querySelector('.timeline li .entry-way cds-ng-shape-indicator').getAttribute('data-tone') === 'neutral'"),true);
+  await screen.clean();
+});
+
 scenario('a dangerous action asks first',{edit:false},async ({page,actions}) => {
   await page.wait("document.querySelector('.more-actions > button')");
   const trigger = '.more-actions > button';

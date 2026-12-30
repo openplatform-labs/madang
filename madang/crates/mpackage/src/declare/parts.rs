@@ -123,6 +123,9 @@ fn add<'b>(
     if model.fields.iter().any(is_text) {
         builder = builder.title(&model.title);
     }
+    if model.has_private_names {
+        builder = builder.private_names();
+    }
     for (fields, message) in &model.uniques {
         builder = builder.unique(&names(fields), message);
     }

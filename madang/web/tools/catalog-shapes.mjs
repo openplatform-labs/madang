@@ -156,9 +156,12 @@ export const SHAPES = {
   }, ['id', 'title', 'location']),
   TimelineEntry: obj('이력 한 건. 최신 것부터 보낸다.', {
     id: str,
-    kind: {type: 'string', enum: ['change', 'note', 'system'], description: 'change=값 변경, note=사람이 남긴 메모, system=자동 기록.'},
+    kind: {type: 'string', enum: ['change', 'note', 'system', 'received', 'sent'], description: 'change=값 변경, note=사람이 남긴 내부 메모, system=자동 기록, received=바깥에서 받은 말, sent=바깥으로 보낸 말.'},
     author: str, at: text('표시용 시각.'), text: str,
     changes: list(obj('바뀐 값.', {label: str, from: str, to: str}, ['label', 'from', 'to'])),
+    other: text('received, sent일 때 바깥의 상대.'), subject: text('바깥과 나눈 말의 제목.'),
+    state: {...ref('BadgeValue'), description: '보낸 말이 어떻게 되었는지.'}, reason: text('그렇게 된 까닭.'),
+    undecided: {...bool, description: '갔는지를 이 사람이 정해야 한다. onSettle이 있으면 단추를 보인다.'},
   }, ['id', 'kind', 'at']),
   RecordHit: obj('recordSearch 결과. detail은 이름만으로 모자랄 때 옆에 보일 말이다.', {id: str, label: str, detail: str}, ['id', 'label']),
   CommandHit: obj('commandSearch 결과.', {

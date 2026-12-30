@@ -130,7 +130,17 @@ model samples.gift "견본"
 
 붙이는 것은 차례가 없고, 한 줄에 다 적거나 아래 줄에 들여 적는다. 연결이 화면에 보이는 이름은 가리키는 문서의 `title`이다.
 
-**모델에 붙이는 것:** `order "…"`, `title 필드`(적지 않으면 `name`. 연결도 되지만 `crm.lead`처럼 이름을 가리는 문서로 가는 것은 안 된다), `unique 필드, … "문구"`, `allow 그룹 할 일 where 조건`(더해진다), `only 할 일 where 조건`(모두 지켜야 한다. 화면과 API처럼 사용자의 권한으로 하는 모든 일에 걸리고, 이 모듈의 규칙이 하는 `set`에는 걸리지 않는다). 할 일은 `read`, `create`, `write`, `delete`다. `allow`가 없으면 아무도 못 본다. 줄의 모델은 `allow samples.user read, create, write, delete with gift_id`처럼 문서의 권한을 따르게 한다.
+**모델에 붙이는 것:** `order "…"`, `title 필드`(적지 않으면 `name`. 연결도 되지만 `crm.lead`처럼 이름을 가리는 문서로 가는 것은 안 된다), `private_names`(아래), `unique 필드, … "문구"`, `allow 그룹 할 일 where 조건`(더해진다), `only 할 일 where 조건`(모두 지켜야 한다. 화면과 API처럼 사용자의 권한으로 하는 모든 일에 걸리고, 이 모듈의 규칙이 하는 `set`에는 걸리지 않는다). 할 일은 `read`, `create`, `write`, `delete`다. `allow`가 없으면 아무도 못 본다. 줄의 모델은 `allow samples.user read, create, write, delete with gift_id`처럼 문서의 권한을 따르게 한다.
+
+`private_names`를 붙인 모델은 **문서를 볼 수 없는 사람에게 이름도 보이지 않는다.** 다른 문서의 연결, 목록, 검색, 이력, 오류 문구에 이름과 번호 대신 `비공개`가 나온다. 붙이지 않으면 본문은 못 봐도 연결에 뜬 이름은 보인다. 이 모듈이 만든 모델에만 붙이고, 뒤에 떼면 업데이트 화면에 권한이 넓어진 것으로 나온다. 규칙이나 식으로 이름을 다른 문서의 필드에 옮겨 적으면 그 필드는 가려지지 않는다.
+
+```
+model samples.secret "비공개 견본"
+  field name text "이름" required
+  field owner_id link res.users "담당" required
+  private_names
+  allow samples.user read where owner_id == me
+```
 
 ### 마당의 모델에 더하기
 

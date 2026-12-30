@@ -6,6 +6,7 @@ use crate::a2ui::{ActionName, Event, Mode};
 use crate::paths;
 use crate::place::{ListQuery, Place, read_pairs, record_id};
 use mbase::{Error, Json, Res};
+use mkernel::Settle;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Act {
@@ -53,6 +54,11 @@ pub enum What {
     CloseDialog,
     /// A note for the history of the record.
     Post(String),
+    /// Whether a letter that may have gone is to go again. The id is that of the entry.
+    Settle {
+        entry: String,
+        how: Settle,
+    },
     Login(Login),
     Logout,
 }
@@ -62,7 +68,12 @@ impl What {
     pub fn writes(&self) -> bool {
         matches!(
             self,
-            What::Save | What::Run(_) | What::Move(_) | What::Submit { .. } | What::Post(_)
+            What::Save
+                | What::Run(_)
+                | What::Move(_)
+                | What::Submit { .. }
+                | What::Post(_)
+                | What::Settle { .. }
         )
     }
 }
@@ -248,6 +259,11 @@ pub fn post(here: &Place) -> Event {
     event(ActionName::LogPost, here)
 }
 
+/// For `Timeline`, which adds the id of the entry and `how`: `sent` or `again`.
+pub fn settle(here: &Place) -> Event {
+    event(ActionName::MessageSettle, here)
+}
+
 /// For `LoginCard`, which adds the login and the password.
 pub fn login() -> Event {
     Event::new(ActionName::AuthLogin)
@@ -319,6 +335,14 @@ impl Act {
             },
             ActionName::DialogClose => What::CloseDialog,
             ActionName::LogPost => What::Post(text(context, "text")),
+            ActionName::MessageSettle => What::Settle {
+                entry: text(context, "id"),
+                how: match context.str("how")? {
+                    "sent" => Settle::Sent,
+                    "again" => Settle::Again,
+                    _ => return Err(Error::Invalid("모르는 결정입니다.".to_string())),
+                },
+            },
             ActionName::AuthLogin => What::Login(Login {
                 login: text(context, "login"),
                 password: text(context, "password"),

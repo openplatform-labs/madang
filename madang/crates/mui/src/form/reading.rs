@@ -42,12 +42,22 @@ pub fn page(ask: &Ask, tx: &mut Tx, view: &FormView, place: &FormPlace, id: i64)
         all.push(ui.add("flow", FlowStrip::new(steps)));
     }
     let body = body(ask, tx, &mut ui, view, id)?;
-    if tx.may_see_history(&view.model)? {
+    let has_history = tx.may_see_history(&view.model)?;
+    let has_messages = tx.may_see_messages(&view.model)?;
+    if has_history || has_messages {
         let entries = log::entries(tx, &view.model, id)?;
         let entries = ui.put(log::place(), entries);
-        let timeline = Timeline::new(entries)
-            .title("이력")
-            .on_post(act::post(&here));
+        let mut timeline = Timeline::new(entries).title(match (has_history, has_messages) {
+            (true, true) => "이력과 대화",
+            (true, false) => "이력",
+            _ => "대화",
+        });
+        if has_history {
+            timeline = timeline.on_post(act::post(&here));
+        }
+        if has_messages && tx.may_send_messages(&view.model)? {
+            timeline = timeline.on_settle(act::settle(&here));
+        }
         let main = ui.add("body", Column::new(body));
         let side = ui.add("timeline", timeline);
         all.push(ui.add("split", Split::new(main, side)));

@@ -58,6 +58,7 @@ words! {
         DialogClose = "dialog.close",
         CommandRun = "command.run",
         LogPost = "log.post",
+        MessageSettle = "message.settle",
         AuthLogin = "auth.login",
         AuthLogout = "auth.logout",
     }
@@ -141,7 +142,14 @@ words! {
     Width { Normal = "normal", Narrow = "narrow", Wide = "wide" }
     StepStatus { Todo = "todo", Active = "active", Done = "done" }
     TotalKind { Plain = "plain", Total = "total", Due = "due" }
-    EntryKind { System = "system", Change = "change", Note = "note" }
+    /// The last two are what was said with people outside.
+    EntryKind {
+        System = "system",
+        Change = "change",
+        Note = "note",
+        Received = "received",
+        Sent = "sent",
+    }
     CommandKind { Record = "record", Go = "go", New = "new" }
     Align { Stretch = "stretch", Start = "start", Center = "center", End = "end" }
     Justify {

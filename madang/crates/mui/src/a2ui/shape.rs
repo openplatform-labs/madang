@@ -132,7 +132,12 @@ shapes! {
     WorkAction { id: String = "id", label: String = "label"; }
     TimelineEntry {
         id: String = "id", kind: EntryKind = "kind", at: String = "at";
-        author: String = "author", text: String = "text", changes: Vec<Change> = "changes"
+        author: String = "author", text: String = "text", changes: Vec<Change> = "changes",
+        /// Of what was said with somebody outside: who that is, and what became of a letter to them.
+        other: String = "other", subject: String = "subject", state: Option<BadgeValue> = "state",
+        reason: String = "reason",
+        /// Whether the user has to say if it went.
+        undecided: bool = "undecided"
     }
     Change { label: String = "label", from: String = "from", to: String = "to"; }
     RecordHit { id: String = "id", label: String = "label"; detail: String = "detail" }

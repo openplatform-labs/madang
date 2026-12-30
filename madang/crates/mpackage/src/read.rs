@@ -125,6 +125,8 @@ pub struct ModelDecl {
     pub uniques: Vec<(Vec<String>, String)>,
     pub allows: Vec<AllowDecl>,
     pub only: Vec<(String, Ast)>,
+    /// See `ModelBuilder::private_names`.
+    pub has_private_names: bool,
 }
 
 #[derive(Debug, Clone)]

@@ -183,10 +183,28 @@ fn document(ui: &mut Ui, here: &Place) -> Vec<Id> {
         author: text("김서연"),
         text: text("바꿨습니다."),
         changes: vec![change],
+        ..TimelineEntry::default()
     };
-    let log = Timeline::new(ui.put(At::new("/log"), vec![entry]))
+    let letter = TimelineEntry {
+        id: text("m1"),
+        kind: EntryKind::Sent,
+        at: text("2026년 12월 24일 09:05"),
+        author: text("김서연"),
+        text: text("확인 부탁드립니다."),
+        other: text("kim@example.com"),
+        subject: text("견적"),
+        state: Some(BadgeValue {
+            text: text("갔는지 모름"),
+            tone: Tone::Warn,
+        }),
+        reason: text("선이 끊겼습니다."),
+        undecided: true,
+        changes: Vec::new(),
+    };
+    let log = Timeline::new(ui.put(At::new("/log"), vec![entry, letter]))
         .title("이력")
-        .on_post(act::post(here));
+        .on_post(act::post(here))
+        .on_settle(act::settle(here));
     let main = ui.add("section", section);
     let side = ui.add("log", log);
     let ids = [

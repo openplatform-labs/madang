@@ -528,15 +528,18 @@ export class LineItems extends MadangComponent {
 })
 export class Totals extends MadangComponent { readonly isMinus = isMinus; rows() { return this.value<{label:string;value:string;kind?:string}[]>('rows',[]); } }
 
-interface Entry {id:string; kind:string; at:string; author?:string; text?:string; changes?:{label:string;from:string;to:string}[]}
+interface Entry {
+  id:string; kind:string; at:string; author?:string; text?:string; changes?:{label:string;from:string;to:string}[];
+  other?:string; subject?:string; state?:{text:string;tone:string}; reason?:string; undecided?:boolean;
+}
 
 @Component({
-  selector: 'madang-timeline',
+  selector: 'madang-timeline', imports: [ToneTag],
   template: `<section class="timeline" [attr.aria-labelledby]="id('-title')">
     <h2 [id]="id('-title')">{{value('title','이력')}}</h2>
     @if (has('onPost')) {
       <div class="timeline-post">
-        <textarea rows="2" aria-label="메모" [value]="memo()" [readOnly]="pending()" placeholder="메모를 남기십시오."
+        <textarea rows="2" aria-label="메모" [value]="memo()" [readOnly]="pending()" placeholder="메모를 남기십시오. 안에서만 보입니다."
           (input)="memo.set($any($event.target).value)" (keydown)="postKey($event)"></textarea>
         @if (failed()) {<p role="alert">메모를 남기지 못했습니다. 다시 눌러 보십시오.</p>}
         <button type="button" class="madang-button" [attr.aria-disabled]="!memo().trim() || pending()" (click)="post($event.isTrusted)">메모 남기기</button>
@@ -544,9 +547,22 @@ interface Entry {id:string; kind:string; at:string; author?:string; text?:string
     }
     <ol>
       @for (entry of entries(); track entry.id) {
-        <li>
+        <li [attr.data-kind]="entry.kind">
           <div class="entry-head"><strong>{{entry.author}}</strong><span>{{entry.at}}</span></div>
-          @if (entry.text) {<p>{{words(entry.text)}}</p>}
+          @if (entry.kind === 'received' || entry.kind === 'sent') {
+            <div class="entry-way"><span>{{entry.kind === 'sent' ? '바깥으로 보냄' : '바깥에서 받음'}}</span><span class="entry-other">{{entry.other}}</span>
+              @if (entry.state; as state) {<madang-tag [badge]="state"/>}</div>
+            @if (entry.subject) {<h3>{{entry.subject}}</h3>}
+            @if (entry.text) {<p>{{entry.text}}</p>}
+            @if (entry.reason) {<p class="entry-reason">{{entry.reason}}</p>}
+            @if (entry.undecided && has('onSettle')) {
+              <p class="entry-reason">이미 갔을 수 있으면 상대에게 먼저 확인하십시오. 다시 보내면 두 번 갈 수 있습니다.</p>
+              <div class="entry-settle" role="group" [attr.aria-label]="'보낸 말 정하기: ' + (entry.subject || entry.other)">
+                <button type="button" class="madang-button" [attr.aria-disabled]="pending()" (click)="settle(entry.id,'sent',$event.isTrusted)">간 것으로 두기</button>
+                <button type="button" class="madang-button" [attr.aria-disabled]="pending()" (click)="settle(entry.id,'again',$event.isTrusted)">다시 보내기</button>
+              </div>
+            }
+          } @else if (entry.text) {<p>{{words(entry.text)}}</p>}
           @if (entry.changes?.length) {<dl>
             @for (change of entry.changes; track $index) {
               <div><dt>{{change.label}}</dt><dd><del>{{change.from || '없음'}}</del><span class="sr-only">에서 </span><span aria-hidden="true"> → </span><ins>{{change.to || '없음'}}</ins></dd></div>
@@ -574,6 +590,9 @@ export class Timeline extends MadangComponent {
   post(trusted: boolean) {
     const text = this.memo().trim();
     if (text && !this.pending()) void this.fire('onPost',{text},trusted);
+  }
+  settle(id: string, how: string, trusted: boolean) {
+    if (!this.pending()) void this.fire('onSettle',{id,how},trusted);
   }
   postKey(event: KeyboardEvent) {
     if (!event.isComposing && event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
