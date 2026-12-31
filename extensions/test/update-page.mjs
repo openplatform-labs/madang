@@ -25,7 +25,7 @@ const data = join(work, 'data');
 const password = randomUUID();
 const sum = path => createHash('sha256').update(readFileSync(path)).digest('hex');
 const NEW = {manufacturing: bundle('manufacturing'), project: bundle('project')};
-const OLD = {manufacturing: resolve('packages/manufacturing.mod'), project: resolve('packages/project.madang')};
+const OLD = {manufacturing: resolve('packages/manufacturing.mod'), project: resolve('updates/old/project.madang')};
 const PEOPLE = {ga: ['책임가', '프로젝트 책임'], na: ['책임나', '프로젝트 책임'], da: ['담당다', '작업 담당'], ra: ['담당라', '작업 담당']};
 const module = {};
 const docs = {};

@@ -43,6 +43,8 @@ fn unmeasured(tx: &mut Tx) -> Res<Domain> {
         .eq(true)
         .and(field("job_id.state").eq(job::OPEN))
         .and(field("finished_on").is_empty())
+        // What a team finishes writes itself.
+        .and(field("way").ne(progress::TASKS))
         .and(is_quiet)
         .and(has_begun)
         .and(field("job_id.user_id").eq(me()).or(helps)))

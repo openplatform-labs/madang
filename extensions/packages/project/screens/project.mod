@@ -24,7 +24,7 @@ list project.milestone "마일스톤" in project
 form project.project
   facts progress, total_hours
   next add_task
-  section main "프로젝트": name, customer_id, owner_id, private, description
+  section main "프로젝트": name, customer_id, job_id, owner_id, private, description
   section participants "참여자": participant_first_id, participant_second_id, participant_third_id, participant_fourth_id, participant_fifth_id, participant_sixth_id, participant_seventh_id, participant_eighth_id
   section progress "진행 현황": done_count, counted_count, progress, total_hours
   step this "프로젝트"
@@ -36,7 +36,7 @@ form project.task
   facts due_date, total_hours
   next start, complete
   section main "작업": name, project_id, assignee_id, due_date, priority, state, description
-  section relations "작업 관계": parent_id, milestone_id
+  section relations "작업 관계": parent_id, milestone_id, element_id
   table dependency_ids "먼저 끝나야 할 작업": before_id
   step this "작업"
   step child "하위 작업" child_ids
@@ -53,3 +53,6 @@ form project.milestone
   step this "마일스톤"
   step tasks "작업" task_ids
 
+extend form job.element
+  section project_tasks "팀의 작업": project_task_ids_done, project_task_ids_all
+  step project_tasks "팀의 작업" project_task_ids

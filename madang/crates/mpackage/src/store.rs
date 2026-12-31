@@ -4,7 +4,7 @@ use crate::backup;
 use crate::bundle;
 use crate::declare::{self, Base};
 use crate::fault::{Fault, Faults, lines, refuse};
-use crate::read::{Head, MAX_BYTES, Package, RuleKind, read};
+use crate::read::{Head, KindDecl, MAX_BYTES, Package, RuleKind, read};
 use mbase::crypto::{sha256, to_hex};
 use mbase::{Error, Json, Res};
 use mkernel::{Home, Registry};
@@ -297,6 +297,8 @@ pub struct Asks {
     pub sends: Vec<String>,
     /// As `inquiry.request: group, group`.
     pub talks: Vec<String>,
+    /// As `job.element: project.task`.
+    pub counts: Vec<String>,
     /// As `group: group, group`. Whoever gets the first gets the rights of the others too.
     pub groups: Vec<String>,
 }
@@ -324,6 +326,9 @@ impl Asks {
             asks.talks
                 .push(format!("{}: {}", talk.model, talk.groups.join(", ")));
         }
+        for (model, counted) in counted(package) {
+            asks.counts.push(format!("{model}: {counted}"));
+        }
         for (model, fields) in &head.reads {
             asks.reads.push(format!("{model}: {}", fields.join(", ")));
         }
@@ -340,7 +345,7 @@ impl Asks {
     }
 
     /// With the names that they have in the list of a store.
-    pub fn parts(&self) -> [(&'static str, &[String]); 9] {
+    pub fn parts(&self) -> [(&'static str, &[String]); 10] {
         [
             ("uses", self.uses.as_slice()),
             ("reads", self.reads.as_slice()),
@@ -350,11 +355,12 @@ impl Asks {
             ("receives", self.receives.as_slice()),
             ("sends", self.sends.as_slice()),
             ("talks", self.talks.as_slice()),
+            ("counts", self.counts.as_slice()),
             ("groups", self.groups.as_slice()),
         ]
     }
 
-    pub fn places(&mut self) -> [(&'static str, &mut Vec<String>); 9] {
+    pub fn places(&mut self) -> [(&'static str, &mut Vec<String>); 10] {
         [
             ("uses", &mut self.uses),
             ("reads", &mut self.reads),
@@ -364,6 +370,7 @@ impl Asks {
             ("receives", &mut self.receives),
             ("sends", &mut self.sends),
             ("talks", &mut self.talks),
+            ("counts", &mut self.counts),
             ("groups", &mut self.groups),
         ]
     }
@@ -396,6 +403,7 @@ impl Asks {
             ("바깥에서 받아 문서를 만듦", &self.receives, " → "),
             ("바깥으로 보냄", &self.sends, ", 받는 사람 "),
             ("바깥과의 대화를 읽음", &self.talks, ", 그룹 "),
+            ("진척에 넣을 것을 셈", &self.counts, " ← "),
         ] {
             for line in lines {
                 found.push(format!("{what}: {}", line.replacen(": ", link, 1)));
@@ -407,6 +415,24 @@ impl Asks {
         }
         found
     }
+}
+
+/// For which documents of the program the module counts what, by the names of the models.
+pub(crate) fn counted(package: &Package) -> Vec<(&str, &str)> {
+    let mut found = Vec::new();
+    for count in &package.counts {
+        let mut models = package.models.iter().filter(|it| it.name == count.model);
+        let owner = models.find_map(|it| {
+            let mut fields = it.fields.iter();
+            let field = fields.find(|field| field.name == count.lines)?;
+            match &field.kind {
+                KindDecl::Lines(owner, _) => Some(owner.as_str()),
+                _ => None,
+            }
+        });
+        found.extend(owner.map(|owner| (count.model.as_str(), owner)));
+    }
+    found
 }
 
 /// What the module asks for, in the words that the administrator sees.

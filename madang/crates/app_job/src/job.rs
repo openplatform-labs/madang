@@ -1,6 +1,6 @@
 //! A project: for whom, who is in charge, who works on it, and whether it still goes on.
 
-use crate::{MANAGER, OWNER, USER, WRITERS, element, refuse};
+use crate::{MANAGER, OWNER, USER, WRITERS, element, progress, refuse};
 use app_base::{company, partner};
 use mbase::Res;
 use mkernel::*;
@@ -150,5 +150,8 @@ fn finish(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
 
 fn reopen(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
     tx.write(MODEL, ids, vals! { "state" => OPEN })?;
+    for id in ids {
+        progress::catch_up(tx, *id)?;
+    }
     Ok(Outcome::Done)
 }

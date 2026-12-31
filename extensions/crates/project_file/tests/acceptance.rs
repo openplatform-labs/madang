@@ -13,6 +13,8 @@ const PROJECT: &str = "project.project";
 const TASK: &str = "project.task";
 const TIME: &str = "project.time";
 const MILESTONE: &str = "project.milestone";
+const JOB: &str = "job.job";
+const ELEMENT: &str = "job.element";
 const DEP: &str = "project.dependency";
 const USER: &str = "project.user";
 const WORKER: &str = "project.worker";
@@ -1094,10 +1096,8 @@ fn case_09_private_records_are_absent_from_link_pickers() -> Res<()> {
     Ok(())
 }
 
-// `name_of` answers with the name of a document that the person may not see. No screen of this module asks for one: see
-// `case_09_no_readable_link_leads_to_a_hidden_document`. Another module with a link to a private project would show it.
+/// The element of a project leads to tasks of private projects, so their names must not go along.
 #[test]
-#[ignore = "waits for requests/2026-12-27-project-private-link-names.md"]
 fn case_09_private_link_labels_hide_names_even_with_known_ids() -> Res<()> {
     let f = fixture()?;
     let mut ga = Browser::of(&f.app, f.ga)?;
@@ -1193,4 +1193,182 @@ fn project_bundle_matches_its_folder() -> Res<()> {
         "project 폴더의 내용이 바뀌었습니다. project.madang을 다시 묶으십시오."
     );
     Ok(())
+}
+
+/// A project of the kind that has a contract, with 가 in charge and 다 helping, and two pieces of work.
+fn make_job(f: &Fixture, name: &str, chief: i64, members: Vec<i64>) -> Res<(i64, [i64; 2])> {
+    f.app.run(&Ctx::system(), |tx| {
+        let vals = vals! { "name" => name, "user_id" => chief, "member_ids" => members };
+        let job = tx.create(JOB, vals)?;
+        let mut own = [0; 2];
+        for (place, name) in own.iter_mut().zip(["설계", "설치"]) {
+            let vals = vals! { "name" => name, "job_id" => job, "way" => "tasks" };
+            *place = tx.create(ELEMENT, vals)?;
+        }
+        Ok((job, own))
+    })
+}
+
+fn join(f: &Fixture, person: i64, groups: &[&str]) -> Res<()> {
+    f.app.run(&Ctx::system(), |tx| {
+        for group in groups {
+            let id = tx.find("res.groups", field("code").eq(*group))?;
+            let add = vec![Cmd::Link(need(id, group)?)];
+            tx.write("res.users", &[person], vals! { "group_ids" => add })?;
+        }
+        Ok(())
+    })
+}
+
+fn readings(f: &Fixture, element: i64) -> Res<Vec<(String, String, Option<i64>)>> {
+    f.app.run(&Ctx::system(), |tx| {
+        let mut found = Vec::new();
+        for id in tx.links(ELEMENT, element, "progress_ids")? {
+            found.push((
+                tx.dec("job.progress", id, "percent")?.to_string(),
+                tx.text("job.progress", id, "what")?,
+                tx.link("job.progress", id, "by_id")?,
+            ));
+        }
+        Ok(found)
+    })
+}
+
+/// What stage 5-1 asks for: what a team finishes is in the progress of the contract, by whichever way it was finished.
+#[test]
+fn case_10_a_finished_task_is_progress_of_the_contract() -> Res<()> {
+    let f = fixture()?;
+    join(&f, f.ga, &["job.owner"])?;
+    let (job, [draw, fit]) = make_job(&f, "포장 설비", f.ga, vec![])?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let mut da = Browser::of(&f.app, f.da)?;
+    let project = make_project(&f, &mut ga, "설비 만들기", false)?;
+    edit(
+        &mut ga,
+        PROJECT,
+        project,
+        &[("job_id", pick(job, "포장 설비"))],
+    )?;
+    let mut tasks = Vec::new();
+    for name in ["도면", "검토", "승인", "안내"] {
+        form(&mut ga, PROJECT, project)?;
+        let element = if name == "안내" { fit } else { draw };
+        let entries = [
+            ("title", Json::from(name)),
+            ("element", pick(element, "수주 작업")),
+        ];
+        review(&mut ga, "add_task", &entries)?;
+        let task = record(&f, TASK, name)?;
+        assign(&mut ga, task, f.da)?;
+        tasks.push(task);
+    }
+    assert_eq!(readings(&f, draw)?, []);
+    // By the button, by the form, and by whoever writes the record without a screen.
+    status(&mut da, tasks[0], "complete")?;
+    let one = ("33.33".to_string(), "1 / 3건".to_string(), Some(f.da));
+    assert_eq!(readings(&f, draw)?, [one]);
+    edit(&mut ga, TASK, tasks[1], &[("state", Json::from("done"))])?;
+    f.app.run(&Ctx::user(f.ga), |tx| {
+        tx.set(TASK, tasks[2], "state", "cancelled")
+    })?;
+    let told = readings(&f, draw)?;
+    assert_eq!(
+        told[0],
+        ("100".to_string(), "2 / 2건".to_string(), Some(f.ga))
+    );
+    assert_eq!(told.len(), 3);
+    assert_eq!(readings(&f, fit)?, []);
+    // The people of the contract see how many, and the page of the element opens.
+    form(&mut ga, ELEMENT, draw)?;
+    assert_eq!(
+        ga.data("main", "/errors")
+            .as_obj()
+            .map(|it| it.len())
+            .unwrap_or(0),
+        0
+    );
+    Ok(())
+}
+
+/// Work inside the company has no contract, and nothing asks for one.
+#[test]
+fn case_10_work_inside_needs_no_contract() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "사무실 정리", false)?;
+    let task = make_task(&f, &mut ga, project, "서랍 비우기")?;
+    status(&mut ga, task, "complete")?;
+    assert_eq!(text(&f, TASK, task, "state")?, "done");
+    f.app.run(&Ctx::system(), |tx| {
+        assert_eq!(tx.link(PROJECT, project, "job_id")?, None);
+        assert_eq!(tx.link(TASK, task, "element_id")?, None);
+        assert_eq!(tx.count("job.progress", Domain::All)?, 0);
+        Ok(())
+    })
+}
+
+/// Whoever has no part in a contract does not change its progress by joining tasks to it.
+#[test]
+fn case_10_only_who_has_a_part_joins() -> Res<()> {
+    let f = fixture()?;
+    for person in [f.ga, f.na] {
+        join(&f, person, &["job.owner"])?;
+    }
+    let (job, [draw, _]) = make_job(&f, "나의 설비", f.na, vec![])?;
+    let (other, [strange, _]) = make_job(&f, "가의 설비", f.ga, vec![])?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "가의 일", false)?;
+    let task = make_task(&f, &mut ga, project, "끼어들기")?;
+    let as_ga = |model: &str, id: i64, name: &str, to: i64| {
+        f.app
+            .run(&Ctx::user(f.ga), |tx| tx.set(model, id, name, to))
+    };
+    let words = |result: Res<()>| match result {
+        Err(error) => error.user_message(),
+        Ok(()) => String::new(),
+    };
+    let before = dump(&f)?;
+    let said = words(as_ga(PROJECT, project, "job_id", job));
+    // It doesn't say the name of what one may not see.
+    assert!(
+        said.contains("볼 권한이 없습니다") && !said.contains("나의 설비"),
+        "{said}"
+    );
+    let said = words(as_ga(TASK, task, "element_id", draw));
+    assert!(!said.is_empty() && !said.contains("설계"), "{said}");
+    assert_eq!(dump(&f)?, before);
+    // Once he helps there, he may.
+    f.app.run(&Ctx::system(), |tx| {
+        tx.set(JOB, job, "member_ids", vec![f.ga])
+    })?;
+    as_ga(PROJECT, project, "job_id", job)?;
+    assert!(!words(as_ga(TASK, task, "element_id", strange)).is_empty());
+    as_ga(TASK, task, "element_id", draw)?;
+    // The task would be left with work of another contract.
+    let said = words(as_ga(PROJECT, project, "job_id", other));
+    assert!(said.contains("'수주 작업'"), "{said}");
+    Ok(())
+}
+
+/// The element says how many tasks there are, but not which, to those who may not see them.
+#[test]
+fn case_10_private_tasks_stay_private() -> Res<()> {
+    let f = fixture()?;
+    join(&f, f.ga, &["job.owner"])?;
+    join(&f, f.ma, &["job.user"])?;
+    let (job, [draw, _]) = make_job(&f, "포장 설비", f.ga, vec![f.ma])?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let private = make_private(&f, &mut ga)?;
+    f.app.run(&Ctx::user(f.ga), |tx| {
+        tx.set(PROJECT, private.project, "job_id", job)?;
+        tx.set(TASK, private.task, "element_id", draw)
+    })?;
+    let mut ma = Browser::of(&f.app, f.ma)?;
+    let page = Json::Arr(ma.visit(&format!("form/{ELEMENT}/{draw}"))?).to_string();
+    assert!(page.contains("설계") && !page.contains("비밀"), "{page}");
+    f.app.run(&Ctx::user(f.ma), |tx| {
+        assert_eq!(tx.int(ELEMENT, draw, "project_task_ids_all")?, 1);
+        assert!(tx.read(TASK, &[private.task], &["name"]).is_err());
+        Ok(())
+    })
 }

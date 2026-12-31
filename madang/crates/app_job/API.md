@@ -14,7 +14,7 @@ use app_job::{MANAGER, MODULE, OF, OWNER, USER, budget, claim, control, cost, de
 | 모델 | 무엇 |
 |---|---|
 | `job.job` 프로젝트 | `name`, `code`(`J2612-00001`), `partner_id`, `user_id` 책임자, `member_ids` 함께 하는 사람, `company_id`, `state`(`open`, `done`), `date`, `due`, `element_ids`, `cost_ids`, `total_id` 모두를 더한 `job.cost`. 셈: `ends` 끝날 것으로 보는 날, `is_late` 납기를 넘김. 행동 `finish` 준공, `reopen`, `issue` 자재 투입, `schedule` 일정, `record` 월말 손익 기록 |
-| `job.element` 작업 | `job_id`, `parent_id`, `sequence`, `name`, `kind_id` 비목. 셈: `number`(`1.2.3`), `place` 나무의 차례, `is_leaf` 맨 아래인가, `level`, `is_sum`. 진척: `way`(`quantity`, `steps`, `direct`), `goal`, `goal_unit`, `step_ids`, 셈 `percent`, `measured_on`, `begun_on`, `finished_on`. 일정: `days` 기간, `start_set` 고정한 시작일, `before_ids`, 셈 `starts`, `ends`, `is_late`, `is_clash`. 행동 `measure` 진척 적기 |
+| `job.element` 작업 | `job_id`, `parent_id`, `sequence`, `name`, `kind_id` 비목. 셈: `number`(`1.2.3`), `place` 나무의 차례, `is_leaf` 맨 아래인가, `level`, `is_sum`. 진척: `way`(`quantity`, `steps`, `tasks`, `direct`), `goal`, `goal_unit`, `step_ids`, 셈 `percent`, `measured_on`, `begun_on`, `finished_on`. 일정: `days` 기간, `start_set` 고정한 시작일, `before_ids`, 셈 `starts`, `ends`, `is_late`, `is_clash`. 행동 `measure` 진척 적기 |
 | `job.progress` 진척 | 잰 것 하나. `element_id`, `date`, `way`, `done`, `percent`, `step_ids`, `what`, `note` 근거, `by_id`. 고치거나 지우지 않는다 |
 | `job.step` 단계 | `element_id`, `name`, `share` 몫. 모두 더해 100 |
 | `job.link` 작업의 앞뒤 | `after_id`, `before_id` 먼저 끝나야 하는 작업, `lag` 여유(일) |
@@ -78,11 +78,12 @@ use app_job::{MANAGER, MODULE, OF, OWNER, USER, budget, claim, control, cost, de
 
 ## 진척 `progress`
 
-`progress::write(tx, element, date, &Said, note)`가 하나를 적는다. **부르는 사람의 권한으로 돈다.** `Said`는 `Done(한 수량의 누계)`, `Steps(끝난 단계 모두)`, `Direct(비율)`이다. `standing(tx, element, day)`가 그날의 진척이다.
+`progress::write(tx, element, date, &Said, note)`가 하나를 적는다. **부르는 사람의 권한으로 돈다.** `Said`는 `Done(한 수량의 누계)`, `Steps(끝난 단계 모두)`, `Direct(비율)`, `Tasks`(팀이 끝낸 만큼)이다. `standing(tx, element, day)`가 그날의 진척이다.
 
 - 맨 아래 작업에만 적는다. 위 작업은 예산으로 무게를 둔 평균이고 예산이 없으면 모른다.
 - 레코드를 바로 만들어도 같다. 작업에 정한 방법과 다르거나, 비율이 수량이나 단계에서 셈한 것과 다르거나, 적은 사람이 자기가 아니면 거절한다.
 - 비율을 직접 적는 것은 그 프로젝트의 책임자와 관리자뿐이고 근거가 있어야 한다. 수량과 단계는 함께 하는 사람도 적는다.
+- `tasks`는 뒤 모듈이 센다. `Builder::tally(element::MODEL, Tally { done, all })`로 작업에 둔 정수 필드 둘을 알리면, 수가 바뀔 때 `app_job`이 비율을 적는다. 모듈 파일은 [`counts`](../../../docs/MODULE_LANGUAGE.md#진척에-셈하기)로 한다. 적는 권한은 묻지 않고, 적은 사람은 일을 끝낸 사람이다. 준공한 프로젝트에는 적지 않고 다시 열 때 적는다. 세는 모듈이 없으면 고를 수 없다. 이어진 일이 있는 작업은 나눌 수 없다.
 - 같은 날로 다시 적으면 나중 것으로 센다. 적은 것은 남는다. 수량의 비율은 내림이라서 다 하기 전에는 100이 되지 않는다.
 - **쓴 돈은 진척을 바꾸지 않는다.** 100%가 된 날이 `finished_on`이다.
 - 기성 청구의 새 차례는 이 진척을 누계로 가져와 시작한다. 계약의 품목이 모두 한 작업에 적혀 있으면 그 작업이 아니라 프로젝트 전체의 진척이다(예산이 있을 때). 앞에서 청구한 것보다 작으면 앞의 것이다. 사람이 고칠 수 있다.

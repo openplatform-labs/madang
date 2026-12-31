@@ -6,7 +6,7 @@ mod value;
 
 use mbase::{Error, Res};
 use mkernel::script::{Call, Duty, Expr, Given, Passed, PassedRows, Script, Statement};
-use mkernel::{Cmd, Letter, Outcome, Tx, Vals, Value, Way};
+use mkernel::{Cmd, Letter, Outcome, Tx, Vals, Value, Way, field};
 
 pub use review::{TABLE, cell};
 
@@ -35,6 +35,18 @@ pub fn run(tx: &mut Tx, script: &Script, ids: &[i64], args: &Vals) -> Res<Given>
                 run.about(*id);
                 let value = run.value(tx, value)?;
                 tx.assign(&script.model, *id, field, value)?;
+            }
+        }
+        Duty::Count {
+            field: name,
+            model,
+            link,
+            test,
+        } => {
+            for id in ids {
+                tx.count_step()?;
+                let count = tx.count(model, field(link).eq(*id).and(test.clone()))?;
+                tx.assign(&script.model, *id, name, count)?;
             }
         }
         Duty::Review(review) => {

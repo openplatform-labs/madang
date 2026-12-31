@@ -192,6 +192,7 @@ fn field(at: &mut Cursor<'_>, line: &Line) -> Got<FieldDecl> {
         only_for: Vec::new(),
         on_delete: String::new(),
         marks: BTreeSet::new(),
+        counted: None,
     };
     while !at.is_done() {
         mark(at, &mut field)?;

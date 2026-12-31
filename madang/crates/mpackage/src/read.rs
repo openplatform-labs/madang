@@ -1,11 +1,13 @@
 //! From the lines of a file to its declarations. Whether the names in it exist is for `check` to say.
 
+mod count;
 mod head;
 mod model;
 mod outside;
 mod rule;
 mod screen;
 
+pub(crate) use count::{all, done};
 pub(crate) use head::{LANGUAGE, PLATFORM, numbers};
 pub use head::{is_newer, reaches};
 
@@ -62,6 +64,8 @@ pub struct Package {
     pub talks: Vec<TalkDecl>,
     /// Each of them is a button among the rules too.
     pub sends: Vec<SendDecl>,
+    /// Each of them has two fields among the models too.
+    pub counts: Vec<CountDecl>,
     /// A2UI, as it stands in the file.
     pub about: String,
     /// The administrator has switched the module off. Its documents can be read, and what guards them goes on.
@@ -177,6 +181,27 @@ pub struct FieldDecl {
     pub on_delete: String,
     /// `required`, `readonly`, `no_copy`, `copy`, `carried`, `tracked`, `indexed`
     pub marks: BTreeSet<String>,
+    /// Nobody can write it, `counts` makes it.
+    pub counted: Option<Counted>,
+}
+
+/// How many records of a model lead here with this field, and meet the test.
+#[derive(Debug, Clone)]
+pub struct Counted {
+    pub model: String,
+    pub link: String,
+    pub test: Option<Ast>,
+}
+
+/// `counts project_task_ids of job.element`
+#[derive(Debug, Clone)]
+pub struct CountDecl {
+    pub line: usize,
+    /// The field of the document that leads to what is counted.
+    pub lines: String,
+    pub model: String,
+    pub done: Ast,
+    pub out: Option<Ast>,
 }
 
 #[derive(Debug, Clone)]
@@ -365,6 +390,7 @@ pub fn read(text: &str, faults: &mut Faults) -> Package {
             package.head.files.clear();
         }
         declarations(lines, &mut package, &mut Names::default(), faults);
+        count::fields(&mut package, faults);
         introduce(
             tree.about,
             "파일의 끝에 about이 없습니다.",
@@ -420,6 +446,7 @@ fn of_pieces(pieces: &[Piece], package: &mut Package, faults: &mut Faults) {
             faults.add(line, "소개는 about.a2ui에만 적습니다.");
         }
     }
+    count::fields(package, faults);
     // What this program doesn't know may matter.
     for piece in pieces {
         if !package.head.files.contains(&piece.path) {
@@ -529,6 +556,7 @@ fn declaration(
         "receives" => package
             .rules
             .push(outside::receives(at, line, names, faults)?),
+        "counts" => package.counts.push(count::counts(at, line, names)?),
         "talks" => package.talks.push(outside::talks(at, line, names)?),
         "sends" => {
             let (send, button) = outside::sends(at, line, names)?;

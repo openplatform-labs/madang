@@ -1,6 +1,6 @@
 //! Writing a reading: what is said, what it comes to, and that it stays.
 
-use super::{DIRECT, MODEL, QUANTITY, STEPS, steps};
+use super::{DIRECT, MODEL, QUANTITY, STEPS, TASKS, steps, tally};
 use crate::{MANAGER, USER, element, must, refuse, snapshot};
 use mbase::{Date, Dec, Error, Res, Round};
 use mkernel::*;
@@ -14,6 +14,8 @@ pub enum Said {
     Steps(Vec<i64>),
     /// In percent.
     Direct(Dec),
+    /// What the team has finished by now. There is nothing to say, it is counted.
+    Tasks,
 }
 
 struct Told {
@@ -79,6 +81,20 @@ fn tell(tx: &mut Tx, element: i64, said: &Said) -> Res<Told> {
                 what: names.join(", "),
             })
         }
+        Said::Tasks => {
+            let (done, all) = tally::counted(tx, element)?;
+            if all == 0 {
+                return Err(tally::nothing());
+            }
+            let (count, goal) = (Dec::from_int(done)?, Dec::from_int(all)?);
+            Ok(Told {
+                way: TASKS,
+                done: Some(count),
+                percent: part(count, goal)?,
+                steps: Vec::new(),
+                what: format!("{done} / {all}건"),
+            })
+        }
         Said::Direct(percent) => Ok(Told {
             way: DIRECT,
             done: None,
@@ -87,6 +103,11 @@ fn tell(tx: &mut Tx, element: i64, said: &Said) -> Res<Told> {
             what: String::new(),
         }),
     }
+}
+
+/// What it would come to, in percent.
+pub(super) fn share(tx: &mut Tx, element: i64, said: &Said) -> Res<Dec> {
+    Ok(tell(tx, element, said)?.percent)
 }
 
 /// Rounded down, so that nothing is finished before it is.
@@ -132,6 +153,7 @@ fn check_told(tx: &mut Tx, id: i64, element: i64) -> Res<&'static str> {
     let said = match tx.text(element::MODEL, element, "way")?.as_str() {
         QUANTITY => Said::Done(done),
         STEPS => Said::Steps(steps.clone()),
+        TASKS => Said::Tasks,
         _ => Said::Direct(percent),
     };
     let mut told = tell(tx, element, &said)?;
@@ -256,6 +278,7 @@ pub(super) fn action(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
             }
             Said::Steps(finished)
         }
+        TASKS => Said::Tasks,
         _ => Said::Direct(args.dec("percent").map_err(|_| empty("진척(%)"))?),
     };
     write(tx, *element, args.date("date")?, &said, &args.text("note"))?;

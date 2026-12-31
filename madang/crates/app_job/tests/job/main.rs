@@ -32,3 +32,5 @@ mod setup;
 mod shared;
 #[cfg(test)]
 mod site;
+#[cfg(test)]
+mod team;

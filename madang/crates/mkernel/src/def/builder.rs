@@ -6,6 +6,7 @@ use super::registry::Registry;
 use super::rules::{GroupSpec, RuleSpec, Sequence};
 use super::script::{Batch, Court, Judge, Script, Source, Start};
 use super::spec::{BatchFn, ComputeSpec, ModelSpec, RecordFn, SeedFn, Talks, UniqueSpec};
+use super::tally::{Tally, TallyPlace};
 use crate::domain::Domain;
 use mbase::Res;
 use std::collections::{BTreeMap, BTreeSet};
@@ -23,6 +24,7 @@ pub struct Builder {
     pub(crate) scripts: Vec<Script>,
     pub(crate) sources: Vec<Source>,
     pub(crate) offers: BTreeMap<String, Offer>,
+    pub(crate) tallies: BTreeMap<String, TallyPlace>,
     pub(crate) secrets: BTreeSet<(String, String)>,
     pub(crate) receivers: BTreeMap<String, Receiver>,
     pub(crate) court: Court,
@@ -146,6 +148,33 @@ impl Builder {
                 .problems
                 .push(format!("{name}: 먼저 내놓은 호출이 없습니다.")),
         }
+    }
+
+    /// Lets later modules count for records of this model what they have people finish. `follow` runs after such a number
+    /// has changed, and `Registry::tallies` names them all.
+    pub fn take_tallies(&mut self, model: &str, follow: BatchFn) {
+        let place = TallyPlace {
+            follow,
+            tallies: Vec::new(),
+        };
+        if self.tallies.insert(model.to_string(), place).is_some() {
+            self.problems
+                .push(format!("{model}: 세는 자리를 두 번 선언했습니다."));
+        }
+    }
+
+    /// Counts for records of a model that takes it. The two fields are declared as any other.
+    pub fn tally(&mut self, model: &str, tally: Tally) -> Res<()> {
+        let Some(place) = self.tallies.get_mut(model) else {
+            self.problems
+                .push(format!("{model}: 다른 모듈이 셀 수 있는 모델이 아닙니다."));
+            return Ok(());
+        };
+        let follow = place.follow;
+        place.tallies.push(tally.clone());
+        self.extend(model)
+            .on_change(&[tally.done.as_str(), tally.all.as_str()], follow)
+            .done()
     }
 
     /// Values that a script must never read where it reads more than the user may, since what it does would tell them. The

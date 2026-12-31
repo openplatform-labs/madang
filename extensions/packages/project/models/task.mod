@@ -20,6 +20,9 @@ model project.task "작업"
     limit project_id == this.project_id
   field child_ids lines project.task.parent_id "하위 작업"
   field dependency_ids lines project.dependency.task_id "선행 작업"
+  field element_id link job.element "수주 작업" on_delete refuse
+    limit job_id == this.project_id.job_id and is_leaf == yes
+    help "이 일이 수주 프로젝트의 어느 작업인지입니다. 그 작업의 진척을 '팀의 작업'으로 재면, 이 일이 끝날 때 진척이 저절로 적힙니다."
   field milestone_id link project.milestone "마일스톤" on_delete refuse
     limit project_id == this.project_id
   field time_ids lines project.time.task_id "시간 기록"
@@ -28,14 +31,16 @@ model project.task "작업"
   field done_unit integer "완료 수" readonly default 0
   field counted_unit integer "취소 제외 수" readonly default 1
   order "id desc"
+  private_names
   allow project.user read with project_id
   allow project.owner create, write where project_id.owner_id == me and project_id.company_id in my_companies
 
 model project.dependency "선행 관계"
   field task_id link project.task "이 작업" required on_delete with
+  field label text "선행 관계" readonly number "PD-"
   field before_id link project.task "먼저 끝날 작업" required on_delete refuse
     limit project_id == this.task_id.project_id
-  title before_id
+  title label
   unique task_id, before_id "이미 연결한 선행 작업입니다."
   allow project.user read with task_id
   allow project.owner create, write, delete where task_id.project_id.owner_id == me and task_id.project_id.company_id in my_companies

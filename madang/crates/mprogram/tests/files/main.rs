@@ -13,6 +13,8 @@ mod bundle;
 #[cfg(test)]
 mod common;
 #[cfg(test)]
+mod counts;
+#[cfg(test)]
 mod exchange;
 #[cfg(test)]
 mod load;

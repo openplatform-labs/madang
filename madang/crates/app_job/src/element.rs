@@ -229,6 +229,7 @@ pub(crate) fn is_used(tx: &mut Tx, id: i64) -> Res<bool> {
     }
     Ok(budget::names(tx, id)?
         || progress::names(tx, id)?
+        || progress::counted(tx, id)?.1 > 0
         || schedule::names(tx, id)?
         || time::names(tx, id)?
         || tx.count(outlook::MODEL, field("element_id").eq(id))? > 0)
@@ -242,7 +243,7 @@ fn keep_leaves(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         {
             let name = tx.text(MODEL, parent, "name")?;
             return Err(Error::Invalid(format!(
-                "'{name}'에는 이미 문서, 예산, 진척, 시간이나 앞뒤 작업이 있어 그 아래에 작업을 둘 수 없습니다. 나란한 작업을 더하십시오."
+                "'{name}'에는 이미 문서, 예산, 진척, 시간, 팀의 일이나 앞뒤 작업이 있어 그 아래에 작업을 둘 수 없습니다. 나란한 작업을 더하십시오."
             )));
         }
     }

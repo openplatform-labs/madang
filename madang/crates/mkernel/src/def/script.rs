@@ -4,7 +4,7 @@
 use super::action::Outcome;
 use super::receiver::ReceiveFn;
 use super::spec::{ActionFn, BatchFn, SeedFn};
-use crate::domain::{Op, Operand};
+use crate::domain::{Domain, Op, Operand};
 use crate::tx::Tx;
 use crate::vals::Vals;
 use crate::value::Value;
@@ -69,6 +69,14 @@ pub enum Duty {
     Default(Expr),
     /// The field and what it is.
     Compute(String, Expr),
+    /// The field, and how many records of a model lead to this one and meet the test. There may be more of them than a list
+    /// can have.
+    Count {
+        field: String,
+        model: String,
+        link: String,
+        test: Domain,
+    },
     /// Shows what a button will do.
     Review(Review),
     Button(Button),

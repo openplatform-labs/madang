@@ -3,9 +3,11 @@
 
 mod reading;
 mod steps;
+mod tally;
 mod write;
 
 pub use reading::{Standing, WHOLE, standing};
+pub(crate) use tally::{catch_up, counted};
 pub use write::{Said, write};
 pub(crate) use write::{check_author, prefill};
 
@@ -19,15 +21,19 @@ pub const STEP: &str = "job.step";
 pub const QUANTITY: &str = "quantity";
 pub const STEPS: &str = "steps";
 pub const DIRECT: &str = "direct";
-const WAYS: [(&str, &str); 3] = [
+/// By what a team has finished. Another module counts it, see `Builder::take_tallies`.
+pub const TASKS: &str = "tasks";
+const WAYS: [(&str, &str); 4] = [
     (QUANTITY, "수량"),
     (STEPS, "단계"),
+    (TASKS, "팀의 작업"),
     (DIRECT, "책임자가 적음"),
 ];
 
 pub(crate) fn register(b: &mut Builder) -> Res<()> {
     steps::register(b)?;
     readings(b)?;
+    b.take_tallies(element::MODEL, tally::follow);
     b.extend(element::MODEL)
         .field(
             "way",
@@ -35,7 +41,7 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
                 .default(DIRECT)
                 .required()
                 .tracked()
-                .help("수량은 한 것 ÷ 할 것, 단계는 끝난 단계의 몫을 더한 것입니다. '책임자가 적음'은 책임자가 비율과 근거를 적습니다. 쓴 돈으로는 재지 않습니다."),
+                .help("수량은 한 것 ÷ 할 것, 단계는 끝난 단계의 몫을 더한 것입니다. 팀의 작업은 이 작업에 이어진 일 가운데 끝난 것의 비율이고, 일이 끝나면 저절로 적힙니다. '책임자가 적음'은 책임자가 비율과 근거를 적습니다. 쓴 돈으로는 재지 않습니다."),
         )
         .field(
             "goal",
@@ -56,6 +62,8 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
             &["progress_ids.percent", "progress_ids.date"],
         )
         .constraint(&["goal"], check_goal)
+        .on_create(tally::check_way)
+        .on_change(&["way"], tally::chosen)
         .action(
             Action::new("measure", "진척 적기", write::action)
                 // Who only works on it changes nothing of the element. The reading has its own rights.
@@ -63,6 +71,7 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
                 .visible_when(
                     field("is_leaf")
                         .eq(true)
+                        .and(field("way").ne(TASKS))
                         .and(field("job_id.state").eq(job::OPEN)),
                 )
                 .groups(&[USER]),

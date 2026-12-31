@@ -8,6 +8,9 @@ model project.project "프로젝트"
   field customer_id link res.partner "고객" required on_delete refuse
     limit company_id == empty or company_id == this.company_id
   field owner_id link res.users "책임자" required readonly default me on_delete refuse
+  field job_id link job.job "수주 프로젝트" on_delete refuse
+    limit state == "open" and company_id == this.company_id
+    help "이 프로젝트의 작업을 수주 프로젝트의 작업에 이을 때 고릅니다. 볼 수 있는 것만 고를 수 있습니다. 회사 안의 일이면 비워 둡니다."
   field private yesno "비공개" default no help "책임자, 참여자, 작업 담당자만 이 프로젝트를 볼 수 있습니다."
   field description multiline "프로젝트 설명"
   # 권한 조건에서는 작업이나 참여자 목록을 순회할 수 없어 단일 연결을 사용합니다.
@@ -35,6 +38,7 @@ model project.project "프로젝트"
   field progress number(1) "진행률 (%)" = round(this.done_count * 100 / max(this.counted_count, 1), 0)
   field total_hours number(6) "프로젝트 시간" = sum(each b in this.bucket_ids: b.total_hours)
   order "id desc"
+  private_names
   allow project.user read where company_id in my_companies and (private == no or owner_id == me)
   allow project.owner create, write where company_id in my_companies and owner_id == me
   allow project.user read where company_id in my_companies and (participant_first_id == me or (first_seat_id.user_id == me and first_seat_id.used == yes))

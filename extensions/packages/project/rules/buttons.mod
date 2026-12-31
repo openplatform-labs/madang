@@ -3,14 +3,15 @@ button add_task on project.project "작업 추가" for project.owner where owner
   review "새 작업" confirm "작업 추가"
     ask title text "작업 이름" required
     ask due date "마감일"
+    ask element link job.element "수주 작업"
   do
     let bucket = first(find project.bucket where project_id == this and size < 32 order "id")
     if bucket != empty
-      create project.task (name: ask.title, project_id: this, bucket_id: bucket, assignee_id: this.owner_id, due_date: ask.due)
+      create project.task (name: ask.title, project_id: this, bucket_id: bucket, assignee_id: this.owner_id, due_date: ask.due, element_id: ask.element)
     else
       require count(this.bucket_ids) < 32 else "이 프로젝트의 집계 구간이 모두 찼습니다. 새 프로젝트를 사용하십시오."
       create project.bucket (project_id: this) as made
-      create project.task (name: ask.title, project_id: this, bucket_id: made, assignee_id: this.owner_id, due_date: ask.due)
+      create project.task (name: ask.title, project_id: this, bucket_id: made, assignee_id: this.owner_id, due_date: ask.due, element_id: ask.element)
 
 button assign on project.task "담당자 지정" for project.owner where project_id.owner_id == me
   done "작업 담당자를 바꿨습니다."

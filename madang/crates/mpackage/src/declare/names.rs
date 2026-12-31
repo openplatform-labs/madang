@@ -142,6 +142,7 @@ impl Names<'_> {
             }
         }
         self.outside(faults);
+        self.counts(faults);
         for seed in &package.seeds {
             faults.rule = format!("seed {}", seed.name);
             let is_own = seed.model.starts_with(&own) && self.has_model(&seed.model);
@@ -196,6 +197,17 @@ impl Names<'_> {
                     send.line,
                     "보내는 그룹은 대화를 읽을 수 있어야 하므로 talks의 for에도 적으십시오.",
                 );
+            }
+        }
+    }
+
+    /// Only where the program does something with the number.
+    fn counts(&self, faults: &mut Faults) {
+        for count in &self.package.counts {
+            faults.rule = format!("counts {}", count.lines);
+            if !self.plain.takes_tallies(&count.model) {
+                let text = format!("{}: 모듈이 셀 자리가 없는 문서입니다.", count.model);
+                faults.add(count.line, &text);
             }
         }
     }

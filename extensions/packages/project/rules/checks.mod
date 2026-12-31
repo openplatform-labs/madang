@@ -1,6 +1,11 @@
 guard on project.bucket when project_id, task_ids
   require count(this.task_ids) <= 32 else "이 집계 구간이 찼습니다. 프로젝트에서 새 작업을 추가하십시오."
 
+guard on project.task when element_id, element_id.is_leaf, project_id.job_id
+  if this.element_id != empty
+    require this.element_id.job_id == this.project_id.job_id else "'수주 작업'은 이 프로젝트에 이은 수주 프로젝트의 것이어야 합니다. 이은 작업이 있으면 '수주 프로젝트'를 바꾸기 전에 그 작업의 '수주 작업'을 비우십시오."
+    require this.element_id.is_leaf else "팀의 작업이 이어진 수주 작업은 나눌 수 없습니다. 나란한 작업을 더하십시오."
+
 guard on project.task when project_id, project_id.owner_id, bucket_id, bucket_id.project_id, assignee_id, seat_id, seat_id.project_id, seat_id.user_id, state, parent_id, parent_id.project_id, parent_id.parent_id, parent_id.state, milestone_id, milestone_id.project_id, milestone_id.state, dependency_ids, dependency_ids.before_id, dependency_ids.before_id.state, child_ids, child_ids.state
   require this.bucket_id.project_id == this.project_id else "작업과 집계 구간은 같은 프로젝트에 있어야 합니다."
   if this.seat_id == empty

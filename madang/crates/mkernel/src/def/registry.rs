@@ -8,6 +8,7 @@ use super::receiver::Receiver;
 use super::rules::{GroupSpec, RuleSpec, Sequence};
 use super::script::{Batch, Court, Script, Source, Start};
 use super::spec::{BatchFn, InverseFn, RecordFn, Talks};
+use super::tally::{Tally, TallyPlace};
 use crate::domain::Domain;
 use mbase::{Error, Res};
 use std::collections::{BTreeMap, BTreeSet};
@@ -37,6 +38,8 @@ pub struct Registry {
     pub(crate) scripts: Vec<Script>,
     pub(crate) sources: Vec<Source>,
     pub(crate) offers: BTreeMap<String, Offer>,
+    /// By model.
+    pub(crate) tallies: BTreeMap<String, TallyPlace>,
     pub(crate) receivers: BTreeMap<String, Receiver>,
     /// See `Builder::secret`. By model and field.
     pub(crate) secrets: BTreeSet<(String, String)>,
@@ -238,6 +241,17 @@ impl Registry {
     /// What a module offers to scripts under this name.
     pub fn offer(&self, name: &str) -> Option<&Offer> {
         self.offers.get(name)
+    }
+
+    /// Whether other modules may count for records of this model, see `Builder::take_tallies`.
+    pub fn takes_tallies(&self, model: &str) -> bool {
+        self.tallies.contains_key(model)
+    }
+
+    /// What they count there.
+    pub fn tallies(&self, model: &str) -> &[Tally] {
+        let place = self.tallies.get(model);
+        place.map_or(&[][..], |place| place.tallies.as_slice())
     }
 
     /// Whether not everybody who may read the record may learn this value of it.

@@ -135,7 +135,9 @@ impl Checker<'_> {
         let field = own.find_map(|own| own.fields.iter().find(|it| it.name == field));
         match field {
             Some(field)
-                if field.formula.is_none() && !matches!(field.kind, KindDecl::Lines(..)) =>
+                if field.formula.is_none()
+                    && field.counted.is_none()
+                    && !matches!(field.kind, KindDecl::Lines(..)) =>
             {
                 Ok(())
             }

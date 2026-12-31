@@ -10,6 +10,7 @@ pub(crate) mod registry;
 pub(crate) mod rules;
 pub mod script;
 pub(crate) mod spec;
+pub(crate) mod tally;
 
 pub use action::{Action, Outcome};
 pub use builder::{Builder, ModelBuilder};

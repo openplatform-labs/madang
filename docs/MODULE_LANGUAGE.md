@@ -264,6 +264,25 @@ react on sale.order when state
 
 마당의 문서가 바뀐 뒤 **자기 모듈의 필드를 적거나 자기 문서를 만든다.** 마당의 업무를 부르지 못하고 `require`로 거절하지도 못한다. `when`에는 그 모델의 필드만 적고 경로는 적지 못한다. 반응이 있는 모듈은 중지할 수 없으므로, 지키기나 `= 식`으로 되면 쓰지 않는다.
 
+### 진척에 셈하기
+
+```
+extend job.element
+  field project_task_ids lines project.task.element_id "팀의 작업" readonly
+
+counts project_task_ids of job.element
+  done where state == "done"
+  out where state == "cancelled"
+```
+
+자기 문서 가운데 끝난 것을 마당의 문서마다 센다. 마당은 그 비율로 진척을 적는다. **세는 것은 마당이므로 32건의 한도가 없고**, 버튼, 양식, API 가운데 어느 길로 바뀌어도 센다. 모듈을 중지해도 계속 센다.
+
+- 셀 수 있는 곳은 지금 `job.element`(수주 프로젝트의 작업) 하나다. 그 작업의 `진척 재는 법`이 `팀의 작업`일 때만 진척이 된다. 머리에 `needs app_job`과 `extends job.element`를 적는다.
+- `counts` 뒤의 이름은 `extend`에서 선언한 `lines`다. 같은 이름에 `_done`(끝난 수)과 `_all`(모두)을 붙인 정수 필드 둘이 저절로 생긴다. 화면에 넣을 수 있고 규칙이 적지는 못한다.
+- `done`은 꼭 적는다. `out`은 끝난 것으로도 남은 것으로도 세지 않을 것이고 없어도 된다.
+- 두 조건에는 **세는 문서 자신의 필드와 적어 둔 값만** 쓴다. `today`, `me`, 다른 문서의 값은 바뀌어도 알 수 없으므로 거절된다.
+- 관리자에게 "진척에 넣을 것을 셈"이라는 권한으로 보인다. 볼 수 없는 문서도 수에는 든다.
+
 ### 바깥에서 받고 보내기
 
 ```

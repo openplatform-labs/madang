@@ -1,34 +1,49 @@
 madang bundle 1
-file module.mod 460
+file module.mod 670
 module project "프로젝트와 작업"
   maker madang
-  version 1.0.0
+  version 1.2.0
   language 1
   platform 1
-  summary "고객 프로젝트의 작업과 마일스톤을 관리하고 투입 시간을 기록합니다."
+  summary "프로젝트의 작업과 마일스톤을 관리하고 투입 시간을 기록합니다. 수주 프로젝트에 이으면 끝낸 작업이 진척이 됩니다."
   needs app_base
+  needs app_job
   reads res.users: name
   reads res.partner: name, company_id
+  reads job.job: label, state, company_id
+  reads job.element: label, job_id, is_leaf
+  extends job.element
   part models/project.mod
   part models/task.mod
   part models/time.mod
   part models/milestone.mod
+  part models/job.mod
   part screens/project.mod
   part rules/checks.mod
   part rules/buttons.mod
 
-file about.a2ui 1458
+file about.a2ui 1804
   {"version":"1.0","createSurface":{"surfaceId":"about","catalogId":"urn:madang:catalog:1","components":[
     {"id":"root","component":"Column","children":["intro","steps"]},
     {"id":"intro","component":"Text","text":"고객과 함께하는 프로젝트에서 누가 무엇을 언제까지 할지 정하고, 진행률과 투입 시간을 한곳에서 확인합니다."},
-    {"id":"steps","component":"Section","title":"쓰는 차례","columns":1,"children":["plan","work","record","share"]},
+    {"id":"steps","component":"Section","title":"쓰는 차례","columns":1,"children":["plan","work","record","contract","share"]},
     {"id":"plan","component":"Field","label":"프로젝트와 작업을 만듭니다","value":"프로젝트에 고객을 정하고 작업을 추가합니다. 작업에서 담당자와 우선순위, 상위 작업, 선행 작업을 정할 수 있습니다."},
     {"id":"work","component":"Field","label":"남은 일을 확인합니다","value":"작업 목록에서 내 작업과 지난 마감을 찾습니다. 남은 선행 작업이나 하위 작업이 있으면 먼저 처리하십시오."},
     {"id":"record","component":"Field","label":"일한 시간을 적습니다","value":"시간 기록에 작업과 작업일, 투입 시간을 적습니다. 작업과 프로젝트에서 합계를, 마일스톤에서 달성 여부를 확인합니다."},
+    {"id":"contract","component":"Field","label":"수주 프로젝트에 잇습니다","value":"프로젝트에 수주 프로젝트를, 작업에 수주 작업을 고릅니다. 수주 작업의 진척 재는 법이 팀의 작업이면, 끝낸 작업의 비율이 진척으로 적힙니다. 회사 안의 일이면 비워 둡니다."},
     {"id":"share","component":"Field","label":"공개 범위를 정합니다","value":"비공개로 두면 책임자, 참여자, 그 프로젝트의 작업 담당자에게만 목록과 양식이 보입니다."}
   ]}}
 
-file models/milestone.mod 558
+file models/job.mod 382
+# 수주 프로젝트의 작업마다 팀이 끝낸 것을 셉니다. 그 비율이 진척이 되는 것은 그 작업의 '진척 재는 법'이 '팀의 작업'일 때뿐입니다.
+extend job.element
+  field project_task_ids lines project.task.element_id "팀의 작업" readonly
+
+counts project_task_ids of job.element
+  done where state == "done"
+  out where state == "cancelled"
+
+file models/milestone.mod 574
 model project.milestone "마일스톤"
   field name text "마일스톤 이름" required
   field project_id link project.project "프로젝트" required on_delete refuse
@@ -38,11 +53,12 @@ model project.milestone "마일스톤"
     achieved "달성"
   field task_ids lines project.task.milestone_id "연결 작업"
   order "due_date, id"
+  private_names
   allow project.user read with project_id
   allow project.owner create, write where project_id.owner_id == me and project_id.company_id in my_companies
 
 
-file models/project.mod 5717
+file models/project.mod 6048
 group project.user "프로젝트 조회" includes base.user
 group project.worker "작업 담당" includes project.user
 group project.owner "프로젝트 책임" includes project.worker
@@ -53,6 +69,9 @@ model project.project "프로젝트"
   field customer_id link res.partner "고객" required on_delete refuse
     limit company_id == empty or company_id == this.company_id
   field owner_id link res.users "책임자" required readonly default me on_delete refuse
+  field job_id link job.job "수주 프로젝트" on_delete refuse
+    limit state == "open" and company_id == this.company_id
+    help "이 프로젝트의 작업을 수주 프로젝트의 작업에 이을 때 고릅니다. 볼 수 있는 것만 고를 수 있습니다. 회사 안의 일이면 비워 둡니다."
   field private yesno "비공개" default no help "책임자, 참여자, 작업 담당자만 이 프로젝트를 볼 수 있습니다."
   field description multiline "프로젝트 설명"
   # 권한 조건에서는 작업이나 참여자 목록을 순회할 수 없어 단일 연결을 사용합니다.
@@ -80,6 +99,7 @@ model project.project "프로젝트"
   field progress number(1) "진행률 (%)" = round(this.done_count * 100 / max(this.counted_count, 1), 0)
   field total_hours number(6) "프로젝트 시간" = sum(each b in this.bucket_ids: b.total_hours)
   order "id desc"
+  private_names
   allow project.user read where company_id in my_companies and (private == no or owner_id == me)
   allow project.owner create, write where company_id in my_companies and owner_id == me
   allow project.user read where company_id in my_companies and (participant_first_id == me or (first_seat_id.user_id == me and first_seat_id.used == yes))
@@ -115,7 +135,7 @@ model project.seat "작업 담당 자리"
   allow project.user read with project_id
 
 
-file models/task.mod 2173
+file models/task.mod 2558
 model project.task "작업"
   field name text "작업 이름" required
   field project_id link project.project "프로젝트" required readonly on_delete refuse
@@ -138,6 +158,9 @@ model project.task "작업"
     limit project_id == this.project_id
   field child_ids lines project.task.parent_id "하위 작업"
   field dependency_ids lines project.dependency.task_id "선행 작업"
+  field element_id link job.element "수주 작업" on_delete refuse
+    limit job_id == this.project_id.job_id and is_leaf == yes
+    help "이 일이 수주 프로젝트의 어느 작업인지입니다. 그 작업의 진척을 '팀의 작업'으로 재면, 이 일이 끝날 때 진척이 저절로 적힙니다."
   field milestone_id link project.milestone "마일스톤" on_delete refuse
     limit project_id == this.project_id
   field time_ids lines project.time.task_id "시간 기록"
@@ -146,20 +169,22 @@ model project.task "작업"
   field done_unit integer "완료 수" readonly default 0
   field counted_unit integer "취소 제외 수" readonly default 1
   order "id desc"
+  private_names
   allow project.user read with project_id
   allow project.owner create, write where project_id.owner_id == me and project_id.company_id in my_companies
 
 model project.dependency "선행 관계"
   field task_id link project.task "이 작업" required on_delete with
+  field label text "선행 관계" readonly number "PD-"
   field before_id link project.task "먼저 끝날 작업" required on_delete refuse
     limit project_id == this.task_id.project_id
-  title before_id
+  title label
   unique task_id, before_id "이미 연결한 선행 작업입니다."
   allow project.user read with task_id
   allow project.owner create, write, delete where task_id.project_id.owner_id == me and task_id.project_id.company_id in my_companies
 
 
-file models/time.mod 600
+file models/time.mod 616
 model project.time "시간 기록"
   field name text "기록 번호" readonly no_copy number "PT-"
   field task_id link project.task "작업" required on_delete refuse
@@ -168,24 +193,26 @@ model project.time "시간 기록"
   field hours number(6) "시간" required
   field note text "한 일"
   order "day desc, id desc"
+  private_names
   allow project.user read with task_id
   allow project.worker create, write, delete where employee_id == me and task_id.assignee_id == me and task_id.project_id.company_id in my_companies
 
 
-file rules/buttons.mod 5800
+file rules/buttons.mod 5899
 button add_task on project.project "작업 추가" for project.owner where owner_id == me
   done "작업을 추가했습니다. 위의 작업 단계에서 열 수 있습니다."
   review "새 작업" confirm "작업 추가"
     ask title text "작업 이름" required
     ask due date "마감일"
+    ask element link job.element "수주 작업"
   do
     let bucket = first(find project.bucket where project_id == this and size < 32 order "id")
     if bucket != empty
-      create project.task (name: ask.title, project_id: this, bucket_id: bucket, assignee_id: this.owner_id, due_date: ask.due)
+      create project.task (name: ask.title, project_id: this, bucket_id: bucket, assignee_id: this.owner_id, due_date: ask.due, element_id: ask.element)
     else
       require count(this.bucket_ids) < 32 else "이 프로젝트의 집계 구간이 모두 찼습니다. 새 프로젝트를 사용하십시오."
       create project.bucket (project_id: this) as made
-      create project.task (name: ask.title, project_id: this, bucket_id: made, assignee_id: this.owner_id, due_date: ask.due)
+      create project.task (name: ask.title, project_id: this, bucket_id: made, assignee_id: this.owner_id, due_date: ask.due, element_id: ask.element)
 
 button assign on project.task "담당자 지정" for project.owner where project_id.owner_id == me
   done "작업 담당자를 바꿨습니다."
@@ -283,9 +310,14 @@ button achieve on project.milestone "달성" for project.owner where project_id.
     set this.state = "achieved"
 
 
-file rules/checks.mod 5336
+file rules/checks.mod 5873
 guard on project.bucket when project_id, task_ids
   require count(this.task_ids) <= 32 else "이 집계 구간이 찼습니다. 프로젝트에서 새 작업을 추가하십시오."
+
+guard on project.task when element_id, element_id.is_leaf, project_id.job_id
+  if this.element_id != empty
+    require this.element_id.job_id == this.project_id.job_id else "'수주 작업'은 이 프로젝트에 이은 수주 프로젝트의 것이어야 합니다. 이은 작업이 있으면 '수주 프로젝트'를 바꾸기 전에 그 작업의 '수주 작업'을 비우십시오."
+    require this.element_id.is_leaf else "팀의 작업이 이어진 수주 작업은 나눌 수 없습니다. 나란한 작업을 더하십시오."
 
 guard on project.task when project_id, project_id.owner_id, bucket_id, bucket_id.project_id, assignee_id, seat_id, seat_id.project_id, seat_id.user_id, state, parent_id, parent_id.project_id, parent_id.parent_id, parent_id.state, milestone_id, milestone_id.project_id, milestone_id.state, dependency_ids, dependency_ids.before_id, dependency_ids.before_id.state, child_ids, child_ids.state
   require this.bucket_id.project_id == this.project_id else "작업과 집계 구간은 같은 프로젝트에 있어야 합니다."
@@ -337,7 +369,7 @@ guard on project.time when hours
   require this.hours > 0 else "'시간'은 0보다 커야 합니다."
 
 
-file screens/project.mod 2255
+file screens/project.mod 2438
 menu crm project "프로젝트"
 
 list project.project "프로젝트" in project
@@ -364,7 +396,7 @@ list project.milestone "마일스톤" in project
 form project.project
   facts progress, total_hours
   next add_task
-  section main "프로젝트": name, customer_id, owner_id, private, description
+  section main "프로젝트": name, customer_id, job_id, owner_id, private, description
   section participants "참여자": participant_first_id, participant_second_id, participant_third_id, participant_fourth_id, participant_fifth_id, participant_sixth_id, participant_seventh_id, participant_eighth_id
   section progress "진행 현황": done_count, counted_count, progress, total_hours
   step this "프로젝트"
@@ -376,7 +408,7 @@ form project.task
   facts due_date, total_hours
   next start, complete
   section main "작업": name, project_id, assignee_id, due_date, priority, state, description
-  section relations "작업 관계": parent_id, milestone_id
+  section relations "작업 관계": parent_id, milestone_id, element_id
   table dependency_ids "먼저 끝나야 할 작업": before_id
   step this "작업"
   step child "하위 작업" child_ids
@@ -393,5 +425,8 @@ form project.milestone
   step this "마일스톤"
   step tasks "작업" task_ids
 
+extend form job.element
+  section project_tasks "팀의 작업": project_task_ids_done, project_task_ids_all
+  step project_tasks "팀의 작업" project_task_ids
 
 end

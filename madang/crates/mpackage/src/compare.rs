@@ -3,6 +3,7 @@
 //! judged here: a mistake in that would call a wider right a smaller one.
 
 use crate::read::{FieldDecl, KindDecl, ModelDecl, Package, RuleKind, lines_of};
+use crate::store::counted;
 use crate::text::{Line, Token, Word};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -150,7 +151,9 @@ impl Differences {
             for field in &model.fields {
                 let known = was.and_then(|it| field_of(it, &field.name));
                 let Some(known) = known else {
-                    let is_filled = field.default.is_some() || field.formula.is_some();
+                    let is_filled = field.default.is_some()
+                        || field.formula.is_some()
+                        || field.counted.is_some();
                     if is_filled && (was.is_some() || !model.is_new) {
                         self.filled
                             .push(format!("{} '{}'", model.name, field.label));
@@ -278,6 +281,9 @@ impl Side<'_> {
                 found.put(text, group, &format!("받는 사람 {}", send.to));
             }
         }
+        for (model, counted) in counted(self.package) {
+            found.put(format!("진척에 넣을 것을 셈: {model} ← {counted}"), "", "");
+        }
         for (model, fields) in &head.reads {
             for field in fields {
                 found.put(format!("{model}을(를) 읽음: {field}"), "", "");
@@ -384,6 +390,10 @@ impl Side<'_> {
             };
             // Two guards may look at the same fields.
             found.entry(name).or_default().extend(self.block(rule.line));
+        }
+        for count in &self.package.counts {
+            let name = format!("셈 {} '{}'", count.model, count.lines);
+            found.insert(name, self.block(count.line));
         }
         for model in &self.package.models {
             for (fields, text) in &model.uniques {

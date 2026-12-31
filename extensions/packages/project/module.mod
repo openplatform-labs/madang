@@ -1,16 +1,21 @@
 module project "프로젝트와 작업"
   maker madang
-  version 1.0.0
+  version 1.2.0
   language 1
   platform 1
-  summary "고객 프로젝트의 작업과 마일스톤을 관리하고 투입 시간을 기록합니다."
+  summary "프로젝트의 작업과 마일스톤을 관리하고 투입 시간을 기록합니다. 수주 프로젝트에 이으면 끝낸 작업이 진척이 됩니다."
   needs app_base
+  needs app_job
   reads res.users: name
   reads res.partner: name, company_id
+  reads job.job: label, state, company_id
+  reads job.element: label, job_id, is_leaf
+  extends job.element
   part models/project.mod
   part models/task.mod
   part models/time.mod
   part models/milestone.mod
+  part models/job.mod
   part screens/project.mod
   part rules/checks.mod
   part rules/buttons.mod

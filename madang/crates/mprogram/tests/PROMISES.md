@@ -74,6 +74,13 @@ field product.product.tracking text
 field account.account.type text
 field account.account.company_id one res.company
 
+field job.job.label text
+field job.job.state text
+field job.job.company_id one res.company
+field job.element.label text
+field job.element.job_id one job.job
+field job.element.is_leaf bool
+
 field res.users.company_id one res.company
 field res.users.company_ids many res.company
 

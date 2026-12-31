@@ -4,8 +4,10 @@ use crate::check::rule::Body;
 use crate::check::{Checker, Mode, fits};
 use crate::fault::{Faults, Got, fault};
 use crate::read::{
-    AllowDecl, FieldDecl, KindDecl, ModelDecl, Package, RuleDecl, RuleKind, SeedDecl, SendDecl,
+    AllowDecl, Counted, FieldDecl, KindDecl, ModelDecl, Package, RuleDecl, RuleKind, SeedDecl,
+    SendDecl,
 };
+use crate::read::{all, done};
 use crate::run::run;
 use mbase::Res;
 use mkernel::script::{Duty, Expr, Script, Source};
@@ -193,6 +195,14 @@ pub fn declare(package: &Package, reg: &Registry, b: &mut Builder, faults: &mut 
         }
         builder.done()?;
     }
+    for count in &package.counts {
+        faults.rule = format!("counts {}", count.lines);
+        let tally = Tally {
+            done: done(&count.lines),
+            all: all(&count.lines),
+        };
+        b.tally(&count.model, tally)?;
+    }
     for send in &package.sends {
         faults.rule = format!("sends {}", send.model);
         faults.keep(maker.receiver_of(send));
@@ -227,6 +237,33 @@ fn source(package: &Package) -> Source {
         }
     }
     source
+}
+
+/// Whether the lines lead to what is counted.
+fn is_way_of(field: &FieldDecl, counted: &Counted) -> bool {
+    matches!(&field.kind, KindDecl::Lines(model, link) if *model == counted.model && *link == counted.link)
+}
+
+/// Gathers the fields of a condition. No if it looks at anything whose changes nobody would see, such as the day.
+fn own_fields(test: &Domain, found: &mut Vec<String>) -> bool {
+    match test {
+        Domain::All | Domain::Nothing => true,
+        Domain::Not(inner) => own_fields(inner, found),
+        Domain::And(parts) | Domain::Or(parts) => {
+            parts.iter().all(|part: &Domain| own_fields(part, found))
+        }
+        Domain::Test {
+            path,
+            value: Operand::Value(_) | Operand::OneOf(_),
+            ..
+        } if !path.contains('.') => {
+            if !found.contains(path) {
+                found.push(path.clone());
+            }
+            true
+        }
+        _ => false,
+    }
 }
 
 struct Maker<'p> {
@@ -285,6 +322,29 @@ impl<'p> Maker<'p> {
                 Expr::Is(value) => field.default(Operand::Value(value)),
                 expr => field.default_scripted(self.script(&model.name, Duty::Default(expr), b)),
             };
+        }
+        if let Some(counted) = &decl.counted {
+            let mut checker = self.checker(Mode::Full);
+            let test = checker.domain(counted.test.as_ref(), &counted.model)?;
+            let mut reads = Vec::new();
+            if !own_fields(&test, &mut reads) {
+                return Err(fault(
+                    decl.line,
+                    "세는 조건에는 세는 문서 자신의 필드와 적어 둔 값만 쓸 수 있습니다.",
+                ));
+            }
+            let mut back = model.fields.iter().filter(|it| is_way_of(it, counted));
+            let back = back.next().map_or("", |it| it.name.as_str());
+            let mut deps = vec![back.to_string()];
+            deps.extend(reads.iter().map(|name| format!("{back}.{name}")));
+            let duty = Duty::Count {
+                field: decl.name.clone(),
+                model: counted.model.clone(),
+                link: counted.link.clone(),
+                test,
+            };
+            let script = self.script(&model.name, duty, b);
+            field = field.compute_scripted(script, &names(&deps)).stored();
         }
         if let Some(ast) = &decl.formula {
             let mut checker = self.checker(Mode::Formula).bare(&model.name);
