@@ -113,6 +113,7 @@ cargo build --release -p madang && node web/test/e2e-flow.mjs   # 문의에서 �
 | [connectors/mail/README.md](connectors/mail/README.md) | 메일함 하나를 마당에 잇는 프로그램: 메일을 문의로, 견적을 메일로, 답장을 견적의 대화로 |
 | [connectors/portal/README.md](connectors/portal/README.md) | 지어낸 고객 창구를 마당에 잇는 예: 수리 접수를 받고 답을 올린다. Node.js이고, 공개 문서만 보고 만들었다 |
 | [connectors/chat/README.md](connectors/chat/README.md), [connectors/ai/README.md](connectors/ai/README.md) | 새 소식을 Slack의 1:1 대화로 알리는 프로그램과, 부탁받은 초안을 Claude에 물어 오는 프로그램. 둘 다 Python 3.11 이상 |
+| [docs/PROJECTS.md](docs/PROJECTS.md) | 수주한 프로젝트가 예산, 발주, 기성, 손익을 이끄는 설계. **아직 만들지 않았다** |
 | [docs/POSTGRES.md](docs/POSTGRES.md) | PostgreSQL을 주 저장소로 쓰는 설계. 왜 이렇게 만들었고 무엇을 확인했는지 |
 | [docs/POSTGRES_OPERATION.md](docs/POSTGRES_OPERATION.md) | 장부를 PostgreSQL에 두고 운영하는 안내서: 시작, 옮기기, 백업, 이어받기, SQL로 읽기 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MODULES.md](docs/MODULES.md) | 설계와 업무 모듈의 약속 |
