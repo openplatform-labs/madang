@@ -124,6 +124,7 @@ model samples.gift "견본"
 **필드에 붙이는 것:** `required`, `readonly`(이 모듈의 규칙만 적는다. 다른 파일 모듈도 못 적는다), `default 식`, `= 식`(늘 따라 나오는 값. 식에 든 것이 바뀌면 다시 셈한다), `number "SG{yy}-"`(번호), `no_copy`, `copy`(줄도 복사), `carried`(반품처럼 이어 가는 문서에 따라간다), `tracked`(이력), `indexed`(자주 찾는 값), `on_delete refuse | clear | with`(가리키는 것이 지워질 때: 막기, 비우기, 함께 지우기), `limit 조건`(고를 수 있는 것. 저장할 때도 검사한다), `only_for 그룹`(이 그룹만 보고 찾는다), `help "…"`.
 
 - `limit`과 `on_delete`는 `link`에만, `number`는 `text`에만 붙는다.
+- 규칙과 조건에서 글이 `empty`인 것은 한 글자도 없을 때뿐이다. 빈칸이나 줄바꿈만 있는 글은 적은 것으로 본다. 앞뒤 빈칸을 떼는 함수는 없다.
 - `= 식`에는 `default`, `number`, `required`를 함께 붙이지 못한다. 식은 문서의 값을 하나는 읽어야 하고 `today`, `me`, `my_company`, `find`는 쓰지 못한다.
 - `lines`가 가리키는 필드는 이 모듈이 선언한 `link`여야 한다.
 - `choice`의 `default`는 따옴표 없이 적어도 된다.
@@ -279,7 +280,7 @@ receives inquiry.mail "메일로 온 문의" -> inquiry.request
     create inquiry.request (name: ask.subject, sender: ask.sender, body: ask.body)
 ```
 
-모듈은 네트워크를 쓰지 못한다. 실제로 받고 보내는 것은 [연결 프로그램](CONNECTIONS.md)이고, 관리자가 `바깥 연결`에서 일마다 허락해야 움직인다. 통째로 된 예는 [inquiry.mod](../madang/crates/mprogram/tests/files/inquiry.mod)다.
+모듈은 네트워크를 쓰지 못한다. 실제로 받고 보내는 것은 [연결 프로그램](CONNECTORS.md)이고, 관리자가 `바깥 연결`에서 일마다 허락해야 움직인다. 통째로 된 예는 [inquiry.mod](../madang/crates/mprogram/tests/files/inquiry.mod)다.
 
 **`talks 모델 for 그룹, …`** 자기 모델의 문서에 바깥 사람과의 대화를 연다. 적은 그룹이 읽는다. 문서도 볼 수 있어야 한다. 모듈의 규칙은 대화를 읽지 못한다.
 

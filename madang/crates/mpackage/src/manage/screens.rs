@@ -158,7 +158,7 @@ fn modules(s: &mut Screens) {
         )
         .warning(
             Tone::Warn,
-            "누가 만들었는지 마당이 확인하지 못했습니다. 허락하면 아래의 권한으로 재고와 장부를 바꿀 수 있습니다.",
+            "누가 만들었는지 마당이 확인하지 못했습니다. 허락하면 아래의 권한으로 자료를 읽고 바꿀 수 있습니다.",
             field("state").eq(WAITING),
         )
         .warning(

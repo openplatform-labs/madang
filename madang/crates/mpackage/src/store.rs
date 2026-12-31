@@ -272,7 +272,7 @@ fn tell(file: &Found, package: &Package, faults: &[Fault], news: &mut Vec<(&'sta
         "{}: 허락하지 않은 모듈이라 쓰지 않습니다.",
         title(&package.head)
     ));
-    say("  누가 만들었는지 마당이 확인하지 못했습니다. 허락하면 아래의 권한으로 재고와 장부를 바꿀 수 있습니다.".to_string());
+    say("  누가 만들었는지 마당이 확인하지 못했습니다. 허락하면 아래의 권한으로 자료를 읽고 바꿀 수 있습니다.".to_string());
     for permission in permissions(package) {
         say(format!("  권한: {permission}"));
     }

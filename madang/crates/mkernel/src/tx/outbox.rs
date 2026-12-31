@@ -29,7 +29,7 @@ pub enum State {
     Sent,
     /// Nobody knows. It is never sent again by itself, a person decides with `Tx::settle_message`.
     Unsure,
-    /// After the last try.
+    /// After the last try, or when the connector has said that another would be of no use.
     Failed,
     /// Whoever wrote it had lost the right by the time that it was to go.
     Refused,
@@ -64,6 +64,8 @@ pub enum End {
     Sent,
     /// Certainly not sent.
     Failed,
+    /// Certainly not sent, and trying again would be of no use.
+    Hopeless,
     Unsure,
 }
 
@@ -177,6 +179,7 @@ impl Tx<'_> {
             // An answer that was lost, or one that comes after a person has decided.
             (Some(State::Waiting | State::Failed), _) => return Ok(true),
             (Some(_), End::Unsure) => vals! { "state" => "unsure", "reason" => reason },
+            (Some(_), End::Hopeless) => vals! { "state" => "failed", "reason" => reason },
             (Some(_), End::Failed) if attempt >= MAX_TRIES => {
                 vals! { "state" => "failed", "reason" => reason }
             }

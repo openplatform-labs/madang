@@ -68,7 +68,7 @@ cargo run --release -p madang -- --data ~/madang-data
 | 무엇 | 결과 |
 |---|---|
 | 컴파일 | 서버의 crate 16개 모두와 실행 파일을 진짜 Rattle 컴파일러로 만들었다. **이 빌드는 증명을 검사하지 않는다** |
-| 시험 | Rattle로 컴파일한 시험 1,625개가 모두 통과했다. 일부러 죽여 보는 시험처럼 Rattle로 돌릴 수 없는 몇 개는 빠진다 |
+| 시험 | Rattle로 컴파일한 시험 1,626개가 모두 통과했다. 일부러 죽여 보는 시험처럼 Rattle로 돌릴 수 없는 몇 개는 빠진다 |
 | 화면 | Rattle로 만든 프로그램에서 기본 화면 시험과 업무 흐름 여덟 가지(판매, 구매, 반품과 환불, 선급금, 외화, 입사와 퇴사, 사원 동기화, LDAP 서버에서 로그인까지)가 끝까지 됐다 |
 | **증명** | `ledger_core`의 함수 **다섯 개뿐이다**: 다음 번호(`next_number`), 차변과 대변이 같은가(`is_balanced`), 반올림(`split_half_up`), 남김없는 배분(`allocate`), 허용된 상태 변화(`can_move`) |
 
@@ -87,6 +87,7 @@ tools/postgres-tests.sh                        # 같은 시험을 PostgreSQL에�
 (cd web && npm ci && npm test)                 # 브라우저 쪽
 cargo build --release -p madang && node web/test/e2e-flow.mjs   # 문의에서 수금, 부족에서 지급까지
 (cd ../connectors/mail && python3 -m unittest)  # 메일 연결 프로그램. 가짜 메일 서버로
+(cd ../connectors/portal && node --test connector.test.mjs connector.socket.mjs)  # 고객 창구 연결 프로그램
 (cd ../connectors/ldap && python3 -m unittest)  # AD/LDAP 연결 프로그램. slapd가 있으면 진짜 서버로
 ```
 
@@ -106,7 +107,9 @@ cargo build --release -p madang && node web/test/e2e-flow.mjs   # 문의에서 �
 | [docs/MODULE_LANGUAGE.md](docs/MODULE_LANGUAGE.md) | 모듈 파일 쓰기: 선언, 규칙, A2UI 자기소개. 이 언어로 제조와 프로젝트를 만들었다 |
 | [extensions/README.md](extensions/README.md) | 마당을 고치지 않고 밖에서 모듈을 만들어 붙이기. 작은 예제가 있다 |
 | [docs/CONNECTIONS.md](docs/CONNECTIONS.md) | 문서의 대화와 메일, 채팅, AI, API로 바깥과 잇는 설계. 대화의 모델, 수신함과 발신함, 연결용 API, 모듈 파일로 받고 보내기, 대화 화면, 할 일, 알림, 메일까지 만들었다. **메일은 가짜 서버로만 시험했고, 채팅과 AI는 아직 없다** |
+| [docs/CONNECTORS.md](docs/CONNECTORS.md) | 연결 프로그램 쓰기: 바깥의 시스템을 마당에 잇는 프로그램을 만드는 사람이 읽는 API의 약속 |
 | [connectors/mail/README.md](connectors/mail/README.md) | 메일함 하나를 마당에 잇는 프로그램: 메일을 문의로, 견적을 메일로, 답장을 견적의 대화로 |
+| [connectors/portal/README.md](connectors/portal/README.md) | 지어낸 고객 창구를 마당에 잇는 예: 수리 접수를 받고 답을 올린다. Node.js이고, 공개 문서만 보고 만들었다 |
 | [docs/POSTGRES.md](docs/POSTGRES.md) | PostgreSQL을 주 저장소로 쓰는 설계. 왜 이렇게 만들었고 무엇을 확인했는지 |
 | [docs/POSTGRES_OPERATION.md](docs/POSTGRES_OPERATION.md) | 장부를 PostgreSQL에 두고 운영하는 안내서: 시작, 옮기기, 백업, 이어받기, SQL로 읽기 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MODULES.md](docs/MODULES.md) | 설계와 업무 모듈의 약속 |

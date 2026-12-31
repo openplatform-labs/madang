@@ -21,7 +21,7 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
         .action(
             of_admin(Action::new("install", "허락하고 설치", install))
                 .visible_when(is(WAITING))
-                .ask("이 모듈을 허락할까요? 함께 받은 모듈도 함께 설치됩니다. 누가 만들었는지 마당이 확인하지 못했고, 화면에 적힌 권한으로 재고와 장부를 바꿀 수 있습니다."),
+                .ask("이 모듈을 허락할까요? 함께 받은 모듈도 함께 설치됩니다. 누가 만들었는지 마당이 확인하지 못했고, 화면에 적힌 권한으로 자료를 읽고 바꿀 수 있습니다."),
         )
         .action(of_admin(Action::new("start", "다시 켜기", start)).visible_when(is(STOPPED)))
         .action(

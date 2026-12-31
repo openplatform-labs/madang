@@ -19,6 +19,7 @@ field res.partner.parent_id one res.partner
 field res.partner.commercial_id one res.partner
 field res.partner.is_customer bool
 field res.partner.company_id one res.company
+field res.partner.email text
 section res.partner main
 
 field sale.order.name text
@@ -65,6 +66,8 @@ field stock.value.transfer_id one stock.transfer
 field stock.value.entry_id one account.move
 field stock.warehouse.company_id one res.company
 
+field product.product.code text
+field product.product.company_id one res.company
 field product.product.unit_id one uom.uom
 field product.product.is_stocked bool
 field product.product.tracking text

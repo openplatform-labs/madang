@@ -171,8 +171,13 @@ fn told(parcel: &Parcel) -> Res<Json> {
 fn done(app: &App, connection: i64, ctx: &Ctx, body: &Json) -> Answer {
     let whole = |name: &str| body.int(name).map_err(|_| unreadable(name));
     let word = |name: &str| body.str(name).map_err(|_| unreadable(name));
+    let is_final = match body.get("final") {
+        None => false,
+        Some(word) => word.as_bool().ok_or_else(|| unreadable("final"))?,
+    };
     let end = match word("end")? {
         "sent" => End::Sent,
+        "failed" if is_final => End::Hopeless,
         "failed" => End::Failed,
         "unsure" => End::Unsure,
         _ => return Err(unreadable("end")),

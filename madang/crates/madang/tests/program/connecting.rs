@@ -204,6 +204,21 @@ fn a_letter_comes_in_and_one_goes_out() -> Res<()> {
         assert_eq!(house.call(DONE, &end(letter, "sent")?).0, 200);
     }
     assert_eq!(house.call(DONE, &end(letter, "failed")?).0, 409);
+    // What can never go is over at once. A connector of before says nothing of it, or `false`.
+    let is_final = |letter: &Json, word: &str| -> Res<String> {
+        Ok(end(letter, "failed")?.replacen('{', &format!("{{\"final\":{word},"), 1))
+    };
+    assert_eq!(house.call(DONE, &is_final(&messages[1], "\"yes\"")?).0, 422);
+    assert_eq!(house.call(DONE, &is_final(&messages[1], "true")?).0, 200);
+    assert_eq!(house.call(DONE, &is_final(&messages[2], "false")?).0, 200);
+    let states = house.app.run(&Ctx::system(), |tx| {
+        let state = |tx: &mut Tx, letter: &Json| tx.text("mail.outbox", letter.int("no")?, "state");
+        Ok((state(tx, &messages[1])?, state(tx, &messages[2])?))
+    })?;
+    assert_eq!(
+        (states.0.as_str(), states.1.as_str()),
+        ("failed", "waiting")
+    );
     let foreign = end(letter, "sent")?.replace(letter.str("mark")?, "0000");
     assert_eq!(house.call(DONE, &foreign).0, 409);
     Ok(())

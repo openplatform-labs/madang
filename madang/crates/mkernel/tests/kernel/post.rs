@@ -192,6 +192,26 @@ fn what_certainly_did_not_go_is_tried_again_and_given_up() {
 }
 
 #[test]
+fn what_can_never_go_is_given_up_at_once() {
+    let mut post = post();
+    let message = post.send().unwrap();
+    let first = post.take()[0].clone();
+    for _ in 0..2 {
+        assert!(post.end(&first, End::Hopeless));
+        assert_eq!(post.state(), State::Failed);
+    }
+    post.wait(10_000);
+    assert_eq!(post.take(), []);
+    // A person may have put right what was wrong outside.
+    post.settle(message, Settle::Again).unwrap();
+    let second = post.take()[0].clone();
+    assert_eq!((second.no, second.attempt), (first.no, 2));
+    assert!(post.end(&second, End::Sent));
+    assert!(!post.end(&second, End::Hopeless), "it has gone");
+    assert_eq!(post.state(), State::Sent);
+}
+
+#[test]
 fn what_may_have_gone_waits_for_a_person() {
     let mut post = post();
     let message = post.send().unwrap();

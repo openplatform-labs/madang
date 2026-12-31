@@ -1,0 +1,8 @@
+{
+  "connection": "repair-example",
+  "madangUrl": "http://127.0.0.1:18762",
+  "portalUrl": "https://repair.example",
+  "madangTokenFile": "madang.token",
+  "portalKeyFile": "portal.key",
+  "stateDir": "portal-state"
+}
