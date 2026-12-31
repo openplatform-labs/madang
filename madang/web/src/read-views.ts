@@ -528,6 +528,17 @@ export class LineItems extends MadangComponent {
 })
 export class Totals extends MadangComponent { readonly isMinus = isMinus; rows() { return this.value<{label:string;value:string;kind?:string}[]>('rows',[]); } }
 
+@Component({
+  selector: 'madang-followers',
+  template: `<section class="followers" aria-label="따르는 사람">
+    <p>{{value('names','') ? '따르는 사람: ' + value('names','') : '따르는 사람이 없습니다.'}}</p>
+    @if (has('onToggle')) {<button type="button" class="madang-button" [attr.aria-pressed]="value('following',false)" [attr.aria-disabled]="pending()" (click)="toggle($event.isTrusted)">{{value('following',false) ? '그만 따르기' : '따르기'}}</button>}
+  </section>`,
+})
+export class Followers extends MadangComponent {
+  toggle(trusted: boolean) { if (!this.pending()) void this.fire('onToggle',{on: !this.value('following',false)},trusted); }
+}
+
 interface Todo {id:string; text:string; who:string; due?:BadgeValue; over?:string; mayFinish?:boolean; mayDrop?:boolean}
 
 @Component({

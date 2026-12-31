@@ -56,6 +56,7 @@ pub(super) fn merge(tx: &mut Tx, _: &[i64], args: &Vals) -> Res<Outcome> {
         tx.attempt(|tx| tx.write(MODEL, &others, vals))?;
         move_notes(tx, stays, &others)?;
         move_activities(tx, stays, &others)?;
+        move_followers(tx, stays, &others)?;
         tx.delete(MODEL, &others)
     })?;
     Ok(Outcome::open(MODEL, stays))
@@ -134,6 +135,23 @@ fn move_activities(tx: &mut Tx, stays: i64, others: &[i64]) -> Res<()> {
     let theirs = field("model").eq(MODEL).and(field("res_id").is_in(others));
     let found = tx.search("mail.activity", theirs)?;
     tx.write("mail.activity", &found, vals! { "res_id" => stays })
+}
+
+/// Who has followed one of them hears of the one that stays.
+fn move_followers(tx: &mut Tx, stays: i64, others: &[i64]) -> Res<()> {
+    for id in others {
+        for name in ["mail.follower", "mail.news"] {
+            let of = |id: i64| field("model").eq(MODEL).and(field("res_id").eq(id));
+            for found in tx.search(name, of(*id))? {
+                let user = tx.link(name, found, "user_id")?;
+                let same = of(stays).and(field("user_id").eq(user));
+                if name == "mail.news" || tx.find(name, same)?.is_none() {
+                    tx.set(name, found, "res_id", stays)?;
+                }
+            }
+        }
+    }
+    Ok(())
 }
 
 /// The one that has come furthest first: with a partner, in a late stage, likely, and the older one of two equals.

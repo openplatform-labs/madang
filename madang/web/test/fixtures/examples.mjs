@@ -255,6 +255,8 @@ export const EXAMPLES = {
     {id: '1', kind: 'system', at: '12월 22일 10:02', text: '기회 "물류센터 선반 교체"에서 만들었습니다.'},
   ]}),
 
+  Followers: main([{id: 'root', component: 'Followers', following: at('/follow/on'), names: at('/follow/names'), onToggle: event('follow.set', {here: 'form/sale.order/12'})}], {follow: {on: true, names: '김서연, 박지훈'}}),
+
   Todos: main([{id: 'root', component: 'Todos', entries: at('/todos'), onNew: event('todo.new', {here: 'form/sale.order/12'}), onClose: event('todo.close', {here: 'form/sale.order/12'})}], {todos: [
     {id: '4', text: '납기를 하루 당길 수 있는지 창고에 묻기', who: '박지훈 · 맡긴 사람 김서연', due: {text: '1일 지남', tone: 'bad'}, mayFinish: true, mayDrop: true},
     {id: '5', text: '계약서 원본 받기', who: '김서연', due: {text: '3일 남음', tone: 'neutral'}, mayFinish: true},

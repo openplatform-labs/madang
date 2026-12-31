@@ -86,7 +86,11 @@ impl Tx<'_> {
             "user_id" => task.user,
             "author_id" => self.uid,
         };
-        self.op(|tx| tx.sudo(|tx| tx.create(MODEL, vals)))
+        self.op(|tx| {
+            let activity = tx.sudo(|tx| tx.create(MODEL, vals))?;
+            tx.tell(task.user, model, id, "given", activity)?;
+            Ok(activity)
+        })
     }
 
     /// What is to be done about a record that the user may read, the most urgent first, and then the last `closed` that
@@ -150,7 +154,17 @@ impl Tx<'_> {
             "closed_at" => self.now,
             "closed_by_id" => self.uid,
         };
-        self.op(|tx| tx.sudo(|tx| tx.write(MODEL, &[id], vals)))
+        self.op(|tx| {
+            tx.sudo(|tx| tx.write(MODEL, &[id], vals))?;
+            let mut concerned = BTreeSet::new();
+            for name in ["user_id", "author_id"] {
+                concerned.extend(tx.sudo(|tx| tx.link(MODEL, id, name))?);
+            }
+            for user in concerned {
+                tx.tell(user, &found.model, found.record, "closed", id)?;
+            }
+            Ok(())
+        })
     }
 
     /// Whether there still is a record that it is about, and the user may read it. A module may be gone with its models.
@@ -201,7 +215,7 @@ impl Tx<'_> {
     }
 
     /// Whether this is a person who works here and may read the record. A connection has an account, but does nothing.
-    fn can_do(&mut self, model: &ModelDef, id: i64, user: i64) -> Res<bool> {
+    pub(super) fn can_do(&mut self, model: &ModelDef, id: i64, user: i64) -> Res<bool> {
         let is_person = self.sudo(|tx| {
             Ok(user != SYSTEM_USER
                 && tx.exists("res.users", user)?

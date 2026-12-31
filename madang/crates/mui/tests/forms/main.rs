@@ -11,6 +11,8 @@ mod hands;
 #[cfg(test)]
 mod limits;
 #[cfg(test)]
+mod news;
+#[cfg(test)]
 mod paper;
 #[cfg(test)]
 mod quiet;

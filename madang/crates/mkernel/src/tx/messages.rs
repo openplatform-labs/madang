@@ -94,6 +94,7 @@ impl Tx<'_> {
             if letter.way == Way::Out {
                 tx.queue(message, company)?;
             }
+            tx.tell_followers(model, id, "letter", message)?;
             Ok(message)
         })
     }
@@ -173,7 +174,7 @@ impl Tx<'_> {
         })
     }
 
-    fn is_reader(&mut self, talks: &Talks) -> Res<bool> {
+    pub(super) fn is_reader(&mut self, talks: &Talks) -> Res<bool> {
         self.is_in_one(&talks.readers)
     }
 

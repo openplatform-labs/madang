@@ -89,6 +89,10 @@ components! {
         on_post: Event = "onPost",
         on_settle: Event = "onSettle",
     }
+    /// Who hears of what happens to the document, and whether the user does.
+    Followers = "Followers" (F following: At<bool> = "following", N names: Text = "names") {
+        on_toggle: Event = "onToggle",
+    }
     Todos = "Todos" (E entries: At<Vec<TodoEntry>> = "entries") {
         on_new: Event = "onNew",
         on_close: Event = "onClose",

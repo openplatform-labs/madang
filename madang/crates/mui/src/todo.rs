@@ -77,9 +77,14 @@ fn give(tx: &mut Tx, _: &[i64], args: &Vals) -> Res<Outcome> {
     Ok(Outcome::Notice(format!("'{name}'에게 맡겼습니다.")))
 }
 
+/// Whether this is the daily work. The administration has none of it.
+pub fn is_office(ask: &Ask) -> bool {
+    ask.views.dialogs.contains_key(DIALOG)
+}
+
 /// Whether the forms of this model have it.
-fn is_offered(ask: &Ask, model: &str) -> bool {
-    ask.views.dialogs.contains_key(DIALOG) && !model.starts_with("ir.")
+pub fn is_offered(ask: &Ask, model: &str) -> bool {
+    is_office(ask) && !model.starts_with("ir.")
 }
 
 fn place() -> At<Vec<TodoEntry>> {
@@ -186,7 +191,7 @@ pub fn close(ask: &Ask, tx: &mut Tx, reply: &mut Reply, id: i64, how: Close) -> 
 
 /// The user's own on "오늘". Nothing if there is none.
 pub fn own(ask: &Ask, tx: &mut Tx, ui: &mut Ui) -> Res<Option<Id>> {
-    if !ask.views.dialogs.contains_key(DIALOG) {
+    if !is_office(ask) {
         return Ok(None);
     }
     let found = tx.own_activities()?;

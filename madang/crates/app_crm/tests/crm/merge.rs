@@ -48,9 +48,22 @@ fn what_one_lacks_comes_from_the_others() -> Res<()> {
         tx.add_activity(MODEL, second, &task)?;
         Ok((first, second, third))
     })?;
+    office.as_user(office.ann, |tx| {
+        for id in [stays, second, third] {
+            tx.follow_record(MODEL, id, true)?;
+        }
+        Ok(())
+    })?;
+    office.system(|tx| tx.post(MODEL, second, "다시 통화함"))?;
     merge(&office, office.ann, stays, vec![second, third])?;
     office.as_user(office.ann, |tx| {
         assert_eq!(tx.search(MODEL, Domain::All)?, [stays]);
+        // Once, although all three were followed, and what was new about another is still new.
+        assert_eq!(tx.followers(MODEL, stays)?.len(), 1);
+        let news = tx.own_news()?;
+        assert!(news.iter().all(|it| it.record == stays), "{news:?}");
+        let note = Told::Note("다시 통화함".to_string());
+        assert!(news.iter().any(|it| it.what == note), "{news:?}");
         assert_eq!(tx.text(MODEL, stays, "name")?, "첫째");
         assert_eq!(tx.text(MODEL, stays, "phone")?, "02-0000-0001");
         assert_eq!(tx.text(MODEL, stays, "partner_id.name")?, "모의상사");
@@ -74,7 +87,11 @@ fn what_one_lacks_comes_from_the_others() -> Res<()> {
             .collect();
         assert_eq!(
             notes,
-            ["합친 기회: O2612-00003 셋째, O2612-00002 둘째", "통화함"]
+            [
+                "합친 기회: O2612-00003 셋째, O2612-00002 둘째",
+                "다시 통화함",
+                "통화함"
+            ]
         );
         Ok(())
     })

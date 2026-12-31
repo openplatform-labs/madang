@@ -39,7 +39,11 @@ impl Tx<'_> {
         }
         self.check_present(known, id)?;
         self.check_history(known)?;
-        self.op(|tx| tx.sudo(|tx| tx.add_entry(model, id, "note", vals! { "body" => body })))
+        self.op(|tx| {
+            let entry = tx.sudo(|tx| tx.add_entry(model, id, "note", vals! { "body" => body }))?;
+            tx.tell_followers(model, id, "log", entry)?;
+            Ok(entry)
+        })
     }
 
     /// The history of a record that the user may read, the newest entry first.
@@ -84,7 +88,7 @@ impl Tx<'_> {
         Ok(known.logged && self.is_told_history(known)?)
     }
 
-    fn is_told_history(&mut self, model: &ModelDef) -> Res<bool> {
+    pub(super) fn is_told_history(&mut self, model: &ModelDef) -> Res<bool> {
         if self.sudo || model.history_groups.is_empty() {
             return Ok(true);
         }
@@ -144,7 +148,7 @@ impl Tx<'_> {
     }
 
     /// Without the changes to fields that the user may not see.
-    fn visible_changes(&mut self, model: &ModelDef, entry: i64) -> Res<Vec<LogChange>> {
+    pub(super) fn visible_changes(&mut self, model: &ModelDef, entry: i64) -> Res<Vec<LogChange>> {
         let mut visible = Vec::new();
         for change in self.sudo(|tx| tx.links("mail.log", entry, "change_ids"))? {
             let name = self.sudo(|tx| tx.text("mail.log.change", change, "field"))?;

@@ -61,6 +61,8 @@ words! {
         MessageSettle = "message.settle",
         TodoNew = "todo.new",
         TodoClose = "todo.close",
+        FollowSet = "follow.set",
+        NewsSeen = "news.seen",
         AuthLogin = "auth.login",
         AuthLogout = "auth.logout",
     }

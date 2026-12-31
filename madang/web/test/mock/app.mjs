@@ -169,6 +169,10 @@ export class MockApp {
     return [put('main', '/log', this.data.log)];
   }
 
+  follow_set({on}) {
+    return [put('main', '/follow', {on, names: on ? '김서연, 박지훈' : '박지훈'})];
+  }
+
   todo_close({id, action}) {
     this.data.todos = this.data.todos.map(todo => todo.id !== id ? todo
       : {id, text: todo.text, who: todo.who, over: `방금 김서연 ${action === 'done' ? '끝냄' : '그만둠'}`});

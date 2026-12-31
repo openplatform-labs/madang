@@ -45,7 +45,9 @@ impl Tx<'_> {
             }
             if !changes.is_empty() {
                 let name = self.reg.model_def(model)?.name.as_str();
-                self.add_entry(name, id, "changed", vals! { "change_ids" => changes })?;
+                let entry =
+                    self.add_entry(name, id, "changed", vals! { "change_ids" => changes })?;
+                self.tell_followers(name, id, "log", entry)?;
             }
         }
         Ok(())

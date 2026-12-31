@@ -473,4 +473,6 @@ fn a_document_of_a_file_has_something_to_do() {
         shown.contains("물어보기") && shown.contains("쪽지 할 일"),
         "{shown}"
     );
+    let shown = today.data("main", "/queues/own_news").to_string();
+    assert!(shown.contains("owner: 할 일을 맡김"), "{shown}");
 }

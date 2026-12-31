@@ -1259,7 +1259,7 @@
   },
   "Split": {
    "type": "object",
-   "description": "본문과 옆 칸. 넓으면 옆 칸이 오른쪽에 붙고 좁으면 본문 아래로 내려간다. 문서 화면에서 옆 칸에 Todos와 Timeline을 둔다.",
+   "description": "본문과 옆 칸. 넓으면 옆 칸이 오른쪽에 붙고 좁으면 본문 아래로 내려간다. 문서 화면에서 옆 칸에 Todos, Followers, Timeline을 둔다.",
    "properties": {
     "component": {
      "const": "Split"
@@ -1673,7 +1673,7 @@
     },
     "onAction": {
      "$ref": "common_types.json#/$defs/Action",
-     "description": "줄의 버튼을 눌렀다. 끝나면 items와 count를 다시 보낸다. 맡은 할 일의 묶음은 todo.close를 쓴다. [adds to context: id (항목 id), action (행동 id)]"
+     "description": "줄의 버튼을 눌렀다. 끝나면 items와 count를 다시 보낸다. 맡은 할 일의 묶음은 todo.close를, 알림의 묶음은 news.seen을 쓴다. [adds to context: id (항목 id), action (행동 id)]"
     }
    },
    "required": [
@@ -1748,6 +1748,32 @@
    "required": [
     "component",
     "entries"
+   ]
+  },
+  "Followers": {
+   "type": "object",
+   "description": "문서를 따르는 사람. 따르면 남이 한 일을 알림으로 받는다.",
+   "properties": {
+    "component": {
+     "const": "Followers"
+    },
+    "following": {
+     "$ref": "common_types.json#/$defs/DynamicBoolean",
+     "description": "보는 사람이 따르고 있다."
+    },
+    "names": {
+     "$ref": "common_types.json#/$defs/DynamicString",
+     "description": "따르는 사람들의 이름. 비어 있으면 아무도 없다."
+    },
+    "onToggle": {
+     "$ref": "common_types.json#/$defs/Action",
+     "description": "따르기 시작하거나 그만둔다. [adds to context: on (따를지. true나 false)]"
+    }
+   },
+   "required": [
+    "component",
+    "following",
+    "names"
    ]
   },
   "Todos": {
@@ -2671,6 +2697,9 @@
     },
     {
      "$ref": "#/components/Timeline"
+    },
+    {
+     "$ref": "#/components/Followers"
     },
     {
      "$ref": "#/components/Todos"

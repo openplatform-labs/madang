@@ -5,7 +5,7 @@ use crate::a2ui::{RailEntry, RailGroup, RailItem, RailLeaf, StageIcon};
 use crate::ask::Ask;
 use crate::place::Place;
 use crate::views::{ListView, Views};
-use crate::{list, report};
+use crate::{list, news, report};
 use mbase::{Error, Res};
 use mkernel::{Access, Tx};
 
@@ -16,6 +16,7 @@ pub fn items(ask: &Ask, tx: &mut Tx) -> Res<Vec<RailItem>> {
         label: "오늘".to_string(),
         icon: StageIcon::Today,
         location: Place::Home.location(),
+        count: news::count(ask, tx)?,
         ..RailItem::default()
     }];
     for stage in &ask.views.stages {

@@ -15,6 +15,7 @@ pub mod form;
 pub mod format;
 pub mod incoming;
 pub mod list;
+pub mod news;
 pub mod password;
 pub mod paths;
 pub mod place;

@@ -3,7 +3,7 @@
 `web/tools/gen-docs.mjs`가 만든 문서다. 고칠 것은 `web/tools/catalog-defs.mjs`, `catalog-shapes.mjs`, `catalog-intro.md`에서 고친다. 예시는 모두 공식 A2UI v1.0 schema와 이 catalog로 검증했다(`node test/validate.mjs`).
 
 - catalog id: `urn:madang:catalog:1` (모든 `createSurface.catalogId`에 이 값을 쓴다)
-- schema: `web/src/catalog.json`. 기본 18종 + 우리 26종
+- schema: `web/src/catalog.json`. 기본 18종 + 우리 27종
 - 서버 메시지 검증: `node web/tools/check-messages.mjs 응답.json`. 파일 하나가 세션 하나다. schema뿐 아니라 빠진 child, 도달할 수 없는 component, 묶인 자료의 모양, 행동 이름까지 확인한다.
 
 ## 1. 요청과 응답
@@ -67,7 +67,7 @@ X-Madang: 1
 
 - 응답을 기다리는 동안 같은 component가 같은 context로 보내는 행동은 버린다.
 - `form.change`, `list.query`, 검색 함수는 기다리는 것 중 마지막만 보낸다.
-- 두 번 누르기의 두 번째 누름은 `form.save`, `form.new`, `form.discard`, `form.edit`, `record.action`, `dialog.submit`, `log.post`, `message.settle`, `todo.*`, `auth.*`를 보내지 않는다.
+- 두 번 누르기의 두 번째 누름은 `form.save`, `form.new`, `form.discard`, `form.edit`, `record.action`, `dialog.submit`, `log.post`, `message.settle`, `todo.*`, `follow.set`, `news.seen`, `auth.*`를 보내지 않는다.
 - 응답 때문에 사라진 화면이 보내려던 행동은 버린다.
 
 ### 행동 결과를 화면으로
@@ -96,6 +96,7 @@ X-Madang: 1
 | `form.change` | InputField, RecordPicker, LineItems | `row`, `field`, `op` |
 | `log.post` | Timeline | `text` |
 | `message.settle` | Timeline | `id`, `how` |
+| `follow.set` | Followers | `on` |
 | `todo.new` | Todos | - |
 | `todo.close` | Todos | `id`, `action` |
 | `dialog.close` | Dialog | - |
@@ -643,7 +644,7 @@ X-Madang: 1
 
 ### Split
 
-본문과 옆 칸. 넓으면 옆 칸이 오른쪽에 붙고 좁으면 본문 아래로 내려간다. 문서 화면에서 옆 칸에 Todos와 Timeline을 둔다.
+본문과 옆 칸. 넓으면 옆 칸이 오른쪽에 붙고 좁으면 본문 아래로 내려간다. 문서 화면에서 옆 칸에 Todos, Followers, Timeline을 둔다.
 
 | property | 값 | | 설명 |
 |---|---|---|---|
@@ -973,7 +974,7 @@ X-Madang: 1
 
 | Action | 보통 쓰는 행동 | 더하는 key | 설명 |
 |---|---|---|---|
-| `onAction` | `record.action` | `id`: 항목 id<br>`action`: 행동 id | 줄의 버튼을 눌렀다. 끝나면 items와 count를 다시 보낸다. 맡은 할 일의 묶음은 todo.close를 쓴다. |
+| `onAction` | `record.action` | `id`: 항목 id<br>`action`: 행동 id | 줄의 버튼을 눌렀다. 끝나면 items와 count를 다시 보낸다. 맡은 할 일의 묶음은 todo.close를, 알림의 묶음은 news.seen을 쓴다. |
 
 **WorkItem**: 할 일 한 건.
 
@@ -1077,6 +1078,35 @@ X-Madang: 1
     ],
     "dataModel": {
       "log": [{"id":"m2","kind":"sent","author":"박지훈","at":"오늘 10:20","other":"lee@example.com","subject":"견적을 드립니다","text":"납기를 하루 당겼습니다.\n확인 부탁드립니다.","state":{"text":"갔는지 모름","tone":"warn"},"reason":"연결이 끊겼습니다.","undecided":true},{"id":"m1","kind":"received","author":"메일","at":"오늘 09:55","other":"lee@example.com","subject":"납기 문의","text":"하루 일찍 받을 수 있습니까?"},{"id":"3","kind":"note","author":"박지훈","at":"오늘 09:40","text":"고객이 납기를 하루 당겨 달라고 합니다."},{"id":"2","kind":"change","author":"김서연","at":"12월 22일 14:05","changes":[{"label":"상태","from":"견적","to":"주문"},{"label":"총액","from":"₩3,300,000","to":"₩3,630,000"}]},{"id":"1","kind":"system","at":"12월 22일 10:02","text":"기회 \"물류센터 선반 교체\"에서 만들었습니다."}]
+    }
+  }
+}
+```
+
+### Followers
+
+문서를 따르는 사람. 따르면 남이 한 일을 알림으로 받는다.
+
+| property | 값 | | 설명 |
+|---|---|---|---|
+| `following` | boolean | 필수 | 보는 사람이 따르고 있다. |
+| `names` | 문자열 | 필수 | 따르는 사람들의 이름. 비어 있으면 아무도 없다. |
+
+| Action | 보통 쓰는 행동 | 더하는 key | 설명 |
+|---|---|---|---|
+| `onToggle` | `follow.set` | `on`: 따를지. true나 false | 따르기 시작하거나 그만둔다. |
+
+```json
+{
+  "version": "1.0",
+  "createSurface": {
+    "surfaceId": "main",
+    "catalogId": "urn:madang:catalog:1",
+    "components": [
+      {"id":"root","component":"Followers","following":{"@path":"/follow/on"},"names":{"@path":"/follow/names"},"onToggle":{"event":{"name":"follow.set","context":{"here":"form/sale.order/12"}}}}
+    ],
+    "dataModel": {
+      "follow": {"on":true,"names":"김서연, 박지훈"}
     }
   }
 }

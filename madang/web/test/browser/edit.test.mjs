@@ -206,6 +206,20 @@ test('a note is posted and the box is emptied only then',{timeout:65000},async t
   await screen.clean(/Failed to load resource.*400/);
 });
 
+test('one follows a document and stops, and keeps what is typed',{timeout:65000},async t => {
+  const screen = await openEditor(t,{edit:false});
+  const {page} = screen;
+  await page.wait("document.querySelector('.followers button')");
+  await typeText(page,'.timeline textarea','쓰던 메모');
+  await page.click('.followers button');
+  await page.wait("document.querySelector('.followers button[aria-pressed=true]')");
+  assert.equal(await page.js("document.querySelector('.followers').textContent.includes('김서연, 박지훈')"),true);
+  await page.click('.followers button');
+  await page.wait("document.querySelector('.followers button[aria-pressed=false]')");
+  assert.equal(await value(page,'.timeline textarea'),'쓰던 메모');
+  await screen.clean();
+});
+
 test('something to do is finished beside the document',{timeout:65000},async t => {
   const screen = await openEditor(t,{edit:false,setup(app) {
     app.data.todos = [{id:'7',text:'납기 묻기',who:'김서연',due:{text:'오늘',tone:'warn'},mayFinish:true,mayDrop:true},

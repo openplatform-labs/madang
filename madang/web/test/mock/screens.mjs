@@ -162,7 +162,8 @@ export function order(data, o) {
     {id: 'track', component: 'StageTrack', stages: [{value: 'quote', label: '견적'}, {value: 'order', label: '주문 확정'}, {value: 'done', label: '완료'}, {value: 'cancel', label: '취소', off: true}], value: o.state === 'late' ? 'quote' : o.state},
     {id: 'flow', component: 'FlowStrip', '@accessibility': {label: '문서 흐름'}, steps: at('/flow')},
     {id: 'split', component: 'Split', main: 'body', side: 'side'},
-    {id: 'side', component: 'Column', children: ['todos', 'log']},
+    {id: 'side', component: 'Column', children: ['todos', 'followers', 'log']},
+    {id: 'followers', component: 'Followers', following: at('/follow/on'), names: at('/follow/names'), onToggle: event('follow.set', {model: 'sale.order', id: o.id})},
     {id: 'todos', component: 'Todos', entries: at('/todos'), onNew: event('todo.new', {model: 'sale.order', id: o.id}), onClose: event('todo.close', {model: 'sale.order', id: o.id})},
     {id: 'body', component: 'Column', children: ['terms', 'lines', 'sums']},
     {id: 'terms', component: 'Section', title: '거래 조건', columns: 3, children: ['f1', 'f2', 'f3', 'f4']},
@@ -173,7 +174,7 @@ export function order(data, o) {
     {id: 'sums', component: 'Totals', rows: at('/totals')},
     {id: 'log', component: 'Timeline', entries: at('/log'), onPost: event('log.post', {model: 'sale.order', id: o.id}), onSettle: event('message.settle', {model: 'sale.order', id: o.id})},
   // the unused one of the two primary buttons is not sent: every component must be reachable
-  ].filter(c => c.id !== (quote ? 'deliver' : 'confirm')), {flow: flow(o), lines: sums.lines, totals: sums.totals, log: data.log, todos: data.todos ?? []});
+  ].filter(c => c.id !== (quote ? 'deliver' : 'confirm')), {flow: flow(o), lines: sums.lines, totals: sums.totals, log: data.log, todos: data.todos ?? [], follow: {on: false, names: '박지훈'}});
 }
 
 export const draftOf = o => ({partner_id: {id: '9', label: o.partner}, date_order: o.date, payment_term_id: '2', discount: o.discount, note: o.note, line_ids: o.lines});

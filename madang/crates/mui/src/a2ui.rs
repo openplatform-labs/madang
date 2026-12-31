@@ -25,8 +25,8 @@ pub use form::{ActionBar, ActionButton, Dialog, InputField, LineItems, RecordPic
 pub use list::{Board, Chart, DataTable, FilterBar, PeriodBar, StatTile, WorkQueue};
 pub use message::{CATALOG, Message};
 pub use page::{
-    AppShell, Badge, Field, FlowStrip, LoginCard, Notice, PageHeader, Section, Split, StageTrack,
-    Timeline, Todos,
+    AppShell, Badge, Field, FlowStrip, Followers, LoginCard, Notice, PageHeader, Section, Split,
+    StageTrack, Timeline, Todos,
 };
 pub use pointer::{assign, token};
 pub use props::{Component, Props};

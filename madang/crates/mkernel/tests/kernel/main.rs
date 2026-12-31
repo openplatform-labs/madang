@@ -39,6 +39,8 @@ mod looking;
 #[cfg(test)]
 mod messages;
 #[cfg(test)]
+mod news;
+#[cfg(test)]
 mod numbers;
 #[cfg(test)]
 mod oldfiles;

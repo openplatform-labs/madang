@@ -64,6 +64,9 @@ pub enum What {
         id: i64,
         how: Close,
     },
+    /// Begins or ends to follow the document.
+    Follow(bool),
+    SeeNews(i64),
     Login(Login),
     Logout,
 }
@@ -80,6 +83,8 @@ impl What {
                 | What::Post(_)
                 | What::Settle { .. }
                 | What::CloseTodo { .. }
+                | What::Follow(_)
+                | What::SeeNews(_)
         )
     }
 }
@@ -278,6 +283,18 @@ pub fn close_todo(here: &Place) -> Event {
     event(ActionName::TodoClose, here)
 }
 
+/// For `Followers`, which adds `on`.
+pub fn follow(here: &Place) -> Event {
+    event(ActionName::FollowSet, here)
+}
+
+pub const SEEN: &str = "seen";
+
+/// For the `WorkQueue` of the news, which adds the id.
+pub fn see_news() -> Event {
+    event(ActionName::NewsSeen, &Place::Home)
+}
+
 /// For `Timeline`, which adds the id of the entry and `how`: `sent` or `again`.
 pub fn settle(here: &Place) -> Event {
     event(ActionName::MessageSettle, here)
@@ -371,6 +388,13 @@ impl Act {
                     _ => return Err(malformed()),
                 },
             },
+            ActionName::FollowSet => What::Follow(
+                context
+                    .get("on")
+                    .and_then(Json::as_bool)
+                    .ok_or_else(malformed)?,
+            ),
+            ActionName::NewsSeen => What::SeeNews(record_id(context.str("id")?)?),
             ActionName::AuthLogin => What::Login(Login {
                 login: text(context, "login"),
                 password: text(context, "password"),

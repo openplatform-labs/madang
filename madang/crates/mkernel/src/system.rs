@@ -30,6 +30,7 @@ pub(crate) fn register(b: &mut Builder) {
     register_history(b);
     register_messages(b);
     register_activities(b);
+    register_news(b);
     connections::register(b);
 }
 
@@ -226,6 +227,42 @@ fn register_activities(b: &mut Builder) {
         .field("closed_at", datetime("끝난 때"))
         .field("closed_by_id", many2one("끝낸 사람", "res.users"))
         .order("due, id")
+        .private_names()
+        .closed()
+        .end();
+}
+
+/// Whom to tell about a record, and what they haven't looked at yet. News have no words of their own, only where these are.
+fn register_news(b: &mut Builder) {
+    let person = |label| {
+        many2one(label, "res.users")
+            .required()
+            .indexed()
+            .on_delete_cascade()
+    };
+    b.model("mail.follower", "따르는 사람")
+        .field("model", text("모델").required())
+        .field("res_id", integer("번호").required().indexed())
+        .field("user_id", person("사용자"))
+        .unique(&["user_id", "model", "res_id"], "이미 따르고 있습니다.")
+        .private_names()
+        .closed()
+        .end();
+    let kinds = [
+        ("log", "이력"),
+        ("letter", "바깥 대화"),
+        ("given", "맡은 할 일"),
+        ("closed", "끝난 할 일"),
+    ];
+    b.model("mail.news", "알림")
+        .field("user_id", person("받는 사람"))
+        .field("model", text("모델").required())
+        .field("res_id", integer("번호").required().indexed())
+        .field("kind", choice("종류", &kinds).required())
+        .field("source", integer("기록의 번호").required())
+        .field("author_id", many2one("한 사람", "res.users").required())
+        .field("date", datetime("때").required())
+        .order("id desc")
         .private_names()
         .closed()
         .end();
