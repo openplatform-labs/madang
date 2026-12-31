@@ -4,7 +4,7 @@ mod checks;
 mod figures;
 
 use super::kind::{DOCUMENTS, Kind, OPTIONS};
-use super::{LINE, MODEL, STATES, post, reset, residual, reverse, seal, size};
+use super::{LINE, MODEL, STATES, held, post, reset, residual, reverse, seal, size};
 use crate::journal::number;
 use crate::{READER, USER, journal, matching, payment, refuse, settings, term};
 use app_base::{currency, partner};
@@ -166,6 +166,12 @@ fn head(model: ModelBuilder<'_>) -> ModelBuilder<'_> {
                 .no_copy()
                 .help("이 전표를 만든 주문이나 출고의 번호입니다."),
         )
+        .field(
+            "held",
+            money("유보금", "currency_id")
+                .no_copy()
+                .help("합계 가운데 나중에 주고받기로 하고 남겨 두는 금액입니다. 준공이나 하자 기간이 끝나면 그 기한을 정합니다."),
+        )
         .field("note", multiline("메모"))
         .field("rate_text", text("환율").readonly().no_copy())
         .field(
@@ -249,14 +255,21 @@ fn sums(model: ModelBuilder<'_>) -> ModelBuilder<'_> {
             choice("결제", &residual::STATES).stored().indexed(),
         )
         .field("next_due", date("다음 기한").stored().indexed())
+        .field(
+            "held_open",
+            money("기한 없는 유보금", "currency_id")
+                .stored()
+                .help("남은 금액 가운데 아직 주고받을 날을 정하지 않은 유보금입니다."),
+        )
         .compute_reading(
-            &["residual", "payment_state", "next_due"],
+            &["residual", "payment_state", "next_due", "held_open"],
             residual::of_documents,
             &[
                 "kind",
                 "state",
                 "line_ids.kind",
                 "line_ids.due",
+                "line_ids.release_on",
                 "line_ids.residual",
                 "line_ids.residual_currency",
                 "line_ids.debit_match_ids",
@@ -333,6 +346,8 @@ fn rules(model: ModelBuilder<'_>) -> ModelBuilder<'_> {
             checks::check_lines,
         )
         .constraint(&["kind", "invoice_date", "due"], checks::check_due)
+        .constraint(&["kind", "held", "total"], held::check)
+        .on_change(&["held"], held::keep)
         .constraint(size::OF_DOCUMENTS, size::check)
         .constraint(seal::DEPENDS, seal::check)
         .on_create(checks::check_open_due)
@@ -385,6 +400,12 @@ fn actions(model: ModelBuilder<'_>) -> ModelBuilder<'_> {
                         .and(field("is_exchange").eq(false))
                         .and(is_matched),
                 )
+                .groups(&[USER])
+                .sudo(),
+        )
+        .action(
+            Action::new("release", "유보금 기한 정하기", held::release_action)
+                .visible_when(is_open().and(field("held").gt(0)))
                 .groups(&[USER])
                 .sudo(),
         )

@@ -72,7 +72,8 @@ fn complete_partner(tx: &mut Tx, line: i64, account: &str) -> Res<()> {
     if top != Some(partner) {
         tx.set(LINE, line, "partner_id", Value::from(top))?;
     }
-    if tx.date(LINE, line, "due")?.is_none() {
+    // What is held back of an invoice has no day yet.
+    if tx.date(LINE, line, "due")?.is_none() && tx.text(LINE, line, "kind")? != "due" {
         let date = tx.date(LINE, line, "date")?;
         tx.set(LINE, line, "due", Value::from(date))?;
     }

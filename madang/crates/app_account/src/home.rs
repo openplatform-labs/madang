@@ -86,7 +86,9 @@ fn payable(tx: &mut Tx) -> Res<Option<StatValue>> {
 
 fn open(tx: &mut Tx, kind: &str) -> Res<Option<StatValue>> {
     let is_open = own(tx, kind).and(field("is_open").eq(true));
-    let late = is_open.clone().and(field("due").lt(tx.today()));
+    let today = tx.today();
+    let released = field("due").is_empty().and(field("release_on").lt(today));
+    let late = is_open.clone().and(field("due").lt(today).or(released));
     let (mut all, mut overdue) = (sum(tx, is_open, "residual")?, sum(tx, late, "residual")?);
     if kind == account::PAYABLE {
         all = all.neg()?;

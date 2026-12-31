@@ -17,6 +17,8 @@ mod foreign;
 #[cfg(test)]
 mod hands;
 #[cfg(test)]
+mod held;
+#[cfg(test)]
 mod large;
 #[cfg(test)]
 mod later;

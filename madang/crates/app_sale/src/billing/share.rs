@@ -6,13 +6,15 @@
 use super::advance::price_for;
 use super::drafts::{open_deposits, quantities};
 use super::entries::ACCOUNT;
-use super::make::Bill;
+use super::make::{Bill, Deposits};
 use crate::{deposit, line, order, refuse};
 use app_account::{entry, invoice, settings, tax};
 use app_base::product;
 use mbase::{Dec, Res};
+use mcalc::money;
 use mcalc::tax::Line;
 use mkernel::*;
+use std::collections::BTreeMap;
 
 /// A row of the invoice, with what is needed to compute it if it has an amount.
 #[derive(Debug, Clone)]
@@ -46,18 +48,37 @@ pub(super) fn of(tx: &mut Tx, bill: &Bill) -> Res<Share> {
         open = open.add(amount.max(&Dec::ZERO).to_owned())?;
     }
     let mut less = super::deduction(value, open, goal)?;
-    if bill.takes_deposits {
-        less = less.max(gained.min(open)).max(Dec::ZERO);
+    let mut fair = BTreeMap::new();
+    match bill.deposits {
+        Deposits::AtLast => {}
+        Deposits::AtOnce => less = less.max(gained.min(open)).max(Dec::ZERO),
+        Deposits::InStep => {
+            fair = in_step(tx, order, &deposits, value, goal)?;
+            let mut sum = Dec::ZERO;
+            for part in fair.values() {
+                sum = sum.add(*part)?;
+            }
+            less = less.max(sum.min(gained)).max(Dec::ZERO);
+        }
+    }
+    // First the fair part of each, and then whatever more has to be.
+    let mut parts = BTreeMap::new();
+    for (id, amount) in &deposits {
+        let part = fair.get(id).copied().unwrap_or(Dec::ZERO);
+        let part = part.min(less).min(*amount).max(Dec::ZERO);
+        less = less.sub(part)?;
+        parts.insert(*id, part);
     }
     let mut kept = Dec::ZERO;
     for (id, amount) in deposits {
+        let fair = parts.get(&id).copied().unwrap_or(Dec::ZERO);
         let part = if amount.is_negative() {
             amount
         } else {
-            amount.min(less)
+            amount.min(fair.add(less)?)
         };
         if part.is_positive() {
-            less = less.sub(part)?;
+            less = less.sub(part.sub(fair)?)?;
         }
         kept = kept.add(amount.sub(part)?)?;
         if !part.is_zero() {
@@ -73,6 +94,28 @@ pub(super) fn of(tx: &mut Tx, bill: &Bill) -> Res<Share> {
         target,
         slack,
     })
+}
+
+/// How much is to be taken off each open down payment so that as much of it is gone as `value` is of the `goal`.
+fn in_step(
+    tx: &mut Tx,
+    order: i64,
+    deposits: &[(i64, Dec)],
+    value: Dec,
+    goal: Dec,
+) -> Res<BTreeMap<i64, Dec>> {
+    let step = order::rounding(tx, order)?.map_or(Dec::ONE, |(_, step)| step);
+    let mut found = BTreeMap::new();
+    if !goal.is_positive() {
+        return Ok(found);
+    }
+    for (id, open) in deposits {
+        let charged = tx.dec(deposit::MODEL, *id, "charged")?;
+        let deducted = tx.dec(deposit::MODEL, *id, "deducted")?;
+        let gone = money::round(charged.mul_div(value.min(goal), goal)?, step)?;
+        found.insert(*id, gone.sub(deducted)?.max(Dec::ZERO).min(*open));
+    }
+    Ok(found)
 }
 
 /// The lines with a quantity, each heading that has such lines below it, and the notes that follow them.

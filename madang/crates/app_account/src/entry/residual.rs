@@ -1,7 +1,7 @@
 //! What is still open, from the matches alone.
 
 use super::kind::Kind;
-use super::{LINE, MODEL};
+use super::{LINE, MODEL, held};
 use crate::matching;
 use mbase::{Date, Dec, Res};
 use mcalc::payment::{self, MatchedWith, PaymentState};
@@ -50,9 +50,11 @@ pub(super) fn of_documents(tx: &mut Tx, ids: &[i64]) -> Res<()> {
             tx.assign(MODEL, *id, "residual", Dec::ZERO)?;
             tx.assign(MODEL, *id, "payment_state", Value::Null)?;
             tx.assign(MODEL, *id, "next_due", Value::Null)?;
+            tx.assign(MODEL, *id, "held_open", Dec::ZERO)?;
             continue;
         }
         let mut residual = Dec::ZERO;
+        let mut waiting = Dec::ZERO;
         let mut next: Option<Date> = None;
         let mut matched = Vec::new();
         for line in tx.links(MODEL, *id, "line_ids")? {
@@ -61,9 +63,10 @@ pub(super) fn of_documents(tx: &mut Tx, ids: &[i64]) -> Res<()> {
             }
             let open = tx.dec(LINE, line, "residual_currency")?.abs()?;
             residual = residual.add(open)?;
-            let due = tx.date(LINE, line, "due")?;
-            if !open.is_zero() && (next.is_none() || due < next) {
-                next = due;
+            match held::day(tx, line)? {
+                None => waiting = waiting.add(open)?,
+                Some(due) if !open.is_zero() => next = Some(next.map_or(due, |next| next.min(due))),
+                Some(_) => {}
             }
             matched.extend(matched_with(tx, line, kind)?);
         }
@@ -76,6 +79,7 @@ pub(super) fn of_documents(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         tx.assign(MODEL, *id, "residual", residual)?;
         tx.assign(MODEL, *id, "payment_state", state)?;
         tx.assign(MODEL, *id, "next_due", next)?;
+        tx.assign(MODEL, *id, "held_open", waiting)?;
     }
     Ok(())
 }

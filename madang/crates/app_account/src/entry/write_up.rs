@@ -13,8 +13,8 @@ use mkernel::*;
 struct Paper<'a> {
     kind: Kind,
     document: &'a Document,
-    /// When which part is due.
-    parts: &'a [(Date, Dec)],
+    /// When which part is due, and without a day what is held back.
+    parts: &'a [(Option<Date>, Dec)],
     currency: i64,
     /// The currency of the books.
     own: i64,
@@ -74,7 +74,11 @@ pub(super) fn write(tx: &mut Tx, id: i64, kind: Kind, date: Date, owed: Option<i
     } else {
         rate_text(tx, currency, own, from)?
     };
-    let last = parts.iter().map(|(due, _)| *due).max().unwrap_or(from);
+    let last = parts
+        .iter()
+        .filter_map(|(due, _)| *due)
+        .max()
+        .unwrap_or(from);
     tx.write(MODEL, &[id], vals! { "due" => last, "rate_text" => rate })
 }
 
@@ -137,12 +141,13 @@ impl Paper<'_> {
 
     /// One line for each part that is due.
     fn dues(&self, account: i64, figures: &Figures) -> Res<Vec<Vals>> {
-        let count = self.parts.len();
+        let count = self.parts.iter().filter(|(due, _)| due.is_some()).count();
         let label = self.kind.label();
         let mut rows = Vec::new();
         for (number, ((due, _), booked)) in self.parts.iter().zip(&figures.dues).enumerate() {
-            let name = match count {
-                1 => label.to_string(),
+            let name = match (due, count) {
+                (None, _) => format!("{label} 유보금"),
+                (_, 1) => label.to_string(),
                 _ => format!("{label} {}/{count}", number.saturating_add(1)),
             };
             let row = amounts_of(*booked)?
@@ -162,25 +167,42 @@ fn amounts_of((amount, balance): Booked) -> Res<Vals> {
     Ok(vals! { "debit" => debit, "credit" => credit, "amount_currency" => amount })
 }
 
-/// When which part is due. A term says it for each part; without one there is the day on the document.
+/// When which part is due. A term says it for each part; without one there is the day on the document. What is held back
+/// comes last and has no day, until somebody says it with `held::release`.
 fn parts(
     tx: &mut Tx,
     id: i64,
     document: &Document,
     currency: i64,
     from: Date,
-) -> Res<Vec<(Date, Dec)>> {
-    if document.total.is_zero() {
-        return Ok(Vec::new());
+) -> Res<Vec<(Option<Date>, Dec)>> {
+    let held = tx.dec(MODEL, id, "held")?;
+    let now = document.total.sub(held)?;
+    let mut parts = Vec::new();
+    if !now.is_zero() {
+        parts = due_parts(tx, id, now, currency, from)?;
     }
+    if !held.is_zero() {
+        parts.push((None, held));
+    }
+    Ok(parts)
+}
+
+fn due_parts(
+    tx: &mut Tx,
+    id: i64,
+    total: Dec,
+    currency: i64,
+    from: Date,
+) -> Res<Vec<(Option<Date>, Dec)>> {
     let Some(term) = tx.link(MODEL, id, "term_id")? else {
         let due = tx.date(MODEL, id, "due")?.unwrap_or(from);
-        return Ok(vec![(due, document.total)]);
+        return Ok(vec![(Some(due), total)]);
     };
     let mut parts = Vec::new();
-    for part in term::installments(tx, Some(term), document.total, currency, from)? {
+    for part in term::installments(tx, Some(term), total, currency, from)? {
         if !part.amount.is_zero() {
-            parts.push((part.due, part.amount));
+            parts.push((Some(part.due), part.amount));
         }
     }
     Ok(parts)

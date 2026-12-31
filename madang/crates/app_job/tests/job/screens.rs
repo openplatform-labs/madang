@@ -109,3 +109,53 @@ fn the_setup_is_for_the_manager() -> Res<()> {
     assert!(page(&boss).contains(AMOUNT));
     Ok(())
 }
+
+/// From the project to the invoice on the screen, and nothing of it for a member.
+#[test]
+fn the_chief_claims_on_the_screen() -> Res<()> {
+    let app = open(&MODULES)?;
+    let chief = user(&app, "chief", &[OWNER])?;
+    let member = user(&app, "member", &[USER])?;
+    let (job, made) = app.run(&Ctx::system(), |tx| {
+        let vals = vals! {
+            "name" => "설비 납품", "user_id" => chief, "member_ids" => vec![member], "held_percent" => 5,
+        };
+        let job = tx.create(JOB, vals)?;
+        let own = part(tx, job, "제작")?;
+        let customer = vendor(tx, "모의고객")?;
+        let work = service(tx, "설치")?;
+        let row = vals! {
+            "product_id" => work, "quantity" => 1, "unit_price" => 7_654_321,
+            "invoice_rule" => "amount", app_job::OF => own,
+        };
+        let vals = vals! {
+            "partner_id" => customer, "user_id" => None::<i64>, "line_ids" => vec![Cmd::Create(row)],
+        };
+        let order = tx.create("sale.order", vals)?;
+        app_sale::order::confirm(tx, order)?;
+        Ok((job, app_job::claim::open(tx, job, order)?))
+    })?;
+    let mut chief = Browser::of(&app, chief)?;
+    for route in [
+        "list/job.claim".to_string(),
+        format!("form/job.claim/{made}"),
+        format!("form/job.job/{job}"),
+        "home".to_string(),
+    ] {
+        chief.visit(&route)?;
+        chief.save(FOLDER, &format!("claim_{}", route.replace('/', "_")))?;
+        assert!(page(&chief).contains("작성 중인 기성"), "{route}");
+    }
+    let mut member = Browser::of(&app, member)?;
+    for route in [
+        "list/job.claim".to_string(),
+        format!("form/job.claim/{made}"),
+        format!("form/job.job/{job}"),
+        "home".to_string(),
+    ] {
+        let _ = member.visit(&route);
+        assert!(!page(&member).contains(AMOUNT), "{route}");
+        assert!(!page(&member).contains("작성 중인 기성"), "{route}");
+    }
+    Ok(())
+}

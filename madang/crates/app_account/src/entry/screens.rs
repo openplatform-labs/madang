@@ -29,6 +29,8 @@ pub(crate) fn screens(s: &mut Screens) {
     form::line(s);
     dialogs::pay(s);
     dialogs::reverse(s);
+    dialogs::release(s);
+    s.button(MODEL, "release", Button::new().asks("account.release"));
     s.button(
         MODEL,
         "pay",

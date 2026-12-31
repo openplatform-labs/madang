@@ -8,6 +8,7 @@ use mui::*;
 /// `credit_match_ids`.
 pub(super) fn entry(s: &mut Screens) {
     let is_document = field("kind").is_in(DOCUMENTS);
+    let is_invoice = field("kind").is_in(["sale_invoice", "purchase_bill"]);
     let is_draft = field("state").eq("draft");
     let is_open = field("payment_state").is_in(["not_paid", "partial"]);
     let is_entry = field("kind").eq("entry");
@@ -50,6 +51,7 @@ pub(super) fn entry(s: &mut Screens) {
             .track("state", &["cancelled"])
             .amount("합계", "total")
             .facts(&["partner_id", "date", "next_due", "payment_state"])
+            .fact_when("held_open", field("held_open").gt(0))
             .fact_when("payment_id", from_payment.clone())
             .fact_when("reversed_id", field("reversed_id").is_set())
             .edit_first_when(is_draft.clone().and(has_no_lines))
@@ -175,6 +177,7 @@ pub(super) fn entry(s: &mut Screens) {
                     .column(foreign("currency_id"))
                     .column(foreign("amount_currency"))
                     .columns(&["due"])
+                    .column(LineField::new("release_on").when(field("held").gt(0)))
                     .sequence("sequence")
                     .empty("분개가 없습니다. 차변과 대변의 줄을 더하십시오."),
             )
@@ -211,6 +214,7 @@ pub(super) fn entry(s: &mut Screens) {
                 Section::new("more", "그 밖")
                     .internal()
                     .item(Item::new("origin"))
+                    .item(Item::new("held").when(is_invoice.clone()))
                     .item(Item::new("rate_text").when(field("rate_text").is_set()))
                     .item(Item::new("company_id"))
                     .item(Item::new("note").wide()),
@@ -234,6 +238,7 @@ pub(super) fn line(s: &mut Screens) {
                 "date",
                 "what",
                 "due",
+                "release_on",
                 "debit",
                 "credit",
                 "residual",

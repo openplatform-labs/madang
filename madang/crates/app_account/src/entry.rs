@@ -4,6 +4,7 @@
 
 pub(crate) mod amounts;
 mod document;
+pub(crate) mod held;
 mod kind;
 mod line;
 mod post;
@@ -16,6 +17,7 @@ mod seal;
 mod size;
 mod write_up;
 
+pub use held::release;
 pub use kind::Kind;
 pub(crate) use line::sides;
 pub(crate) use refund::{refundable, sources};

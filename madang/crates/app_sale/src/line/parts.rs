@@ -11,7 +11,9 @@ use mkernel::*;
 
 pub(crate) const BY_AMOUNT: &str = "amount";
 
-pub(crate) fn is_by_amount(tx: &mut Tx, id: i64) -> Res<bool> {
+/// Whether the line is invoiced by its amount, as work that is paid in parts. Then `invoiced_amount` says how much is
+/// invoiced, and `open_amount` how much can still be.
+pub fn is_by_amount(tx: &mut Tx, id: i64) -> Res<bool> {
     Ok(tx.text(MODEL, id, "invoice_rule")? == BY_AMOUNT)
 }
 

@@ -7,6 +7,8 @@ mod cases;
 #[cfg(test)]
 mod chance;
 #[cfg(test)]
+mod claim;
+#[cfg(test)]
 mod control;
 #[cfg(test)]
 mod elements;

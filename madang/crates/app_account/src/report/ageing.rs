@@ -48,8 +48,10 @@ fn run(tx: &mut Tx, params: &Vals, kind: &str) -> Res<Report> {
             amount
         };
         let partner = tx.link(LINE, line, "partner_id")?;
-        let due = match tx.date(LINE, line, "due")? {
+        let due = match entry::held::day(tx, line)? {
             Some(due) => due,
+            // What is held back isn't late before somebody has said when it is due.
+            None if tx.text(LINE, line, "kind")? == "due" => on,
             None => tx.date(LINE, line, "date")?.unwrap_or(on),
         };
         let (ageing, lines) = found.entry(partner).or_default();

@@ -192,7 +192,12 @@ pub fn settle(tx: &mut Tx, lines: &[i64]) -> Res<Vec<i64>> {
             let side = Side::read(tx, *line)?;
             let is_rest = side.foreign.is_zero();
             let amount = if is_rest { side.own } else { side.foreign };
-            let due = tx.date(LINE, *line, "due")?.unwrap_or(side.date);
+            let due = match entry::held::day(tx, *line)? {
+                Some(due) => due,
+                // What is held back is paid last.
+                None if tx.text(LINE, *line, "kind")? == "due" => Date::from_ymd(9999, 12, 31)?,
+                None => side.date,
+            };
             let open = Open {
                 id: *line,
                 due,

@@ -11,7 +11,7 @@ mod share;
 pub use advance::{charge, most};
 pub(crate) use drafts::{drop_drafts, has_posted};
 pub(crate) use entries::{as_seen, much_of, quantity_of, register, seed, signed};
-pub use make::{Bill, create, due};
+pub use make::{Bill, Deposits, Preview, create, due, preview};
 pub(crate) use screens::screens;
 pub(crate) use share::{slack, title};
 

@@ -1,6 +1,7 @@
 //! Debit and credit, and the amount in the currency of the line.
 
 use super::*;
+use crate::entry::held;
 
 pub(super) fn label(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     for id in ids {
@@ -21,7 +22,7 @@ pub(super) fn label(tx: &mut Tx, ids: &[i64]) -> Res<()> {
 pub(super) fn open_due(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     for id in ids {
         let due = if tx.flag(LINE, *id, "is_open")? {
-            tx.get(LINE, *id, "due")?
+            Value::from(held::day(tx, *id)?)
         } else {
             Value::Null
         };

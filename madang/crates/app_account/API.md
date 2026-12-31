@@ -107,6 +107,8 @@ b.extend(entry::MODEL).before("post", check).after("post", book_cost).done()?;
   처음 열린 날의 맞춤이 되어 마감한 날의 미결 금액은 그대로다. 마감된 기간에 맞춘 것은 풀 수 없다. 환불이나 수금·지급을 오늘 날짜로 적는다.
 - 송장의 `residual`(문서 통화, 0 이상), `payment_state`(`not_paid`, `partial`, `paid`, `reversed`, 초안과 일반 전표는 빔), `next_due`는 맞춤에서
   계산된다. 직접 쓸 수 없다.
+- 유보금: 초안의 `held`에 적으면 전기할 때 기한(`due`)이 빈 결제할 줄로 따로 남는다. 결제의 금액은 이것을 빼고 시작하고, 돈은 이 줄에 마지막으로 맞춰진다.
+  `entry::release(tx, &ids, date)`가 받을 날(`release_on`)을 적는다. 권한을 보지 않으므로 부르기 전에 확인한다. 장부는 바뀌지 않는다.
 - 거래처의 `receivable`, `payable`은 지금 회사의 미결 금액(회사 통화)이다. 저장되지 않는다. 여신 한도는 이것을 읽는다.
 
 ### 화면에 더하기
@@ -184,14 +186,15 @@ s.change_list("account.sale", |list| list.after("ref").column(Column::new("sale_
 | `signed_total`, `signed_residual` | 같은 금액에서 환불만 음수. 송장과 환불을 함께 더할 때 쓴다 |
 | `book_total`, `credit_total`, `book_net`, `gap` | 회사 통화: 차변 합, 대변 합(저장되지 않음), 공급가액(환불은 음수), 차변 − 대변 |
 | `term_id`, `due`, `next_due`, `payment_state` | 결제 조건, 마지막 기한, 가장 이른 미결 기한, 결제 |
+| `held`, `held_open` | 유보금, 그중 남았고 받을 날이 없는 것 |
 | `ref`, `origin`, `note` | 거래처 문서 번호, 근거 문서, 메모 |
 | `item_ids`, `line_ids` | 품목, 분개(전기한 송장은 품목을 포함한다) |
 | `reversed_id`, `reversal_ids`, `payment_id` | 되돌린 전표, 수금·지급 |
 
-행동: `post`, `pay`, `match`, `unmatch`, `reverse`, `reset`, `cancel`. `pay`와 `match`의 이름은 문서의 종류를 따른다(수금, 지급, "송장과
+행동: `post`, `pay`, `match`, `unmatch`, `reverse`, `reset`, `cancel`, `release`(유보금 기한 정하기, `date`). `pay`와 `match`의 이름은 문서의 종류를 따른다(수금, 지급, "송장과
 맞추기" 등). `match`는 맞출 것이 없으면 대화상자를 열지 않고 알린다. `reverse`는 `date`, `mode`(`now` 바로 전기하고 원래 송장과 맞춤, `draft` 초안),
 `reason`, `rows`(송장의 품목 `id`와 환불할 `quantity`, 없으면 남은 것 전부)를 받는다. `reset`은 마감된 기간, 맞춤이 남은 전표, 되돌린 전표가 있는 전표를 거절한다. `pay`는 `date`, `journal`, `amount`, `book_amount`, `rest`(`open`, `close`), `account`, `memo`를 받는다. 모두 비울 수 있다. 그러면 오늘 첫 은행 분개장으로
-남은 금액을 모두 적고, 적요는 문서 번호다.
+기한이 없는 유보금을 뺀 남은 금액을 모두 적고(그것만 남았으면 그것을), 적요는 문서 번호다.
 
 ### 전표 줄 `entry::LINE` = `account.move.line`
 
@@ -202,7 +205,7 @@ s.change_list("account.sale", |list| list.after("ref").column(Column::new("sale_
 - 환불의 품목은 `refund_of`가 원래 송장의 품목이다. 반대쪽은 `refund_item_ids`다. 송장이 아닌 전표를 되돌린 전표의 줄은 `mirror_of_id`가 되돌리는 줄이다. `reverse`와 주문에서 만든 환불(`invoice::sources`)이 적는다.
 - 품목: `item_of`, `sequence`, `kind`(`item`, `section`, `note`), `product_id`, `name`, `quantity`, `unit_id`, `unit_price`, `discount`,
   `tax_ids`, `untaxed`, `tax`, `total`
-- 장부: `move_id`, `account_id`, `partner_id`, `debit`, `credit`, `balance`(차변 − 대변), `currency_id`, `amount_currency`, `due`, `tax_id`,
+- 장부: `move_id`, `account_id`, `partner_id`, `debit`, `credit`, `balance`(차변 − 대변), `currency_id`, `amount_currency`, `due`(유보금은 빔), `release_on`(유보금을 받을 날), `tax_id`,
   `tax_base`, 그리고 저장된 `number`, `date`, `state`, `move_kind`, `journal_id`, `company_id`, `account_type`
 - 미결: `residual`(회사 통화, 대변은 음수), `residual_currency`, `is_open`, `open_due`(미결일 때만 기한, 저장되지 않음)
 

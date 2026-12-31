@@ -10,7 +10,7 @@ mod periods;
 mod trial;
 mod vat;
 
-use crate::entry::LINE;
+use crate::entry::{self, LINE};
 use crate::{READER, REPORTS, account, refuse, settings, this_day};
 use app_base::currency;
 use mbase::{Date, Dec, Res};

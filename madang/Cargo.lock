@@ -57,6 +57,7 @@ dependencies = [
  "app_stock",
  "app_valuation",
  "mbase",
+ "mcalc",
  "mkernel",
  "mui",
 ]

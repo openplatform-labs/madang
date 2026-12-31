@@ -1,7 +1,7 @@
 //! The buttons of an order.
 
 use super::{CANCELLED, CONFIRMED, DRAFT, MODEL, QUOTATION, dialogs, state};
-use crate::billing::{self, Bill};
+use crate::billing::{self, Bill, Deposits};
 use crate::{delivery, line, one, refuse};
 use app_account::entry;
 use app_base::currency;
@@ -202,7 +202,11 @@ fn invoice_some(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
     let bill = Bill {
         order: id,
         wants,
-        takes_deposits: args.flag("takes_deposits"),
+        deposits: if args.flag("takes_deposits") {
+            Deposits::AtOnce
+        } else {
+            Deposits::AtLast
+        },
     };
     let made = billing::create(tx, &[bill])?;
     shown(tx, &made)

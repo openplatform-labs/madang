@@ -1,7 +1,7 @@
 //! Matching an invoice with payments and refunds that are already there, and undoing it.
 
 use super::{MODEL, pair, undo as undo_matches};
-use crate::entry::{LINE, MODEL as MOVE};
+use crate::entry::{LINE, MODEL as MOVE, held};
 use crate::refuse;
 use mbase::{Dec, Error, Res};
 use mcalc::money;
@@ -35,7 +35,13 @@ fn open_dues(tx: &mut Tx, document: i64) -> Res<Vec<i64>> {
         .eq(document)
         .and(field("kind").eq("due"))
         .and(field("is_open").eq(true));
-    tx.page(LINE, &Query::new(open).order("due, id"))
+    let mut found = Vec::new();
+    for line in tx.page(LINE, &Query::new(open).order("id"))? {
+        let day = held::day(tx, line)?;
+        found.push((day.is_none(), day, line));
+    }
+    found.sort_unstable();
+    Ok(found.into_iter().map(|(_, _, line)| line).collect())
 }
 
 /// One row for each candidate, with as much of it as the document needs.

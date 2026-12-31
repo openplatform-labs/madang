@@ -9,6 +9,18 @@ use mcalc::tax::{Document, Line, compute};
 use mkernel::*;
 use std::collections::{BTreeMap, BTreeSet};
 
+/// How much of the down payments an invoice takes off. It is never less than the rest of the order needs, and nothing of
+/// them is left in the end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Deposits {
+    /// When they have to be.
+    AtLast,
+    /// As far as this invoice goes.
+    AtOnce,
+    /// The same part of them as is invoiced of the order, this invoice counted in.
+    InStep,
+}
+
 /// What is to be invoiced of one order now.
 #[derive(Debug, Clone)]
 pub struct Bill {
@@ -16,8 +28,7 @@ pub struct Bill {
     /// Lines with quantities in their own unit, or with money before taxes if they are invoiced by their amount. Less
     /// than nothing is refunded.
     pub wants: Vec<(i64, Dec)>,
-    /// Takes the down payments off as far as this invoice goes. Without it they are taken off when they have to be.
-    pub takes_deposits: bool,
+    pub deposits: Deposits,
 }
 
 /// All that can be invoiced of an order by the rules of its lines, and what has to be refunded.
@@ -32,7 +43,48 @@ pub fn due(tx: &mut Tx, order: i64) -> Res<Bill> {
     Ok(Bill {
         order,
         wants,
-        takes_deposits: false,
+        deposits: Deposits::AtLast,
+    })
+}
+
+/// What `create` would make of a bill, without making it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Preview {
+    /// Before taxes, the down payments taken off.
+    pub untaxed: Dec,
+    pub tax: Dec,
+    pub total: Dec,
+    /// What is taken off for down payments, before taxes.
+    pub deducted: Dec,
+}
+
+/// Says what an invoice for this would come to. Refuses what `create` refuses. Runs without the rights of the user.
+pub fn preview(tx: &mut Tx, bill: &Bill) -> Res<Preview> {
+    tx.sudo(|tx| {
+        check(tx, bill)?;
+        let mut shares = [share::of(tx, bill)?];
+        correct(tx, bill.order, &mut shares)?;
+        let Some((rounding, step)) = order::rounding(tx, bill.order)? else {
+            return Err(refuse("주문의 '통화'를 정해 주십시오."));
+        };
+        let (mut lines, mut is_deposit) = (Vec::new(), Vec::new());
+        for row in shares.into_iter().flat_map(|share| share.rows) {
+            if let Some(calc) = row.calc {
+                lines.push(calc);
+                is_deposit.push(row.vals.has("sale_deposit_id"));
+            }
+        }
+        let document = compute(&lines, rounding, step)?;
+        let mut found = Preview::default();
+        for (amounts, is_deposit) in document.lines.iter().zip(is_deposit) {
+            found.untaxed = found.untaxed.add(amounts.untaxed)?;
+            if is_deposit {
+                found.deducted = found.deducted.sub(amounts.untaxed)?;
+            }
+        }
+        found.total = document.total;
+        found.tax = found.total.sub(found.untaxed)?;
+        Ok(found)
     })
 }
 

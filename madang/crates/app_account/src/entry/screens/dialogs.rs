@@ -22,7 +22,10 @@ pub(super) fn pay(s: &mut Screens) {
                     .limit_to(field("type").is_in(["bank", "cash"]))
                     .default_with(payment::usual_journal),
             )
-            .param(Param::number("amount", "금액", 4).help("비우면 전액입니다."))
+            .param(
+                Param::number("amount", "금액", 4)
+                    .help("비우면 지금 주고받을 전액입니다. 기한을 정하지 않은 유보금은 뺍니다."),
+            )
             .param(
                 Param::number("book_amount", "장부 금액", 4)
                     .when(field("is_foreign").eq(true))
@@ -49,6 +52,19 @@ pub(super) fn pay(s: &mut Screens) {
             .param(Param::text("memo", "적요"))
             .prefill(payment::start)
             .run("pay", "전기하고 맞추기"),
+    );
+}
+
+pub(super) fn release(s: &mut Screens) {
+    s.dialog(
+        DialogView::new("account.release", "유보금의 기한을 정합니다", MODEL)
+            .note("준공 검사나 하자 기간이 끝나 유보금을 주고받을 날입니다. 그날이 지나면 기한이 지난 돈으로 보입니다.")
+            .param(
+                Param::date("date", "기한")
+                    .default_with(this_day)
+                    .required(),
+            )
+            .run("release", "정하기"),
     );
 }
 

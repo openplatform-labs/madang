@@ -30,7 +30,7 @@ app_base ← app_hr, app_crm, app_stock, app_account ← app_sale, app_purchase,
 
 - **원가와 매입 단가는 `base.cost`가 있는 사람만 본다**: `product.product.cost`와 공급처 가격. 구매, 상품 관리, 장부 조회, 영업 관리에 들어 있고(창고 관리와 구매 관리는 상품 관리를 거쳐) 본인 영업, 전체 영업, 창고에는 없다. 원가로 계산한 값은 더 좁다: 주문의 원가와 매출총이익은 `sales.manager`만, 입출고 품목의 원가는 `stock.manager`만, 재고 금액 내역(`stock.value`)은 `stock.manager`와 `account.reader`만 본다. 새 화면이 원가로 계산한 값을 보이면 그 값에도 그룹을 붙인다.
 - **회사의 경계는 언제나 `restrict`이고 `permit`이 아니다**: `.restrict("crud", in_my_companies())`, 회사가 비면 모두의 것인 모델은 `in_my_companies_or_shared()`. `permit`은 서로 더해지므로, 회사 조건을 `permit`에 적으면 다른 그룹의 더 넓은 허가가 경계를 지운다.
-- 이름도 감출 모델은 `private_names()`이다. 지금은 `crm.lead`와 프로젝트의 여섯(`job.job`, `job.element`, `job.cost`, `job.budget`과 그 줄, `job.overrun`)이고, 남의 기회는 문서에서 "비공개"로 보인다. 코드에서 이름이 필요하면 `tx.name_of(..)`를 쓴다.
+- 이름도 감출 모델은 `private_names()`이다. 지금은 `crm.lead`와 프로젝트의 여덟(`job.job`, `job.element`, `job.cost`, `job.budget`과 그 줄, `job.overrun`, `job.claim`과 그 줄)이고, 남의 기회는 문서에서 "비공개"로 보인다. 코드에서 이름이 필요하면 `tx.name_of(..)`를 쓴다.
 
 ## 3. 모델
 
@@ -43,7 +43,7 @@ app_base ← app_hr, app_crm, app_stock, app_account ← app_sale, app_purchase,
 | app_sale | `sale.order`, `sale.order.line`, `sale.deposit` | `Sale` |
 | app_purchase | `purchase.order`, `purchase.order.line` | `Purchase` |
 | app_valuation | 없음(분류와 `stock.value`에 더한다) | |
-| app_job | `job.job`, `job.element`, `job.kind`, `job.cost`, `job.budget`, `job.budget.line`, `job.overrun` | 없음. `job.job`은 `open`, `done`, 예산은 `budget::{DRAFT, WAITING, APPROVED}` |
+| app_job | `job.job`, `job.element`, `job.kind`, `job.cost`, `job.budget`, `job.budget.line`, `job.overrun`, `job.claim`, `job.claim.line` | 없음. `job.job`은 `open`, `done`, 예산은 `budget::{DRAFT, WAITING, APPROVED}`, 기성은 `claim::{DRAFT, ASKED, ACCEPTED}` |
 
 ### 모두에게 같은 것
 
@@ -103,7 +103,7 @@ app_base ← app_hr, app_crm, app_stock, app_account ← app_sale, app_purchase,
 - 확정하면 `is_stocked` 상품의 출고가 생긴다. 확정 뒤 수량을 늘리면 차이만큼 더 만들고, 줄이면 아직 안 나간 것에서 뺀다. 나간 수량 아래로는 줄일 수 없다. 여러 번 처리해도 두 번 만들지 않는다.
 - 확정한 주문의 견적일(`date`)과 주문일(`confirmed_on`)은 모델이 지킨다. 다른 모듈의 코드도 바꿀 수 없다. 고치려면 취소하고 '다시 작성'을 누른다.
 - 청구 기준은 상품에 있다: 주문한 만큼 또는 보낸 만큼(물품의 기본). 청구한 수량은 취소하지 않은 송장을 초안까지 센다.
-- 선급금(비율 또는 금액)은 `mcalc::tax::split`으로 나누고, 마지막 송장이 정확히 뺀다. 같은 조건의 여러 주문을 송장 하나로 묶을 수 있다.
+- 선급금(비율 또는 금액)은 `mcalc::tax::split`으로 나누고, 마지막 송장이 정확히 뺀다. 기성은 청구한 비율만큼씩 뺀다. 같은 조건의 여러 주문을 송장 하나로 묶을 수 있다.
 - 전기된 송장이나 끝난 출고가 있는 주문은 취소할 수 없다. 환불과 반품이 먼저다. 잠근 주문도 취소할 수 없다.
 - 되돌아온 것이 청구한 것보다 많으면 `환불할 것`(`refund`)으로 나온다. 구매도 같다.
 - 기회에서 견적을 만들고, 확정하면 기회를 수주로 바꿀지 묻는다. 매출총이익(판매가 − 원가)은 영업 관리자에게만 보인다.

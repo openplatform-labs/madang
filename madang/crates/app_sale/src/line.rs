@@ -9,7 +9,8 @@ mod progress;
 mod screens;
 
 pub(crate) use fill::wording;
-pub(crate) use parts::{BY_AMOUNT, Got, got, is_by_amount, said};
+pub use parts::is_by_amount;
+pub(crate) use parts::{BY_AMOUNT, Got, got, said};
 pub use price::fix as fix_price;
 pub(crate) use price::release as release_price;
 pub(crate) use progress::in_unit;

@@ -2,7 +2,7 @@
 
 use super::MODEL;
 use super::post::post_one;
-use crate::entry::{Kind, LINE, MODEL as MOVE};
+use crate::entry::{self, Kind, LINE, MODEL as MOVE};
 use crate::{journal, matching, refuse, settings};
 use mbase::{Dec, Res};
 use mkernel::*;
@@ -20,6 +20,22 @@ struct Bundle {
     documents: Vec<i64>,
     /// Above zero is what we get. Refunds take away.
     open: Dec,
+    /// How much of it is held back, and nobody has said until when.
+    held: Dec,
+}
+
+impl Bundle {
+    /// What is to be paid now. Only if nothing else is left, it is what was held back.
+    fn usual(&self) -> Res<Dec> {
+        let now = self.open.sub(self.held)?;
+        let is_same_way = now.is_positive() == self.open.is_positive();
+        let usual = if now.is_zero() || !is_same_way {
+            self.open
+        } else {
+            now
+        };
+        usual.abs()
+    }
 }
 
 fn bundles(tx: &mut Tx, ids: &[i64]) -> Res<BTreeMap<Payee, Bundle>> {
@@ -32,18 +48,24 @@ fn bundles(tx: &mut Tx, ids: &[i64]) -> Res<BTreeMap<Payee, Bundle>> {
             currency: tx.link(MOVE, *id, "currency_id")?.ok_or_else(missing)?,
             is_sale: Kind::of(tx, *id)?.is_sale(),
         };
-        let mut open = Dec::ZERO;
+        let (mut open, mut held) = (Dec::ZERO, Dec::ZERO);
         for line in tx.links(MOVE, *id, "line_ids")? {
             if tx.text(LINE, line, "kind")? == "due" {
-                open = open.add(tx.dec(LINE, line, "residual_currency")?)?;
+                let rest = tx.dec(LINE, line, "residual_currency")?;
+                open = open.add(rest)?;
+                if entry::held::day(tx, line)?.is_none() {
+                    held = held.add(rest)?;
+                }
             }
         }
         let bundle = found.entry(payee).or_insert(Bundle {
             documents: Vec::new(),
             open: Dec::ZERO,
+            held: Dec::ZERO,
         });
         bundle.documents.push(*id);
         bundle.open = bundle.open.add(open)?;
+        bundle.held = bundle.held.add(held)?;
     }
     Ok(found)
 }
@@ -55,7 +77,7 @@ pub(crate) fn start(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Vals> {
         let mut vals = Vals::new();
         let mut single = bundles.values();
         if let (Some(bundle), None) = (single.next(), single.next()) {
-            vals.put("amount", bundle.open.abs()?);
+            vals.put("amount", bundle.usual()?);
             vals.put("memo", numbers(tx, &bundle.documents)?);
         }
         Ok(vals)
@@ -76,7 +98,7 @@ fn numbers(tx: &mut Tx, documents: &[i64]) -> Res<String> {
     Ok(names.join(", "))
 }
 
-/// `date`, `journal`, `amount` (or everything that is open), `book_amount` for a foreign currency, `rest` with `open` or
+/// `date`, `journal`, `amount` (or everything that is due), `book_amount` for a foreign currency, `rest` with `open` or
 /// `close`, `account` for what is closed, and `memo` (or the numbers of the documents).
 pub(crate) fn run(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
     let bundles = bundles(tx, ids)?;
@@ -90,8 +112,14 @@ pub(crate) fn run(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
             settle_documents(tx, &bundle.documents)?;
             continue;
         }
-        let open = bundle.open.abs()?;
-        let paid = amount.unwrap_or(open);
+        let usual = bundle.usual()?;
+        let paid = amount.unwrap_or(usual);
+        // Whoever pays more than is due pays some of what is held back.
+        let open = if paid > usual {
+            bundle.open.abs()?
+        } else {
+            usual
+        };
         if !paid.is_positive() {
             return Err(refuse("'금액'은 0보다 커야 합니다."));
         }

@@ -217,6 +217,14 @@ fn ledger(model: ModelBuilder<'_>) -> ModelBuilder<'_> {
             "due",
             date("기한").no_copy().help("돈을 주고받을 날입니다."),
         )
+        // Not sealed: only later somebody knows it.
+        .field(
+            "release_on",
+            date("유보금 기한")
+                .readonly()
+                .no_copy()
+                .help("송장에서 남겨 둔 유보금을 주고받기로 한 날입니다. 비어 있으면 아직 정하지 않았습니다."),
+        )
         .field(
             "tax_id",
             many2one("세금", tax::MODEL)
@@ -280,7 +288,7 @@ fn open(model: ModelBuilder<'_>) -> ModelBuilder<'_> {
         .field("is_open", boolean("미결").stored().indexed())
         .field(
             "open_due",
-            date("기한").compute(books::open_due, &["due", "is_open"]),
+            date("기한").compute(books::open_due, &["due", "release_on", "is_open"]),
         )
         .compute(
             &["residual", "residual_currency", "is_open"],

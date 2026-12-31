@@ -116,11 +116,12 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
     element::register_sides(b)
 }
 
-fn led() -> Domain {
+/// The lines of documents of the projects that the user is in charge of.
+pub(crate) fn led() -> Domain {
     job::led_by_me("job_element_id.job_id.user_id").and(in_my_companies())
 }
 
-fn any() -> Domain {
+pub(crate) fn any() -> Domain {
     field(OF).is_set().and(in_my_companies())
 }
 

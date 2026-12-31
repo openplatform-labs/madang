@@ -218,3 +218,46 @@ fn a_down_payment_is_refunded_as_a_whole() -> Res<()> {
     })?;
     shop.end()
 }
+
+/// By what is billed of the work, and with the last won of it at the end. What is shown before is what comes.
+#[test]
+fn a_down_payment_goes_off_in_step_with_the_work() -> Res<()> {
+    let mut shop = Shop::new()?;
+    shop.system(|tx| {
+        let customer = partner(tx, "모의상사")?;
+        let work = service(tx, "설치", "0")?;
+        let row = vals! {
+            "product_id" => work, "quantity" => 1, "unit_price" => dec("1000001"), "invoice_rule" => "amount",
+        };
+        let vals = vals! {
+            "partner_id" => customer, "user_id" => seller(tx)?, "line_ids" => vec![Cmd::Create(row)],
+        };
+        let id = tx.create(order::MODEL, vals)?;
+        order::confirm(tx, id)?;
+        charge(tx, id, 30)?;
+        let own = line_of(tx, id, 0)?;
+        let given = Dec::from(300_000);
+        let mut taken = Dec::ZERO;
+        for amount in ["333333", "1", "333333", "333334"] {
+            let one = || billing::Bill {
+                order: id,
+                wants: vec![(own, dec(amount))],
+                deposits: billing::Deposits::InStep,
+            };
+            let count = tx.count(entry::MODEL, Domain::All)?;
+            let told = billing::preview(tx, &one())?;
+            assert_eq!(tx.count(entry::MODEL, Domain::All)?, count);
+            let made = billing::create(tx, &[one()])?[0];
+            assert_eq!(tx.dec(entry::MODEL, made, "untaxed")?, told.untaxed);
+            assert_eq!(tx.dec(entry::MODEL, made, "tax")?, told.tax);
+            assert_eq!(tx.dec(entry::MODEL, made, "total")?, told.total);
+            taken = taken.add(told.deducted)?;
+            entry::post(tx, &[made])?;
+        }
+        assert_eq!(taken, given);
+        assert_eq!(tx.dec(order::MODEL, id, "deposit_open")?, Dec::ZERO);
+        assert_eq!(tx.dec(order::MODEL, id, "invoiced_total")?, tx.dec(order::MODEL, id, "total")?);
+        Ok(())
+    })?;
+    shop.end()
+}

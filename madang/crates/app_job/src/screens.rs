@@ -1,6 +1,7 @@
 //! The screens of the projects, and the element on the lines of the other documents.
 
 mod budget;
+mod claim;
 
 pub(crate) use budget::admin;
 
@@ -29,6 +30,7 @@ pub(crate) fn screens(s: &mut Screens) {
     elements(s);
     costs(s);
     budget::screens(s);
+    claim::screens(s);
     kinds(s);
     dialogs(s);
     documents(s);
@@ -78,10 +80,12 @@ fn jobs(s: &mut Screens) {
                 "입고와 투입",
                 "element_ids.move_ids.transfer_id",
             ))
+            .step(Step::new("claim", "기성 청구", "claim_ids"))
             .section(
                 Section::new("main", "프로젝트")
                     .fields(&["name", "partner_id", "user_id", "member_ids"])
                     .fields(&["date", "due", "company_id"])
+                    .item(Item::new(crate::claim::HELD).internal().groups(&[OWNER]))
                     .item(Item::new("note").wide()),
             )
             .lines(
@@ -111,6 +115,22 @@ fn jobs(s: &mut Screens) {
                     .column(LineField::new("reason"))
                     .column(LineField::new("total"))
                     .column(LineField::new("approved_by_id"))
+                    .readonly(),
+            )
+            .lines(
+                Lines::new("claim_ids", "기성 청구")
+                    .internal()
+                    .groups(&[OWNER])
+                    .when(field("claim_ids").is_set())
+                    .sort("order_id, turn, id")
+                    .column(LineField::new("label").wide().linked())
+                    .column(LineField::new("percent").narrow())
+                    .column(LineField::new("agreed"))
+                    .column(LineField::new("deducted").hide_zero())
+                    .column(LineField::new("held").hide_zero())
+                    .column(LineField::new("receivable"))
+                    .column(LineField::new("state"))
+                    .column(LineField::new("invoice_state"))
                     .readonly(),
             )
             .lines(

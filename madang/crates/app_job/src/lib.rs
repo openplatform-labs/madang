@@ -5,6 +5,7 @@
 
 mod axis;
 pub mod budget;
+pub mod claim;
 pub mod control;
 pub mod cost;
 pub mod demo;
@@ -57,6 +58,7 @@ pub fn register(b: &mut Builder) -> Res<()> {
     cost::register(b)?;
     overrun::register(b)?;
     control::register(b)?;
+    claim::register(b)?;
     b.seed(seed);
     Ok(())
 }
@@ -74,7 +76,7 @@ fn seed(tx: &mut Tx) -> Res<()> {
             ),
             (
                 OWNER,
-                "책임자인 프로젝트를 만들고 작업과 예산을 나누며, 그 약정과 실적을 봅니다.",
+                "책임자인 프로젝트를 만들고 작업과 예산을 나누며, 그 약정과 실적을 보고 기성을 청구합니다.",
             ),
             (
                 MANAGER,
