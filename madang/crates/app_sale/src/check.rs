@@ -33,7 +33,7 @@ pub fn invariants(tx: &mut Tx) -> Res<()> {
 pub fn gap(tx: &mut Tx, order: i64) -> Res<Dec> {
     let mut quantities = BTreeMap::new();
     for id in order::items(tx, order)? {
-        quantities.insert(id, tx.dec(line::MODEL, id, "invoiced")?);
+        quantities.insert(id, line::got(tx, id)?.invoiced);
     }
     let (mut invoiced, mut advances) = (Dec::ZERO, Dec::ZERO);
     for item in tx.search(entry::LINE, field("sale_order_id").eq(order))? {
@@ -103,9 +103,9 @@ fn check_invoicing(tx: &mut Tx, order: i64, id: i64) -> Res<()> {
         if tx.link(entry::LINE, item, "sale_order_id")? != Some(order) {
             return wrong(tx, order, "an invoice item belongs to another order");
         }
-        counted = counted.add(billing::quantity_of(tx, item, id)?)?;
+        counted = counted.add(billing::much_of(tx, item, id)?)?;
     }
-    let told = tx.dec(line::MODEL, id, "invoiced")?;
+    let told = line::got(tx, id)?.invoiced;
     if counted != told {
         return wrong(tx, order, &format!("{told} are invoiced, not {counted}"));
     }

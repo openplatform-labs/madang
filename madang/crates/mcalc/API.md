@@ -23,7 +23,14 @@ Document::of(lines: Vec<LineAmounts>) -> Res<Document>;  LineAmounts::neg(&self)
 
 pub struct Part { taxes: Vec<Tax>, amounts: LineAmounts }
 pub fn split(lines: &[Line], document: &Document, total: Dec, step: Dec) -> Res<Vec<Part>>
+
+pub fn price_of(line: &Line, step: Dec) -> Res<Dec>
+pub fn part_of(line: &Line, amount: Dec, step: Dec) -> Res<Line>
+pub fn counts_pieces(taxes: &[Tax]) -> bool
 ```
+
+금액으로 나누는 줄: `price_of`는 세금을 더하거나 빼기 전의 줄 금액이다. `part_of`는 그 가운데 `amount`만큼인 줄이다. 전부이면 적힌 그대로이고, 일부이면 수량 1(음수이면 −1)이다.
+`counts_pieces`는 세금 가운데 `Fixed`가 있는지다. 그런 줄은 금액으로 나눌 수 없다.
 
 세금 하나의 뜻:
 

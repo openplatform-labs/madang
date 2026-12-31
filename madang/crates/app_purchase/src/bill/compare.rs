@@ -32,6 +32,9 @@ pub(super) fn gaps(tx: &mut Tx, ids: &[i64]) -> Res<()> {
 }
 
 fn of_item(tx: &mut Tx, item: i64, line: i64) -> Res<Option<String>> {
+    if line::is_by_amount(tx, line)? {
+        return of_amount(tx, line);
+    }
     let (Some(from), Some(to)) = (
         tx.link(LINE, item, "unit_id")?,
         tx.link(line::MODEL, line, "unit_id")?,
@@ -53,6 +56,13 @@ fn of_item(tx: &mut Tx, item: i64, line: i64) -> Res<Option<String>> {
     // A price for another unit is rounded.
     if billed.sub(ordered)?.abs()? > Dec::from_raw(100)? {
         parts.push(format!("단가 {} → {}", ordered.shown(), billed.shown()));
+        // Nothing would be left to bill, though the vendor may only want a part of the money now.
+        if billed < ordered && tx.text(line::MODEL, line, "product_id.type")? != "goods" {
+            parts.push(
+                "나누어 청구받는 것이면 발주 품목의 '청구 기준'을 '금액으로' 바꾸십시오"
+                    .to_string(),
+            );
+        }
     }
     let all = tx.dec(line::MODEL, line, "billed")?;
     let (most, word) = match tx.text(line::MODEL, line, "basis")?.as_str() {
@@ -71,6 +81,21 @@ fn of_item(tx: &mut Tx, item: i64, line: i64) -> Res<Option<String>> {
     }
     let name = line::what(tx, line)?;
     Ok(Some(format!("{name}: {}", parts.join(", "))))
+}
+
+/// A part of the amount is no difference, only more than all of it.
+fn of_amount(tx: &mut Tx, line: i64) -> Res<Option<String>> {
+    let open = tx.dec(line::MODEL, line, "open_amount")?;
+    if !open.is_negative() {
+        return Ok(None);
+    }
+    let billed = tx.dec(line::MODEL, line, "billed_amount")?;
+    let name = line::what(tx, line)?;
+    Ok(Some(format!(
+        "{name}: 청구 금액이 주문한 것보다 많음: {} → {}",
+        billed.add(open)?.shown(),
+        billed.shown()
+    )))
 }
 
 fn net(price: Dec, discount: Dec) -> Res<Dec> {

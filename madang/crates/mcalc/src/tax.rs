@@ -1,11 +1,13 @@
 //! The tax engine that sales, purchases and invoices share.
 
+mod amount;
 mod amounts;
 mod document;
 mod line;
 mod settle;
 mod split;
 
+pub use amount::{counts_pieces, part_of, price_of};
 pub use amounts::{Document, LineAmounts, TaxShare};
 pub use document::compute;
 pub use split::{Part, split};

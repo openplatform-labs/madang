@@ -27,6 +27,10 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
                 .carried(),
         )
         .on_change(&[LINK], keep_link)
+        .constraint(
+            &[LINK, "currency_id", "purchase_line_id.basis"],
+            line::check_currency,
+        )
         .permit(USER, "r", field("move_id").allows(Access::Read))
         .done()?;
     b.extend(line::MODEL)
@@ -49,6 +53,8 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
                         "item_ids.purchase_line_id.billed",
                         "item_ids.purchase_line_id.received",
                         "item_ids.purchase_line_id.quantity",
+                        "item_ids.purchase_line_id.basis",
+                        "item_ids.purchase_line_id.open_amount",
                     ],
                 )
                 .reads(compare::READS),
@@ -130,7 +136,11 @@ pub(crate) fn let_go(tx: &mut Tx, lines: &[i64]) -> Res<()> {
                 "posted" => {
                     let line = tx.link(LINE, item, LINK)?.unwrap_or(0);
                     let unit = tx.link(LINE, item, "product_id.unit_id")?.unwrap_or(0);
-                    let quantity = line::billed(tx, item, unit)?;
+                    let quantity = if line::is_by_amount(tx, line)? {
+                        line::said(tx, item)?
+                    } else {
+                        line::billed(tx, item, unit)?
+                    };
                     match posted.iter_mut().find(|(own, _)| *own == line) {
                         Some((_, sum)) => *sum = sum.add(quantity)?,
                         None => posted.push((line, quantity)),

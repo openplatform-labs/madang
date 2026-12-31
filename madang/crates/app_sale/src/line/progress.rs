@@ -1,7 +1,7 @@
 //! How far a line has got. All of it follows from the deliveries and the invoices, so it is right however these came
 //! about.
 
-use super::{ITEM, MODEL};
+use super::{ITEM, MODEL, is_by_amount};
 use crate::{billing, order};
 use app_base::unit;
 use app_stock::plan::Trips;
@@ -59,6 +59,7 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
             invoiced,
             &[
                 "unit_id",
+                "invoice_rule",
                 "item_ids.quantity",
                 "item_ids.unit_id",
                 "item_ids.state",
@@ -173,8 +174,10 @@ pub(crate) fn in_unit(tx: &mut Tx, quantity: Dec, from: i64, to: i64, mode: Roun
 fn invoiced(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     for id in ids {
         let mut sum = Dec::ZERO;
-        for item in tx.links(MODEL, *id, "item_ids")? {
-            sum = sum.add(billing::quantity_of(tx, item, *id)?)?;
+        if !is_by_amount(tx, *id)? {
+            for item in tx.links(MODEL, *id, "item_ids")? {
+                sum = sum.add(billing::quantity_of(tx, item, *id)?)?;
+            }
         }
         tx.assign(MODEL, *id, "invoiced", sum)?;
     }
@@ -184,13 +187,17 @@ fn invoiced(tx: &mut Tx, ids: &[i64]) -> Res<()> {
 fn keep_refunds_below(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     for id in ids {
         if tx.dec(MODEL, *id, "invoiced")?.is_negative() {
-            let what = billing::title(tx, *id)?;
-            return Err(Error::Invalid(format!(
-                "'{what}'은(는) 청구한 것보다 많이 환불하게 됩니다. 환불을 먼저 고치거나 취소하십시오."
-            )));
+            return Err(too_much_back(tx, *id)?);
         }
     }
     Ok(())
+}
+
+pub(super) fn too_much_back(tx: &mut Tx, id: i64) -> Res<Error> {
+    let what = billing::title(tx, id)?;
+    Ok(Error::Invalid(format!(
+        "'{what}'은(는) 청구한 것보다 많이 환불하게 됩니다. 환불을 먼저 고치거나 취소하십시오."
+    )))
 }
 
 /// What has come back is not sent again, so nobody will pay for it.
@@ -216,7 +223,11 @@ fn to_invoice(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         let is_order = tx.text(MODEL, *id, "state")? == order::CONFIRMED;
         let is_item = tx.text(MODEL, *id, "kind")? == ITEM;
         let mut open = Dec::ZERO;
-        if is_order && is_item && !tx.flag(MODEL, *id, "order_id.is_closed")? {
+        if is_order
+            && is_item
+            && !is_by_amount(tx, *id)?
+            && !tx.flag(MODEL, *id, "order_id.is_closed")?
+        {
             let by = if tx.text(MODEL, *id, "invoice_rule")? == "ordered" {
                 "quantity"
             } else {

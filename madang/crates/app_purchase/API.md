@@ -59,10 +59,14 @@ use app_purchase::order::steps;
 ### 발주 품목 `line::MODEL` = `purchase.order.line`
 
 - 적는 것: `order_id`, `sequence`, `kind`(`item`, `section`, `note`), `product_id`, `name`, `quantity`, `unit_id`, `unit_price`, `discount`, `tax_ids`
-- 계산: `untaxed`, `tax`, `total`, `book_untaxed`(회사 통화), `needed`(상품 단위 수량), `basis`(청구 기준, 줄을 만들 때 상품에서 온다),
+- 계산: `untaxed`, `tax`, `total`, `book_untaxed`(회사 통화), `needed`(상품 단위 수량), `basis`(청구 기준 `received`, `ordered`, `amount`. 줄을 만들 때 상품에서 오고 고칠 수 있다),
   `list_price`, `list_discount`, `delay_days`(공급처가 말한 값)
 - 진행: `received`(받은 것에서 반품을 뺀 것), `to_receive`, `billed`(취소하지 않은 청구서에서 환불을 뺀 것, 초안도 센다. 0보다 작아질 수 없다), `to_bill`. 모두 줄의
   단위다. 발주의 `to_bill`은 금액이고 품목의 `to_bill`은 수량이다. `owed`는 `to_bill`을 상품 단위로 적은 것이고 나머지가 없어서 0인지 볼 때 쓴다. `awaited`는 이 품목이 아직 덜 왔을 때의 입고 예정일이다.
+- **금액으로 청구받기**(`basis`가 `amount`): 외주처럼 나누어 청구받는 서비스에 쓴다. `billed_amount`와 `open_amount`가 청구받은 금액과 남은 금액이고(단가처럼 세금을 더하기
+  전, 발주 통화), 둘의 합은 언제나 줄의 금액이다. 청구서 줄의 수량은 보지 않는다. 이 줄의 `billed`, `to_bill`, `owed`는 0이고, 다른 줄에서는 금액 둘이 0이다. 물품과 개수마다 붙는
+  세금에는 쓰지 못하고, 청구서의 통화는 발주와 같아야 한다. 발주한 뒤나 청구서가 생긴 뒤에도 `amount`로 바꿀 수 있다. 거꾸로는 청구서가 없을 때만 된다.
+  행동 `bill`의 창은 이 줄마다 이번 금액을 묻고(`parts`: 줄과 `amount`), 이런 발주를 다른 발주와 함께 적는 것은 거절한다. `bill::create`는 묻지 않고 남은 금액을 모두 적는다.
 - 발주에서 저장해 둔 것: `state`, `partner_id`, `ordered_date`, `expected`, `warehouse_id`, `company_id`. 품목으로 바로 찾고 묶을 수 있다.
 - 단가는 공급처 가격이 달라질 때만 다시 채운다. 사람이 고친 단가는 수량을 바꿔도 같은 가격 구간이면 남는다. 마지막으로 채운 가격은
   `taken_terms`에 적어 둔다.
@@ -72,13 +76,13 @@ use app_purchase::order::steps;
 | 모델 | 필드 |
 |---|---|
 | `res.company` | `purchase_limit` 발주 승인 한도. 이 금액을 넘으면 승인이 필요하고 0이면 필요 없다 |
-| `product.template` | `purchase_basis` 매입 청구 기준: `received`(기본), `ordered`. 서비스는 언제나 주문한 만큼이다 |
+| `product.template` | `purchase_basis` 매입 청구 기준: `received`(기본), `ordered`, `amount`(서비스만). 서비스는 `amount`가 아니면 언제나 주문한 만큼이다 |
 | `product.product` | `purchase_line_ids`, 행동 `show_purchases` |
 | `res.partner` | `purchase_currency_id` 매입 통화, `purchase_ids`, `open_purchases`(진행 중인 금액), 행동 `show_purchases`. 발주하면 `is_vendor`가 켜진다 |
 | `stock.transfer`, `stock.move` | `purchase_id`, `purchase_line_id`(`receipt::LINK`) |
 | `stock.reorder` | `planned`를 채운다. `vendor_id`, 행동 `order`(규칙을 읽을 수 있는 구매 담당이면 된다) |
 | `account.move` | `purchase_id`(첫 발주), `purchase_gaps`(발주와 다른 점, 글), `gap_bill_id`, `gap_entry_ids`, 행동 `take_orders` |
-| `account.move.line` | `purchase_line_id`(`bill::LINK`). 환불로 따라가고, 발주에서 만든 환불도 `refund_of`로 청구서의 품목을 가리킨다. `gap_line_id`, `clears_receipt`(계정이 미착 정산인가. 계정과 함께 정해진다) |
+| `account.move.line` | `purchase_line_id`(`bill::LINK`). 환불로 따라가고, 발주에서 만든 환불도 `refund_of`로 청구서의 품목을 가리킨다(금액으로 청구받는 줄은 빼고). `gap_line_id`, `clears_receipt`(계정이 미착 정산인가. 계정과 함께 정해진다) |
 | `stock.value` | `transit_id` 입고가 적힌 미착 정산 계정 |
 
 ## 함수

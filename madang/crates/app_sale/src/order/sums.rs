@@ -7,7 +7,7 @@ use app_account::{entry, settings, tax};
 use app_base::currency;
 use app_crm::MANAGER;
 use mbase::{Dec, Res};
-use mcalc::tax::{Document, Line, Rounding, Tax, compute};
+use mcalc::tax::{Document, Line, Rounding, Tax, compute, part_of};
 use mkernel::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -139,6 +139,9 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
                 "line_ids.invoiced",
                 "line_ids.expected",
                 "line_ids.to_invoice",
+                "line_ids.invoice_rule",
+                "line_ids.invoiced_amount",
+                "line_ids.open_amount",
                 "line_ids.total",
             ],
             &[
@@ -146,6 +149,7 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
                 "line_ids.discount",
                 "line_ids.tax_ids",
                 "line_ids.sequence",
+                "line_ids.currency_id",
                 "currency_id",
                 "company_id",
                 currency::MODEL,
@@ -161,6 +165,19 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
 pub(crate) struct Priced {
     pub id: i64,
     pub calc: Line,
+}
+
+impl Priced {
+    /// The line for so much of it: a quantity, or money if it is invoiced by its amount.
+    pub fn part(&self, tx: &mut Tx, much: Dec, step: Dec) -> Res<Line> {
+        if !much.is_zero() && line::is_by_amount(tx, self.id)? {
+            return part_of(&self.calc, much, step);
+        }
+        Ok(Line {
+            quantity: much,
+            ..self.calc.clone()
+        })
+    }
 }
 
 /// The items of an order that have amounts, in their order.
@@ -210,19 +227,16 @@ pub(crate) fn document(tx: &mut Tx, order: i64) -> Res<Option<(Vec<Priced>, Docu
     Ok(Some((lines, document)))
 }
 
-/// What the order would come to with other quantities, such as those that are invoiced. Lines that `quantities` doesn't
-/// name have none.
+/// What the order would come to with other quantities, such as those that are invoiced. For lines that are invoiced by
+/// their amount it is money instead. Lines that `quantities` doesn't name have none.
 pub fn value_of(tx: &mut Tx, order: i64, quantities: &BTreeMap<i64, Dec>) -> Res<Dec> {
     let Some((rounding, step)) = rounding(tx, order)? else {
         return Ok(Dec::ZERO);
     };
     let mut lines = Vec::new();
     for line in priced(tx, order)? {
-        let quantity = quantities.get(&line.id).copied().unwrap_or(Dec::ZERO);
-        lines.push(Line {
-            quantity,
-            ..line.calc
-        });
+        let much = quantities.get(&line.id).copied().unwrap_or(Dec::ZERO);
+        lines.push(line.part(tx, much, step)?);
     }
     Ok(compute(&lines, rounding, step)?.total)
 }
@@ -231,7 +245,7 @@ pub fn value_of(tx: &mut Tx, order: i64, quantities: &BTreeMap<i64, Dec>) -> Res
 pub fn goal(tx: &mut Tx, order: i64) -> Res<Dec> {
     let mut quantities = BTreeMap::new();
     for id in items(tx, order)? {
-        quantities.insert(id, tx.dec(line::MODEL, id, "expected")?);
+        quantities.insert(id, line::got(tx, id)?.whole);
     }
     value_of(tx, order, &quantities)
 }
@@ -381,11 +395,14 @@ fn invoicing(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         let (mut is_due, mut is_over, mut is_complete) = (false, false, true);
         let mut has_items = false;
         for line in items(tx, *id)? {
-            let invoiced = tx.dec(line::MODEL, line, "invoiced")?;
-            let more = tx.dec(line::MODEL, line, "to_invoice")?;
+            let line::Got {
+                invoiced,
+                open: more,
+                whole,
+            } = line::got(tx, line)?;
             is_due |= more.is_positive();
             is_over |= more.is_negative();
-            is_complete &= invoiced >= tx.dec(line::MODEL, line, "expected")?;
+            is_complete &= invoiced >= whole;
             has_items |= tx.dec(line::MODEL, line, "quantity")?.is_positive();
             now.insert(line, invoiced);
             after.insert(line, invoiced.add(more)?);

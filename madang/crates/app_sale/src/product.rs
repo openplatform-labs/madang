@@ -16,8 +16,9 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
                 .compute(usual_rule, &["type"])
                 .stored()
                 .editable()
-                .help("출고한 수량은 나간 만큼, 주문한 수량은 확정하면 바로 청구할 수 있습니다."),
+                .help("출고한 수량은 나간 만큼, 주문한 수량은 확정하면 바로 청구할 수 있습니다. 금액으로는 여러 번에 나누어 청구하는 서비스에 씁니다."),
         )
+        .constraint(&["type", "invoice_rule"], check_rule)
         .done()?;
     b.extend(MODEL)
         .field(
@@ -40,6 +41,19 @@ fn usual_rule(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         let is_service = tx.text(TEMPLATE, *id, "type")? == "service";
         let rule = if is_service { "ordered" } else { "delivered" };
         tx.assign(TEMPLATE, *id, "invoice_rule", rule)?;
+    }
+    Ok(())
+}
+
+fn check_rule(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    for id in ids {
+        if tx.text(TEMPLATE, *id, "type")? == "goods"
+            && tx.text(TEMPLATE, *id, "invoice_rule")? == line::BY_AMOUNT
+        {
+            return Err(crate::refuse(
+                "물품의 '청구 기준'은 '금액으로'일 수 없습니다. 서비스에만 씁니다.",
+            ));
+        }
     }
     Ok(())
 }

@@ -1,12 +1,14 @@
 //! Drafts of bills from orders.
 
 use super::LINK;
+use super::take::typed;
 use crate::line::{self, exact, progress};
 use crate::{gap, must, order, refuse, work};
 use app_account::entry::{self, Kind, LINE};
 use app_account::invoice;
 use app_base::{product, unit};
 use mbase::{Date, Dec, Res, Round};
+use mcalc::money;
 use mkernel::*;
 use std::collections::BTreeMap;
 
@@ -28,6 +30,19 @@ pub fn create(
     what: What,
     date: Option<Date>,
     reference: &str,
+) -> Res<Vec<i64>> {
+    create_parts(tx, orders, what, date, reference, &BTreeMap::new())
+}
+
+/// The same with the amounts for lines that are billed by their amount. All that is open goes on the bill for a line that
+/// is not named.
+fn create_parts(
+    tx: &mut Tx,
+    orders: &[i64],
+    what: What,
+    date: Option<Date>,
+    reference: &str,
+    parts: &BTreeMap<i64, Dec>,
 ) -> Res<Vec<i64>> {
     work(tx, |tx| {
         let mut groups: BTreeMap<(i64, i64, i64), Vec<i64>> = BTreeMap::new();
@@ -54,7 +69,7 @@ pub fn create(
             if let Some(term) = common_term(tx, &orders)? {
                 vals.put("term_id", term);
             }
-            made.extend(tx.in_company(Some(company), |tx| draft(tx, &orders, what, vals))?);
+            made.extend(tx.in_company(Some(company), |tx| draft(tx, &orders, what, vals, parts))?);
         }
         for bill in &made {
             let items = tx.links(entry::MODEL, *bill, "item_ids")?;
@@ -82,12 +97,28 @@ fn common_term(tx: &mut Tx, orders: &[i64]) -> Res<Option<i64>> {
     })
 }
 
-fn draft(tx: &mut Tx, orders: &[i64], what: What, vals: Vals) -> Res<Option<i64>> {
+fn draft(
+    tx: &mut Tx,
+    orders: &[i64],
+    what: What,
+    vals: Vals,
+    parts: &BTreeMap<i64, Dec>,
+) -> Res<Option<i64>> {
     let mut items = Vec::new();
     let mut names = Vec::new();
     for order in orders {
         let mut own = Vec::new();
         for line in order::lines_of(tx, *order)? {
+            if line::is_by_amount(tx, line)? {
+                let amount = match parts.get(&line) {
+                    Some(amount) => *amount,
+                    None => tx.dec(line::MODEL, line, "open_amount")?,
+                };
+                if !amount.is_zero() {
+                    own.push(part(tx, line, amount)?);
+                }
+                continue;
+            }
             let quantity = open(tx, line, what)?;
             for (source, quantity) in sources(tx, line, quantity)? {
                 own.push(item(tx, line, quantity)?.set("refund_of", source));
@@ -179,6 +210,22 @@ pub(super) fn item(tx: &mut Tx, line: i64, quantity: Dec) -> Res<Vals> {
     })
 }
 
+/// An item for so much money of a line that is billed by its amount. It names no item that it refunds: a part of an amount
+/// is none of a quantity.
+pub(super) fn part(tx: &mut Tx, line: i64, amount: Dec) -> Res<Vals> {
+    let own = line::share(tx, line, amount)?;
+    Ok(vals! {
+        LINK => line,
+        "product_id" => tx.link(line::MODEL, line, "product_id")?,
+        "name" => tx.text(line::MODEL, line, "name")?,
+        "quantity" => own.quantity,
+        "unit_id" => tx.link(line::MODEL, line, "unit_id")?,
+        "unit_price" => own.unit_price,
+        "discount" => own.discount,
+        "tax_ids" => tx.links(line::MODEL, line, "tax_ids")?,
+    })
+}
+
 /// Before the goods are here, only a bill for all that was ordered makes sense.
 pub(crate) fn prefill(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Vals> {
     let mut is_owed = false;
@@ -186,7 +233,51 @@ pub(crate) fn prefill(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Vals> {
         let state = tx.text(order::MODEL, *id, "invoice_state")?;
         is_owed = is_owed || matches!(state.as_str(), "to_bill" | "refund");
     }
-    Ok(vals! { "date" => tx.today(), "ahead" => !is_owed })
+    let mut rows = Vec::new();
+    for line in open_parts(tx, ids)? {
+        let open = tx.dec(line::MODEL, line, "open_amount")?;
+        let name = line::what(tx, line)?;
+        rows.push(Cmd::Create(vals! {
+            "id" => line,
+            "line" => format!("{name} (남은 {})", open.grouped(money::digits(open))),
+            "amount" => open,
+        }));
+    }
+    Ok(vals! { "date" => tx.today(), "ahead" => !is_owed, "parts" => rows })
+}
+
+/// The lines of these orders that have an amount left to be billed.
+fn open_parts(tx: &mut Tx, orders: &[i64]) -> Res<Vec<i64>> {
+    let mut found = Vec::new();
+    for order in orders {
+        for line in order::lines_of(tx, *order)? {
+            if !tx.dec(line::MODEL, line, "open_amount")?.is_zero() {
+                found.push(line);
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// What the dialog says of the lines that are billed by their amount.
+fn told_parts(tx: &mut Tx, orders: &[i64], args: &Vals) -> Res<BTreeMap<i64, Dec>> {
+    let open = open_parts(tx, orders)?;
+    if orders.len() > 1 && !open.is_empty() {
+        return Err(refuse(
+            "금액으로 청구받는 품목이 있는 발주는 하나씩 청구서를 적으십시오. 이번 금액을 적어야 합니다.",
+        ));
+    }
+    let mut parts = BTreeMap::new();
+    for row in args.rows("parts") {
+        let line = row.int("id")?;
+        if !open.contains(&line) {
+            return Err(refuse(
+                "그 사이에 바뀐 품목이 있습니다. 창을 닫고 다시 열어 주십시오.",
+            ));
+        }
+        parts.insert(line, typed(&row, "amount")?);
+    }
+    Ok(parts)
 }
 
 pub(crate) fn bill_action(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
@@ -201,7 +292,8 @@ pub(crate) fn bill_action(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome>
         What::Owed
     };
     let date = args.date("date").ok();
-    let made = create(tx, ids, what, date, &args.text("ref"))?;
+    let parts = told_parts(tx, ids, args)?;
+    let made = create_parts(tx, ids, what, date, &args.text("ref"), &parts)?;
     if !tx.has_group(app_account::USER)? {
         tx.notice("초안을 만들었습니다. 회계에서 전기하면 확정됩니다.");
     }

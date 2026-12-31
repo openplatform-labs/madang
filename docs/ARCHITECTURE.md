@@ -175,6 +175,6 @@ JSON Schema는 `web/src/catalog.json`이고 `web/tools/`의 정의에서 만든�
 | Rattle 실제 컴파일 | x86-64 Linux 서버에서 모든 crate의 시험과 실행 파일을 증명 없이 컴파일하고, 그 실행 파일로 같은 종단 시험 (`tools/rattle-remote.sh`) |
 | 증명 | `ledger_core`의 함수 다섯 개만. 표준 라이브러리의 계약을 믿고, 라이브러리와 나머지 crate는 증명하지 않는다 |
 | A2UI 메시지 | 공식 JSON Schema + 우리 catalog로 Ajv 검증 |
-| 화면 | headless Chrome으로 업무 흐름 여덟 가지를 처음부터 끝까지 실행(`web/test/e2e-flow.mjs`) |
+| 화면 | headless Chrome으로 업무 흐름 열 가지를 처음부터 끝까지 실행(`web/test/e2e-flow.mjs`) |
 
 문서와 보고에서 구분해 쓴다: "rustc 시험 통과", "Rattle 프런트엔드 통과", "Rattle 컴파일됨", "증명됨"은 서로 다른 말이다.

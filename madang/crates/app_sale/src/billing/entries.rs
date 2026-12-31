@@ -170,15 +170,30 @@ fn keep_deposit(tx: &mut Tx, ids: &[i64]) -> Res<()> {
 /// A figure of an invoice item as the order sees it: nothing if the document is cancelled, and the other way round if
 /// it is a refund.
 pub(crate) fn signed(tx: &mut Tx, item: i64, name: &str) -> Res<Dec> {
+    let figure = tx.dec(entry::LINE, item, name)?;
+    as_seen(tx, item, figure)
+}
+
+/// The same for a figure that is known already.
+pub(crate) fn as_seen(tx: &mut Tx, item: i64, figure: Dec) -> Res<Dec> {
     if tx.text(entry::LINE, item, "state")? == "cancelled" {
         return Ok(Dec::ZERO);
     }
-    let figure = tx.dec(entry::LINE, item, name)?;
     let kind = tx.text(entry::LINE, item, "move_kind")?;
     match Kind::from_code(&kind) {
         Some(kind) if kind.is_refund() => figure.neg(),
         Some(_) => Ok(figure),
         None => Err(Error::Bug(format!("an item is on a {kind:?}"))),
+    }
+}
+
+/// How much of a line of the order an item invoices: money if the line is invoiced by its amount, and otherwise a
+/// quantity.
+pub(crate) fn much_of(tx: &mut Tx, item: i64, line: i64) -> Res<Dec> {
+    if line::is_by_amount(tx, line)? {
+        line::said(tx, item)
+    } else {
+        quantity_of(tx, item, line)
     }
 }
 

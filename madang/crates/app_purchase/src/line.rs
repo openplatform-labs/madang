@@ -2,10 +2,12 @@
 
 mod amounts;
 mod guards;
+mod parts;
 mod price;
 mod progress;
 
 pub(crate) use amounts::{TO_BILL, still_to_bill};
+pub(crate) use parts::{BY_AMOUNT, check_currency, is_by_amount, said, share};
 pub(crate) use price::what;
 pub(crate) use progress::{billed, exact, progress};
 
@@ -19,7 +21,12 @@ use mkernel::*;
 pub const MODEL: &str = "purchase.order.line";
 
 const KINDS: [(&str, &str); 3] = [("item", "품목"), ("section", "제목"), ("note", "메모")];
-const BASES: [(&str, &str); 2] = [("received", "받은 만큼"), ("ordered", "주문한 만큼")];
+/// When the vendor may bill, which the product says too.
+pub(crate) const BASES: [(&str, &str); 3] = [
+    ("received", "받은 만큼"),
+    ("ordered", "주문한 만큼"),
+    (BY_AMOUNT, "금액으로"),
+];
 
 pub(crate) fn register(b: &mut Builder) -> Res<()> {
     let model = b.model(MODEL, "발주 품목");
@@ -51,9 +58,11 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
             ],
             guards::check_size,
         )
+        .constraint(&["basis", "product_id", "tax_ids"], parts::check_basis)
         .on_create(guards::added)
         .on_change(&["order_id"], guards::keep_order)
         .on_change(&["product_id", "unit_id", "kind"], guards::keep_product)
+        .on_change(&["basis"], parts::keep_basis)
         .on_change(&["quantity"], guards::follow_quantity)
         .on_change(&["unit_price", "discount", "tax_ids"], guards::follow_price)
         .on_delete(guards::keep_ordered)
@@ -108,7 +117,10 @@ fn item(model: ModelBuilder<'_>) -> ModelBuilder<'_> {
                 .compute(progress::basis, &["product_id"])
                 .reads(&["product_id.type", "product_id.purchase_basis"])
                 .stored()
-                .editable(),
+                .editable()
+                .help(
+                    "'금액으로'는 외주처럼 한 일을 여러 번에 나누어 금액으로 청구받는 서비스에 씁니다.",
+                ),
         )
         .field(
             "needed",
@@ -275,6 +287,38 @@ pub(crate) fn register_progress(b: &mut Builder) -> Res<()> {
             ],
         )
         .constraint(&["billed"], progress::keep_refunds_below)
+        .field(
+            "billed_amount",
+            money("청구받은 금액", "currency_id").stored().help(
+                "금액으로 청구받는 품목에만 있습니다. 단가처럼 세금을 더하기 전이고, 초안도 셉니다.",
+            ),
+        )
+        .field(
+            "open_amount",
+            money("청구받을 금액", "currency_id")
+                .stored()
+                .help("금액으로 청구받는 품목에서 아직 청구서가 없는 금액입니다."),
+        )
+        .compute_reading(
+            &["billed_amount", "open_amount"],
+            parts::fill,
+            &[
+                "basis",
+                "state",
+                "quantity",
+                "unit_price",
+                "discount",
+                "currency_id",
+                "bill_item_ids.kind",
+                "bill_item_ids.quantity",
+                "bill_item_ids.unit_price",
+                "bill_item_ids.discount",
+                "bill_item_ids.item_of.state",
+                "bill_item_ids.item_of.kind",
+            ],
+            &["bill_item_ids.currency_id", currency::MODEL],
+        )
+        .constraint(&["billed_amount"], parts::keep_refunds_below)
         .field(
             "awaited",
             date("입고 예정일")

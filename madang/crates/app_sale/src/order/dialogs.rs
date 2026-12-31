@@ -3,6 +3,7 @@
 use super::{MODEL, items};
 use crate::{billing, line, one};
 use mbase::Res;
+use mcalc::money;
 use mkernel::*;
 use mui::*;
 
@@ -73,8 +74,18 @@ pub(super) fn screens(s: &mut Screens) {
     };
     s.dialog(
         DialogView::new(SOME, "일부만 청구합니다", MODEL)
-            .note("청구할 수 있는 만큼 적어 두었습니다. 이번에 뺄 품목은 0으로 하십시오.")
-            .param(table("품목", "이번에 청구"))
+            .note("청구할 수 있는 만큼 적어 두었습니다. 이번에 뺄 품목은 0으로 하십시오. 금액은 단가처럼 세금을 더하기 전입니다.")
+            .param(Param::table(
+                "lines",
+                "품목",
+                vec![
+                    Param::text("product", "품목"),
+                    Param::number("quantity", "이번에 청구", 4)
+                        .when(field("line_ids.to_invoice").gt(0)),
+                    Param::number("amount", "이번 금액", 6)
+                        .when(field("line_ids.open_amount").gt(0)),
+                ],
+            ))
             .param(
                 Param::check("takes_deposits", "선급금 빼기")
                     .when(field("deposit_ids").is_set())
@@ -106,6 +117,14 @@ fn open_lines(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Vals> {
     let mut rows = Vec::new();
     for (own, open) in billing::due(tx, id)?.wants {
         let name = tx.text(line::MODEL, own, "product_id.full_name")?;
+        if line::is_by_amount(tx, own)? {
+            rows.push(Cmd::Create(vals! {
+                "id" => own,
+                "product" => format!("{name} (남은 {})", open.grouped(money::digits(open))),
+                "amount" => open,
+            }));
+            continue;
+        }
         let unit = tx.link_label(line::MODEL, own, "unit_id")?;
         rows.push(Cmd::Create(vals! {
             "id" => own,

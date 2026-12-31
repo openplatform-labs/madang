@@ -195,8 +195,12 @@ pub(super) fn invoice_state(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         let mut is_owed = false;
         let mut is_billed = false;
         for own in lines_of(tx, *id)? {
-            is_owed = is_owed || !tx.dec(line::MODEL, own, "owed")?.is_zero();
-            is_billed = is_billed || !tx.dec(line::MODEL, own, "billed")?.is_zero();
+            for name in ["owed", "open_amount"] {
+                is_owed = is_owed || !tx.dec(line::MODEL, own, name)?.is_zero();
+            }
+            for name in ["billed", "billed_amount"] {
+                is_billed = is_billed || !tx.dec(line::MODEL, own, name)?.is_zero();
+            }
         }
         let is_coming = matches!(
             tx.text(MODEL, *id, "receipt_state")?.as_str(),

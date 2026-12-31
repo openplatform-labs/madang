@@ -101,6 +101,7 @@ pub(super) fn screens(s: &mut Screens) {
                     .columns(&["unit_id", "unit_price"])
                     .column(LineField::new("discount").narrow().hide_zero())
                     .columns(&["tax_ids"])
+                    .column(LineField::new("invoice_rule").narrow().internal())
                     .column(LineField::new("margin").internal().groups(&[MANAGER]))
                     // Headings show the sum of the last column.
                     .columns(&["untaxed"])
@@ -126,6 +127,8 @@ pub(super) fn screens(s: &mut Screens) {
                     .column(LineField::new("planned").hide_zero())
                     .column(LineField::new("invoiced").hide_zero())
                     .column(LineField::new("to_invoice").hide_zero())
+                    .column(LineField::new("invoiced_amount").hide_zero())
+                    .column(LineField::new("open_amount").hide_zero())
                     .readonly(),
             )
             .lines(

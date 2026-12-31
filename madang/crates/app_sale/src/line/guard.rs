@@ -1,6 +1,6 @@
 //! What must not change about a line any more, and what follows from a change of an order that runs already.
 
-use super::{ITEM, MODEL, price};
+use super::{ITEM, MODEL, is_by_amount, price};
 use crate::{delivery, order, refuse};
 use app_account::entry;
 use app_base::{limit, unit};
@@ -54,10 +54,8 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
             check_order,
         )
         .on_change(&["unit_price", "discount"], keep_typed)
-        .on_change(
-            &["product_id", "unit_id", "unit_price", "discount", "tax_ids"],
-            keep_invoiced,
-        )
+        .on_change(&["product_id", "unit_id", "tax_ids"], keep_invoiced)
+        .on_change(&["unit_price", "discount"], keep_invoiced_price)
         .on_change(&["product_id"], check_used)
         .on_change(&["product_id", "unit_id"], keep_sent)
         .on_change(&["product_id", "quantity", "unit_id"], deliver)
@@ -191,6 +189,17 @@ fn keep_typed(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         price::typed(tx, *id)?;
     }
     Ok(())
+}
+
+/// A contract over an amount may grow or shrink while it is invoiced.
+fn keep_invoiced_price(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    let mut counted = Vec::new();
+    for id in ids {
+        if !is_by_amount(tx, *id)? {
+            counted.push(*id);
+        }
+    }
+    keep_invoiced(tx, &counted)
 }
 
 /// The invoices of an order come to its total only if the price is the same on all of them.

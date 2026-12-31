@@ -5,6 +5,8 @@ mod agreed;
 #[cfg(test)]
 mod agreement;
 #[cfg(test)]
+mod amounts;
+#[cfg(test)]
 mod bills;
 #[cfg(test)]
 mod chance;

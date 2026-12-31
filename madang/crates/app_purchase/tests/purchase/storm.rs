@@ -48,6 +48,10 @@ impl Storm {
         products.push(tx.create(PRODUCT, vals)?);
         let vals = vals! { "name" => "인쇄", "type" => "service", "cost" => 5000 };
         products.push(tx.create(PRODUCT, vals)?);
+        let vals = vals! {
+            "name" => "외주", "type" => "service", "purchase_basis" => "amount", "cost" => 765432,
+        };
+        products.push(tx.create(PRODUCT, vals)?);
         let vals = vals! { "name" => "상자", "purchase_basis" => "ordered", "cost" => 210 };
         products.push(tx.create(PRODUCT, vals)?);
         for product in products.iter().take(3) {
@@ -327,7 +331,11 @@ impl Storm {
         let Some(line) = self.any(tx, LINE, given)? else {
             return Ok("nothing");
         };
-        match self.chance.below(4) {
+        match self.chance.below(5) {
+            4 => {
+                let basis = ["amount", "ordered"][self.chance.below(2)];
+                tx.set(LINE, line, "basis", basis)?;
+            }
             0 => {
                 let price = self.price()?;
                 tx.set(LINE, line, "unit_price", price)?;
@@ -477,6 +485,13 @@ impl Storm {
         let bill = invoice::create(tx, entry::Kind::PurchaseBill, vals, Vec::new())?;
         let mut rows = Vec::new();
         for line in lines(tx, order)? {
+            let open = tx.dec(LINE, line, "open_amount")?;
+            if open.is_positive() {
+                let step = tx.dec(LINE, line, "currency_id.rounding")?;
+                let part = open.mul_div(self.number(100).add(Dec::ONE)?, Dec::from(100))?;
+                let part = part.round_step(step, mbase::Round::Down)?;
+                rows.push(Cmd::Create(vals! { "id" => line, "amount" => part }));
+            }
             let quantity = tx.dec(LINE, line, "to_bill")?.round_digits(4)?;
             if quantity.is_positive() {
                 rows.push(Cmd::Create(vals! { "id" => line, "quantity" => quantity }));

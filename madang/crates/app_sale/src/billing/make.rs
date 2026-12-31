@@ -4,7 +4,7 @@ use super::share::{self, Row, Share};
 use crate::{line, must, order, refuse};
 use app_account::entry::Kind;
 use app_account::invoice;
-use mbase::{Dec, Error, Res};
+use mbase::{Dec, Error, Res, Round};
 use mcalc::tax::{Document, Line, compute};
 use mkernel::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -13,7 +13,8 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Debug, Clone)]
 pub struct Bill {
     pub order: i64,
-    /// Lines with quantities in their own unit. Less than nothing is refunded.
+    /// Lines with quantities in their own unit, or with money before taxes if they are invoiced by their amount. Less
+    /// than nothing is refunded.
     pub wants: Vec<(i64, Dec)>,
     /// Takes the down payments off as far as this invoice goes. Without it they are taken off when they have to be.
     pub takes_deposits: bool,
@@ -23,7 +24,7 @@ pub struct Bill {
 pub fn due(tx: &mut Tx, order: i64) -> Res<Bill> {
     let mut wants = Vec::new();
     for id in order::items(tx, order)? {
-        let open = tx.dec(line::MODEL, id, "to_invoice")?;
+        let open = line::got(tx, id)?.open;
         if !open.is_zero() {
             wants.push((id, open));
         }
@@ -90,7 +91,17 @@ fn check(tx: &mut Tx, bill: &Bill) -> Res<()> {
         if tx.link(line::MODEL, *id, "order_id")? != Some(bill.order) {
             return Err(refuse("다른 주문의 품목입니다."));
         }
-        let open = tx.dec(line::MODEL, *id, "to_invoice")?;
+        let open = line::got(tx, *id)?.open;
+        if line::is_by_amount(tx, *id)? {
+            let step = order::rounding(tx, bill.order)?.map_or(Dec::ONE, |(_, step)| step);
+            if quantity.round_step(step, Round::HalfUp)? != *quantity {
+                return Err(Error::Invalid(format!(
+                    "'{}'의 금액은 {} 단위로 적어 주십시오.",
+                    share::title(tx, *id)?,
+                    step.shown()
+                )));
+            }
+        }
         let (least, most) = (open.min(Dec::ZERO), open.max(Dec::ZERO));
         if *quantity < least || *quantity > most {
             return Err(Error::Invalid(format!(

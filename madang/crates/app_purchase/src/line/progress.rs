@@ -1,7 +1,7 @@
 //! How much of a line has come and is billed. All of it is counted in the unit of the product and only then told in that
 //! of the line, so that nothing is lost on the way.
 
-use super::{MODEL, is_goods};
+use super::{BY_AMOUNT, MODEL, is_by_amount, is_goods};
 use crate::must;
 use app_account::entry::{self, LINE};
 use app_base::{product, unit};
@@ -27,6 +27,8 @@ pub(super) fn basis(tx: &mut Tx, ids: &[i64]) -> Res<()> {
             Value::Null
         } else if is_goods(tx, *id)? {
             Value::from(tx.text(MODEL, *id, "product_id.purchase_basis")?.as_str())
+        } else if tx.text(MODEL, *id, "product_id.purchase_basis")? == BY_AMOUNT {
+            Value::from(BY_AMOUNT)
         } else {
             Value::from("ordered")
         };
@@ -70,6 +72,7 @@ pub(crate) fn exact(tx: &mut Tx, quantity: Dec, from: i64, to: i64) -> Res<Dec> 
     mcalc::unit::convert(quantity, &from, &to, Dec::from_raw(1)?, Round::HalfUp)
 }
 
+/// Nothing for a line that is billed by its amount.
 pub(crate) fn progress(tx: &mut Tx, id: i64) -> Res<Progress> {
     let mut found = Progress {
         received: Dec::ZERO,
@@ -80,6 +83,9 @@ pub(crate) fn progress(tx: &mut Tx, id: i64) -> Res<Progress> {
     let Some(own) = own_unit(tx, id)? else {
         return Ok(found);
     };
+    if is_by_amount(tx, id)? {
+        return Ok(found);
+    }
     for item in tx.links(MODEL, id, "move_ids")? {
         let is_in = tx.text(moves::MODEL, item, "source_id.kind")? == "supplier";
         let is_out = tx.text(moves::MODEL, item, "target_id.kind")? == "supplier";
@@ -116,20 +122,28 @@ pub(crate) fn progress(tx: &mut Tx, id: i64) -> Res<Progress> {
 
 /// What an item of a bill says in this unit. A refund counts against it, and a cancelled bill doesn't count.
 pub(crate) fn billed(tx: &mut Tx, item: i64, unit: i64) -> Res<Dec> {
-    if tx.link(LINE, item, "item_of")?.is_none()
-        || tx.text(LINE, item, "kind")? != "item"
-        || tx.text(LINE, item, "item_of.state")? == "cancelled"
-    {
+    if !is_live(tx, item)? {
         return Ok(Dec::ZERO);
     }
     let quantity = tx.dec(LINE, item, "quantity")?;
     let from = must(tx.link(LINE, item, "unit_id")?, "단위")?;
     let quantity = unit::convert(tx, quantity, from, unit, Round::HalfUp)?;
-    let is_refund = tx.text(LINE, item, "item_of.kind")? == entry::Kind::PurchaseRefund.code();
-    if is_refund {
-        quantity.neg()
+    signed(tx, item, quantity)
+}
+
+/// Whether it is an item of a bill that isn't cancelled.
+pub(super) fn is_live(tx: &mut Tx, item: i64) -> Res<bool> {
+    Ok(tx.link(LINE, item, "item_of")?.is_some()
+        && tx.text(LINE, item, "kind")? == "item"
+        && tx.text(LINE, item, "item_of.state")? != "cancelled")
+}
+
+/// The other way round if the item is on a refund.
+pub(super) fn signed(tx: &mut Tx, item: i64, figure: Dec) -> Res<Dec> {
+    if tx.text(LINE, item, "item_of.kind")? == entry::Kind::PurchaseRefund.code() {
+        figure.neg()
     } else {
-        Ok(quantity)
+        Ok(figure)
     }
 }
 
@@ -137,13 +151,17 @@ pub(crate) fn billed(tx: &mut Tx, item: i64, unit: i64) -> Res<Dec> {
 pub(super) fn keep_refunds_below(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     for id in ids {
         if tx.dec(MODEL, *id, "billed")?.is_negative() {
-            let what = super::what(tx, *id)?;
-            return Err(Error::Invalid(format!(
-                "'{what}'은(는) 청구받은 것보다 많이 환불받게 됩니다. 환불을 먼저 고치거나 취소하십시오."
-            )));
+            return Err(too_much_back(tx, *id)?);
         }
     }
     Ok(())
+}
+
+pub(super) fn too_much_back(tx: &mut Tx, id: i64) -> Res<Error> {
+    let what = super::what(tx, id)?;
+    Ok(Error::Invalid(format!(
+        "'{what}'은(는) 청구받은 것보다 많이 환불받게 됩니다. 환불을 먼저 고치거나 취소하십시오."
+    )))
 }
 
 /// As for the whole order, but only as long as something of this line is to come.

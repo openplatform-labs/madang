@@ -217,6 +217,10 @@ fn came(tx: &mut Tx, line: i64) -> Res<Side> {
 
 fn was_billed(tx: &mut Tx, line: i64) -> Res<Side> {
     let mut side = Side::default();
+    // Nothing comes of it, and its quantities say nothing.
+    if line::is_by_amount(tx, line)? {
+        return Ok(side);
+    }
     let Some(unit) = tx.link(line::MODEL, line, "product_id.unit_id")? else {
         return Ok(side);
     };

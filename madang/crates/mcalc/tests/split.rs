@@ -3,6 +3,7 @@
 use mbase::{Dec, Error};
 use mcalc::money;
 use mcalc::tax::{Document, Line, LineAmounts, Rounding, Tax, TaxAmount, compute, split};
+use mcalc::tax::{counts_pieces, part_of, price_of};
 
 #[cfg(test)]
 fn dec(text: &str) -> Dec {
@@ -113,4 +114,16 @@ fn bad_input_is_an_error() {
     let nothing = compute(&free, Rounding::PerLine, dec("0.01")).unwrap();
     let result = split(&free, &nothing, Dec::ONE, dec("0.01"));
     assert!(matches!(result, Err(Error::Invalid(_))));
+}
+
+#[test]
+fn the_whole_of_an_amount_stays_as_it_is_written() {
+    let step = dec("1");
+    let own = line("333.3333", "3", Some((1, "10")));
+    assert_eq!(price_of(&own, step).unwrap(), dec("1000"));
+    assert_eq!(part_of(&own, dec("1000"), step).unwrap(), own);
+    let part = part_of(&own, dec("-400"), step).unwrap();
+    assert_eq!((part.unit_price, part.quantity), (dec("400"), dec("-1")));
+    assert_eq!(price_of(&part, step).unwrap(), dec("-400"));
+    assert!(!counts_pieces(&own.taxes));
 }

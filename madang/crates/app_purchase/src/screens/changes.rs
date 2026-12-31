@@ -60,10 +60,8 @@ fn partners(s: &mut Screens) {
 fn products(s: &mut Screens) {
     s.change_form(product::TEMPLATE, |form| {
         form.change_section("main", |main| {
-            main.after("can_buy").item(
-                Item::new("purchase_basis")
-                    .when(field("can_buy").eq(true).and(field("type").eq("goods"))),
-            )
+            main.after("can_buy")
+                .item(Item::new("purchase_basis").when(field("can_buy").eq(true)))
         })
     });
     s.change_form(product::MODEL, |form| {

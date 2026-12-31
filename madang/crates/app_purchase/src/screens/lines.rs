@@ -1,5 +1,5 @@
 use super::STAGE;
-use crate::line::MODEL;
+use crate::line::{BY_AMOUNT, MODEL};
 use mkernel::{Domain, field, today};
 use mui::*;
 
@@ -14,11 +14,19 @@ pub(super) fn screens(s: &mut Screens) {
             .column(Column::new("unit_id").unit_of("quantity"))
             .column(Column::new("to_receive").label("받을 것").hide_zero())
             .column(Column::new("to_bill").hide_zero().hide_narrow())
+            .column(Column::new("open_amount").hide_zero().hide_narrow())
             .column(Column::new("awaited").due())
             .column(Column::new("untaxed").sum())
             .facet(Facet::new("coming", "받을 것", is_coming()).group("next"))
             .facet(Facet::new("late", "늦음", is_late()).group("next"))
-            .facet(Facet::new("to_bill", "청구서 대기", field("to_bill").ne(0)).group("next"))
+            .facet(
+                Facet::new(
+                    "to_bill",
+                    "청구서 대기",
+                    field("to_bill").ne(0).or(field("open_amount").ne(0)),
+                )
+                .group("next"),
+            )
             .facet(Facet::new(
                 "asked",
                 "발주 전",
@@ -48,6 +56,8 @@ pub(super) fn screens(s: &mut Screens) {
             .section(
                 Section::new("progress", "진행")
                     .fields(&["received", "to_receive", "billed", "to_bill"])
+                    .item(Item::new("billed_amount").when(field("basis").eq(BY_AMOUNT)))
+                    .item(Item::new("open_amount").when(field("basis").eq(BY_AMOUNT)))
                     .fields(&["basis", "ordered_date", "warehouse_id"]),
             )
             .lines(

@@ -30,6 +30,42 @@ pub fn clearing(tx: &mut Tx, line: i64) -> Res<Dec> {
     billed.add(settled)?.sub(came)
 }
 
+/// What the record comes to before taxes.
+fn price(tx: &mut Tx, model: &str, id: i64) -> Res<Dec> {
+    let kept = Dec::from(100).sub(tx.dec(model, id, "discount")?)?;
+    let price = tx.dec(model, id, "unit_price")?;
+    let price = price
+        .mul(tx.dec(model, id, "quantity")?)?
+        .mul_div(kept, Dec::from(100))?;
+    let step = tx.dec(model, id, "currency_id.rounding")?;
+    price.round_step(step, mbase::Round::HalfUp)
+}
+
+/// What is billed and what is open are always the whole, whatever the bills say as a quantity.
+fn check_amount(tx: &mut Tx, line: i64, is_confirmed: bool, name: &str) -> Res<()> {
+    let mut billed = Dec::ZERO;
+    let live = field("purchase_line_id")
+        .eq(line)
+        .and(field("state").ne("cancelled"));
+    for item in tx.search(ITEM, live)? {
+        let part = price(tx, ITEM, item)?;
+        billed = if tx.text(ITEM, item, "move_kind")? == "purchase_refund" {
+            billed.sub(part)?
+        } else {
+            billed.add(part)?
+        };
+    }
+    let told = tx.dec(LINE, line, "billed_amount")?;
+    let open = tx.dec(LINE, line, "open_amount")?;
+    let whole = price(tx, LINE, line)?;
+    if told != billed || (is_confirmed && told.add(open)? != whole) {
+        return broken(format!(
+            "{name}: {told} billed and {open} open, not {billed} of {whole}"
+        ));
+    }
+    Ok(())
+}
+
 /// Looks at every line of every order.
 pub fn holds(tx: &mut Tx) -> Res<()> {
     check::invariants(tx)?;
@@ -44,6 +80,9 @@ pub fn holds(tx: &mut Tx) -> Res<()> {
         let received = came.sub(sum(tx, "stock.move", back, "done")?)?;
         let is_goods = tx.text(LINE, line, "product_id.type")? == "goods";
         let is_confirmed = tx.text(LINE, line, "state")? == "confirmed";
+        if tx.text(LINE, line, "basis")? == "amount" {
+            check_amount(tx, line, is_confirmed, &name)?;
+        }
         // Drafts of bills count as billed but aren't in the ledger yet.
         let drafts = field("purchase_line_id")
             .eq(line)

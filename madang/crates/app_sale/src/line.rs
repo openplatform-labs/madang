@@ -3,11 +3,13 @@
 mod amounts;
 mod fill;
 mod guard;
+mod parts;
 mod price;
 mod progress;
 mod screens;
 
 pub(crate) use fill::wording;
+pub(crate) use parts::{BY_AMOUNT, Got, got, is_by_amount, said};
 pub use price::fix as fix_price;
 pub(crate) use price::release as release_price;
 pub(crate) use progress::in_unit;
@@ -27,8 +29,11 @@ pub(crate) const ITEM: &str = "item";
 const KINDS: [(&str, &str); 3] = [(ITEM, "품목"), ("section", "제목"), ("note", "메모")];
 
 /// The invoicing rules, which the product has too.
-pub(crate) const RULES: [(&str, &str); 2] =
-    [("ordered", "주문한 수량"), ("delivered", "출고한 수량")];
+pub(crate) const RULES: [(&str, &str); 3] = [
+    ("ordered", "주문한 수량"),
+    ("delivered", "출고한 수량"),
+    (BY_AMOUNT, "금액으로"),
+];
 
 pub(crate) fn register(b: &mut Builder) -> Res<()> {
     b.model(MODEL, "주문 품목")
@@ -48,6 +53,7 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
     of_the_order(b)?;
     order::register_sums(b)?;
     progress::register(b)?;
+    parts::register(b)?;
     guard::register(b)
 }
 
@@ -110,7 +116,9 @@ fn what(b: &mut Builder) -> Res<()> {
             choice("청구 기준", &RULES)
                 .compute(fill::invoice_rule, &["product_id"])
                 .reads(&["product_id.invoice_rule"])
-                .stored(),
+                .stored()
+                .editable()
+                .help("'금액으로'는 공사나 용역처럼 한 일을 여러 번에 나누어 금액으로 청구하는 서비스에 씁니다."),
         )
         .field(
             "tax_ids",

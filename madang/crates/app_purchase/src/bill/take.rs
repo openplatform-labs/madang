@@ -1,11 +1,11 @@
 //! For a bill that was begun without an order: takes what was ordered from this vendor onto it.
 
-use super::create::{is_on, item};
+use super::create::{is_on, item, part};
 use crate::line::{self, exact};
 use crate::{gap, must, refuse};
 use app_account::entry::{self, LINE};
 use app_base::{product, unit};
-use mbase::{Res, Round};
+use mbase::{Dec, Res, Round};
 use mkernel::*;
 
 /// The lines of confirmed orders that the vendor could bill, with what it may bill now.
@@ -16,6 +16,14 @@ pub(crate) fn rows(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Vals> {
             let order = tx.text(line::MODEL, line, "order_id.name")?;
             let name = line::what(tx, line)?;
             let unit = tx.link_label(line::MODEL, line, "unit_id")?;
+            if line::is_by_amount(tx, line)? {
+                rows.push(Cmd::Create(vals! {
+                    "id" => line,
+                    "line" => format!("{order} · {name}"),
+                    "amount" => tx.dec(line::MODEL, line, "open_amount")?,
+                }));
+                continue;
+            }
             let owed = tx.dec(line::MODEL, line, "to_bill")?;
             let coming = tx.dec(line::MODEL, line, "to_receive")?;
             let coming = if coming.is_zero() {
@@ -36,8 +44,19 @@ pub(crate) fn rows(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Vals> {
     Ok(vals! { "lines" => rows })
 }
 
+/// What was typed, or nothing.
+pub(super) fn typed(row: &Vals, name: &str) -> Res<Dec> {
+    if row.value(name).is_empty() {
+        return Ok(Dec::ZERO);
+    }
+    row.dec(name)
+}
+
 fn open_lines(tx: &mut Tx, bill: i64) -> Res<Vec<i64>> {
-    let open = field("to_bill").ne(0).or(field("to_receive").gt(0));
+    let open = field("to_bill")
+        .ne(0)
+        .or(field("to_receive").gt(0))
+        .or(field("open_amount").ne(0));
     let own = field("state")
         .eq("confirmed")
         .and(field("kind").eq("item"))
@@ -70,7 +89,8 @@ pub(super) fn run(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
     let mut made = Vec::new();
     for row in args.rows("lines") {
         let line = row.int("id")?;
-        if row.value("quantity").is_empty() || row.dec("quantity")?.is_zero() {
+        let (quantity, amount) = (typed(&row, "quantity")?, typed(&row, "amount")?);
+        if quantity.is_zero() && amount.is_zero() {
             continue;
         }
         if !known.contains(&line) {
@@ -78,21 +98,35 @@ pub(super) fn run(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
                 "그 사이에 바뀐 품목이 있습니다. 창을 닫고 다시 열어 주십시오.",
             ));
         }
+        let by_amount = line::is_by_amount(tx, line)?;
+        if by_amount != quantity.is_zero() || by_amount == amount.is_zero() {
+            return Err(refuse(
+                "금액으로 청구받는 품목에는 '청구 금액'만, 다른 품목에는 '청구 수량'만 적으십시오.",
+            ));
+        }
+        place = place.saturating_add(10);
+        origins.push(tx.text(line::MODEL, line, "order_id.name")?);
+        if by_amount {
+            made.push(
+                part(tx, line, amount)?
+                    .set("item_of", *bill)
+                    .set("sequence", place),
+            );
+            continue;
+        }
         let product = must(tx.link(line::MODEL, line, "product_id")?, "상품")?;
         let own = must(tx.link(product::MODEL, product, "unit_id")?, "단위")?;
         let unit = must(tx.link(line::MODEL, line, "unit_id")?, "단위")?;
-        let quantity = exact(tx, row.dec("quantity")?, unit, own)?;
+        let quantity = exact(tx, quantity, unit, own)?;
         let quantity = quantity.round_step(unit::step(tx, own)?, Round::HalfUp)?;
-        place = place.saturating_add(10);
         made.push(
             item(tx, line, quantity)?
                 .set("item_of", *bill)
                 .set("sequence", place),
         );
-        origins.push(tx.text(line::MODEL, line, "order_id.name")?);
     }
     if made.is_empty() {
-        return Err(refuse("청구서에 넣을 수량을 적으십시오."));
+        return Err(refuse("청구서에 넣을 수량이나 금액을 적으십시오."));
     }
     let made = tx.create_many(LINE, made)?;
     gap::settle_accounts(tx, &made)?;

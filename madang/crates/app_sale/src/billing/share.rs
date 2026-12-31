@@ -81,6 +81,7 @@ fn lines(tx: &mut Tx, bill: &Bill) -> Res<Vec<Row>> {
     let mut heading = None;
     let mut is_billed = false;
     let priced = order::priced(tx, bill.order)?;
+    let step = order::rounding(tx, bill.order)?.map_or(Dec::ONE, |(_, step)| step);
     for id in tx.links(order::MODEL, bill.order, "line_ids")? {
         let kind = tx.text(line::MODEL, id, "kind")?;
         let text = vals! {
@@ -117,10 +118,7 @@ fn lines(tx: &mut Tx, bill: &Bill) -> Res<Vec<Row>> {
         for (source, quantity) in sources(tx, id, quantity)? {
             rows.push(Row {
                 vals: vals.clone().set("refund_of", source),
-                calc: Some(Line {
-                    quantity,
-                    ..own.calc.clone()
-                }),
+                calc: Some(own.part(tx, quantity, step)?),
             });
         }
     }
@@ -129,7 +127,8 @@ fn lines(tx: &mut Tx, bill: &Bill) -> Res<Vec<Row>> {
 
 /// The invoice items that a quantity is for. Only what goes back has any.
 fn sources(tx: &mut Tx, id: i64, quantity: Dec) -> Res<Vec<(Option<i64>, Dec)>> {
-    if !quantity.is_negative() {
+    // A part of an amount is none of the quantity of an item.
+    if !quantity.is_negative() || line::is_by_amount(tx, id)? {
         return Ok(vec![(None, quantity)]);
     }
     let unit = tx.link(line::MODEL, id, "unit_id")?;

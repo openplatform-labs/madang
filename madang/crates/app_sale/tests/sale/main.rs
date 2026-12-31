@@ -3,6 +3,8 @@
 #[cfg(test)]
 mod agreed;
 #[cfg(test)]
+mod amounts;
+#[cfg(test)]
 mod chance;
 #[cfg(test)]
 mod chances;

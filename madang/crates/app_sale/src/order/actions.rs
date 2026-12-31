@@ -137,14 +137,37 @@ fn reprice(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
 /// One invoice for each customer, or for each order of theirs that has other terms.
 fn invoice(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
     let mut bills = Vec::new();
+    let mut has_amounts = false;
     for id in ids {
-        bills.push(billing::due(tx, *id)?);
+        let mut bill = billing::due(tx, *id)?;
+        let mut wants = Vec::new();
+        for (own, open) in bill.wants {
+            // How much of the money is due now, only people know.
+            if open.is_positive() && line::is_by_amount(tx, own)? {
+                has_amounts = true;
+            } else {
+                wants.push((own, open));
+            }
+        }
+        bill.wants = wants;
+        bills.push(bill);
+    }
+    if has_amounts {
+        if let [_] = ids {
+            return Ok(Outcome::Dialog {
+                name: dialogs::SOME.to_string(),
+                args: Vals::new(),
+            });
+        }
+        return Err(refuse(
+            "금액으로 청구하는 품목이 있는 주문은 하나씩 열어 이번에 청구할 금액을 적으십시오.",
+        ));
     }
     let made = billing::create(tx, &bills)?;
     shown(tx, &made)
 }
 
-/// `lines` holds the quantities, `takes_deposits` the wish to take the down payment off already.
+/// `lines` holds the quantities and amounts, `takes_deposits` the wish to take the down payment off already.
 fn invoice_some(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
     let id = one(ids)?;
     if !args.has("lines") {
@@ -155,12 +178,26 @@ fn invoice_some(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
     }
     let mut wants = Vec::new();
     for row in args.rows("lines") {
-        if !row.value("quantity").is_empty() && !row.dec("quantity")?.is_zero() {
-            wants.push((row.int("id")?, row.dec("quantity")?));
+        let own = row.int("id")?;
+        let (right, wrong) = if line::is_by_amount(tx, own)? {
+            ("amount", "quantity")
+        } else {
+            ("quantity", "amount")
+        };
+        let has = |name: &str| -> Res<bool> {
+            Ok(!row.value(name).is_empty() && !row.dec(name)?.is_zero())
+        };
+        if has(wrong)? {
+            return Err(refuse(
+                "금액으로 청구하는 품목에는 '이번 금액'만, 다른 품목에는 '이번에 청구'만 적으십시오.",
+            ));
+        }
+        if has(right)? {
+            wants.push((own, row.dec(right)?));
         }
     }
     if wants.is_empty() {
-        return Err(refuse("청구할 수량을 적으십시오."));
+        return Err(refuse("청구할 수량이나 금액을 적으십시오."));
     }
     let bill = Bill {
         order: id,

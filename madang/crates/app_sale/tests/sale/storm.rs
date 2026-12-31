@@ -48,6 +48,9 @@ impl Storm {
             let help = service(tx, "상담", "33333")?;
             tx.set("product.product", help, "invoice_rule", "delivered")?;
             products.push(help);
+            let parts = service(tx, "공사", "7654321")?;
+            tx.set("product.product", parts, "invoice_rule", "amount")?;
+            products.push(parts);
             let ahead = goods(tx, "주문 제작", "7777", 0)?;
             tx.set("product.product", ahead, "invoice_rule", "ordered")?;
             products.push(ahead);
@@ -355,7 +358,10 @@ impl Storm {
         if ids.is_empty() {
             return done("nothing");
         }
-        tx.run_action(order::MODEL, "invoice", &ids, &vals! {})?;
+        let made = tx.run_action(order::MODEL, "invoice", &ids, &vals! {})?;
+        if matches!(made, Outcome::Dialog { .. }) {
+            return done("asked for the amount");
+        }
         let name = if ids.len() > 1 {
             "invoice many"
         } else {
@@ -371,6 +377,16 @@ impl Storm {
         };
         let mut lines = Vec::new();
         for (own, open) in billing::due(tx, id)?.wants {
+            if tx.text(line::MODEL, own, "invoice_rule")? == "amount" {
+                let step = tx.sudo(|tx| tx.dec(line::MODEL, own, "currency_id.rounding"))?;
+                let part = match self.chance.below(3) {
+                    0 => open,
+                    _ => open.mul_div(self.percent(100)?, Dec::from(100))?,
+                };
+                let part = part.round_step(step, mbase::Round::Down)?;
+                lines.push(Cmd::Create(vals! { "id" => own, "amount" => part }));
+                continue;
+            }
             let quantity = match self.chance.below(4) {
                 0 => continue,
                 1 => open,
@@ -473,7 +489,15 @@ pub fn finish(tx: &mut Tx, products: &[i64]) -> Res<usize> {
             .and(field("state").is_in(UNFINISHED));
         let today = tx.today();
         for transfer in tx.search(transfer::MODEL, open)? {
-            complete::complete(tx, transfer, today)?;
+            let result = tx.attempt(|tx| complete::complete(tx, transfer, today));
+            // Two returns that were both begun may be more together than what went out.
+            let is_return = tx
+                .link(transfer::MODEL, transfer, "return_of_id")?
+                .is_some();
+            match result {
+                Err(Error::Invalid(_)) if is_return => steps::cancel(tx, transfer)?,
+                result => result?,
+            }
         }
         let mut is_whole = true;
         for own in tx.links(order::MODEL, id, "line_ids")? {
@@ -489,7 +513,9 @@ pub fn finish(tx: &mut Tx, products: &[i64]) -> Res<usize> {
         for _ in 0..3 {
             let state = tx.text(order::MODEL, id, "invoice_state")?;
             if state == "due" || state == "refund" {
-                tx.run_action(order::MODEL, "invoice", &[id], &vals! {})?;
+                // The button asks how much of the lines that are invoiced by their amount.
+                let bill = billing::due(tx, id)?;
+                billing::create(tx, &[bill])?;
             }
         }
         // An order without quantities has nothing to invoice, whatever rounding left of its refunds.

@@ -325,6 +325,8 @@ pub(crate) fn register_progress(b: &mut Builder) -> Res<()> {
                 "line_ids.kind",
                 "line_ids.owed",
                 "line_ids.billed",
+                "line_ids.open_amount",
+                "line_ids.billed_amount",
             ],
         )
         .done()

@@ -372,3 +372,37 @@ fn an_order_to_refund_is_no_order_to_invoice() -> Res<()> {
     assert_eq!(words(&browser, "main", "/rows/0/id"), refund.to_string());
     desk.office.system(check)
 }
+
+/// The button asks how much of a contract is due, and the order then shows both sums.
+#[test]
+fn a_part_of_a_contract_is_invoiced() -> Res<()> {
+    let desk = desk()?;
+    let id = desk.office.system(|tx| {
+        tx.set("product.product", desk.help, "invoice_rule", "amount")?;
+        tx.set("product.product", desk.help, "list_price", dec("80000000"))?;
+        sell(tx, desk.customer, &[(desk.help, 1), (desk.boxes, 2)])
+    })?;
+    let mut browser = desk.office.browser(desk.office.people.ann)?;
+    let form = format!("form/sale.order/{id}");
+    browser.visit(&form)?;
+    click(&mut browser, "run_invoice")?;
+    let first = words(&browser, "dialog", "/answers/lines/0/cells/product");
+    assert_eq!(first, "설치 (남은 80,000,000)");
+    let path = "/answers/lines/0/cells/amount";
+    assert_eq!(words(&browser, "dialog", path), "80000000");
+    browser.save(OUT, "sale_dialog_amount")?;
+    browser.put("dialog", path, Json::from("44000000"));
+    submit(&mut browser, "invoice_some")?;
+    let own = desk.office.system(|tx| {
+        let own = line_of(tx, id, 0)?;
+        assert_eq!(tx.dec(LINE, own, "open_amount")?, dec("36000000"));
+        Ok(own)
+    })?;
+    browser.visit(&form)?;
+    let shown = browser.data("main", "").to_string();
+    assert!(shown.contains("36000000"), "{shown}");
+    browser.save(OUT, "sale_form_amount")?;
+    browser.visit(&format!("form/{LINE}/{own}"))?;
+    browser.save(OUT, "sale_line_amount")?;
+    desk.office.system(check)
+}

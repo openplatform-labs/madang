@@ -21,6 +21,7 @@ pub(crate) fn screens(s: &mut Screens) {
             .column(Column::new("delivered").hide_zero().hide_narrow())
             .column(Column::new("planned").hide_zero())
             .column(Column::new("to_invoice").hide_zero().hide_narrow())
+            .column(Column::new("open_amount").hide_zero().hide_narrow())
             .column(Column::new("ship_date").due_while(field("planned").gt(0)))
             .column(Column::new("untaxed").sum())
             .column(Column::new("margin").sum().hide_narrow())
@@ -29,7 +30,11 @@ pub(crate) fn screens(s: &mut Screens) {
                 Facet::new("missing", "출고 계획 없음", field("missing").gt(0)).group("delivery"),
             )
             .facet(Facet::new("late", "출고 늦음", is_late).group("delivery"))
-            .facet(Facet::new("due", "청구할 것", field("to_invoice").ne(0)))
+            .facet(Facet::new(
+                "due",
+                "청구할 것",
+                field("to_invoice").ne(0).or(field("open_amount").ne(0)),
+            ))
             .facet(Facet::new("mine", "내 담당", field("user_id").eq(me())))
             .sort("confirmed_on desc, id desc")
             .group_by(&[
@@ -68,7 +73,9 @@ pub(crate) fn screens(s: &mut Screens) {
                     .item(told("missing"))
                     .fields(&["invoice_rule"])
                     .item(told("invoiced"))
-                    .item(told("to_invoice")),
+                    .item(told("to_invoice"))
+                    .item(told("invoiced_amount"))
+                    .item(told("open_amount")),
             )
             .section(
                 Section::new("margin", "이익")

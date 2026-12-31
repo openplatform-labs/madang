@@ -1,6 +1,6 @@
 //! What the lines come to. Taxes may be rounded for the whole order, so one line can't be computed without the others.
 
-use super::MODEL;
+use super::{MODEL, is_by_amount, share};
 use crate::{must, order};
 use app_account::{settings, tax};
 use app_base::{currency, product, unit};
@@ -28,7 +28,7 @@ pub(super) const DEPENDS: &[&str] = &[
     "order_id.line_ids.tax_ids.member_ids.sequence",
 ];
 
-fn asked(tx: &mut Tx, id: i64) -> Res<Line> {
+pub(super) fn asked(tx: &mut Tx, id: i64) -> Res<Line> {
     let taxes = tx.links(MODEL, id, "tax_ids")?;
     Ok(Line {
         unit_price: tx.dec(MODEL, id, "unit_price")?,
@@ -82,9 +82,12 @@ fn sums(tx: &mut Tx, order: i64, lines: &[Line]) -> Res<Option<Document>> {
 pub(crate) const TO_BILL: &[&str] = &[
     "currency_id",
     "company_id.account_settings_ids.tax_rounding",
+    "line_ids.currency_id",
     "line_ids.kind",
     "line_ids.sequence",
     "line_ids.to_bill",
+    "line_ids.basis",
+    "line_ids.open_amount",
     "line_ids.unit_price",
     "line_ids.discount",
     "line_ids.quantity",
@@ -102,6 +105,13 @@ pub(crate) const TO_BILL: &[&str] = &[
 pub(crate) fn still_to_bill(tx: &mut Tx, order: i64) -> Res<Dec> {
     let mut lines = Vec::new();
     for item in order::lines_of(tx, order)? {
+        if is_by_amount(tx, item)? {
+            let open = tx.dec(MODEL, item, "open_amount")?;
+            if !open.is_zero() {
+                lines.push(share(tx, item, open)?);
+            }
+            continue;
+        }
         let quantity = tx.dec(MODEL, item, "to_bill")?;
         if !quantity.is_zero() {
             lines.push(Line {

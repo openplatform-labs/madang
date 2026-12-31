@@ -17,7 +17,7 @@ pub(crate) fn has_posted(tx: &mut Tx, order: i64) -> Res<bool> {
     for item in tx.search(entry::LINE, posted)? {
         if let Some(line) = tx.link(entry::LINE, item, "sale_line_id")? {
             let sum = lines.entry(line).or_insert(Dec::ZERO);
-            *sum = sum.add(super::quantity_of(tx, item, line)?)?;
+            *sum = sum.add(super::much_of(tx, item, line)?)?;
         }
         if let Some(deposit) = tx.link(entry::LINE, item, "sale_deposit_id")? {
             let sum = deposits.entry(deposit).or_insert(Dec::ZERO);
@@ -67,7 +67,7 @@ pub(super) fn open_deposits(tx: &mut Tx, order: i64) -> Res<Vec<(i64, Dec)>> {
     Ok(found)
 }
 
-/// How much of each line is invoiced, and how much it would be with `wants` on top.
+/// How much of each line is invoiced, as `Got` counts it, and how much it would be with `wants` on top.
 pub(super) fn quantities(
     tx: &mut Tx,
     order: i64,
@@ -75,7 +75,7 @@ pub(super) fn quantities(
 ) -> Res<(BTreeMap<i64, Dec>, BTreeMap<i64, Dec>)> {
     let (mut now, mut after) = (BTreeMap::new(), BTreeMap::new());
     for id in order::items(tx, order)? {
-        let invoiced = tx.dec(line::MODEL, id, "invoiced")?;
+        let invoiced = line::got(tx, id)?.invoiced;
         now.insert(id, invoiced);
         after.insert(id, invoiced);
     }

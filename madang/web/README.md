@@ -41,6 +41,7 @@ node web/test/e2e-trade.mjs target/release/examples/trade         # 업무 문�
 | `buy` | 모자란 상품, 발주, 승인, 입고, 단가가 다른 청구서, 지급 |
 | `back` | 반품과 환불 |
 | `deposit` | 선급금 30%와 마지막 송장 |
+| `parts` | 외주와 용역을 금액으로 나누어 청구받고 청구하기, 남은 금액 |
 | `dollar` | 달러 송장과 환차 |
 
 새 업무 모듈의 시험은 `e2e-trade.mjs`나 `test/flow/`를 본떠 `test/real/office.mjs`(서버와 사람), `test/real/hands.mjs`(누르기, 적기, 줄

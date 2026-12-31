@@ -1,5 +1,6 @@
 use crate::{bill, order};
 use app_account::entry;
+use mkernel::field;
 use mui::*;
 
 pub(super) fn screens(s: &mut Screens) {
@@ -14,6 +15,17 @@ pub(super) fn screens(s: &mut Screens) {
                 Param::check("ahead", "아직 받지 않은 것도")
                     .help("물건보다 청구서가 먼저 왔을 때 켜십시오."),
             )
+            .param(
+                Param::table(
+                    "parts",
+                    "금액으로 청구받는 품목",
+                    vec![
+                        Param::text("line", "품목"),
+                        Param::number("amount", "이번 금액(세금 제외)", 6),
+                    ],
+                )
+                .when(field("line_ids.open_amount").ne(0)),
+            )
             .prefill(bill::prefill)
             .run("bill", "초안 만들기"),
     );
@@ -26,11 +38,12 @@ pub(super) fn screens(s: &mut Screens) {
     let columns = vec![
         Param::text("line", "품목"),
         Param::number("quantity", "청구 수량", 4),
+        Param::number("amount", "청구 금액(세금 제외)", 6),
     ];
     s.dialog(
         DialogView::new("purchase.take", "발주한 품목을 가져옵니다", entry::MODEL)
             .size(DialogSize::Large)
-            .note("지금 청구받을 만큼 채웠습니다. 넣지 않을 줄은 0으로 두십시오.")
+            .note("지금 청구받을 만큼 채웠습니다. 넣지 않을 줄은 0으로 두십시오. 금액으로 청구받는 품목에는 단가처럼 금액을 적습니다.")
             .param(Param::table("lines", "발주 품목", columns))
             .prefill(bill::take_rows)
             .run("take_orders", "가져오기"),

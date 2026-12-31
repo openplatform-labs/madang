@@ -467,7 +467,7 @@ fn the_line_after_the_last_one_is_left_out() -> Res<()> {
     let table = buyer.component("main", "line_ids").unwrap();
     let columns = table.get("columns").unwrap().to_string();
     assert!(columns.contains("\"quantity\""), "{columns}");
-    assert!(!columns.contains("\"received\""), "nothing has come yet");
+    assert!(!columns.contains("받은 수량"), "nothing has come yet");
     buyer.put("main", "/draft/partner_id", record(vendor));
     buyer.press("main", "partner_id", "onChange", &[])?;
     add_line(&mut buyer, 0)?;
@@ -538,4 +538,38 @@ fn an_order_without_lines_is_edited_first() -> Res<()> {
         assert_eq!(edit.str("variant").ok() == Some("primary"), is_first);
     }
     Ok(())
+}
+
+#[test]
+fn a_part_of_a_contract_is_taken_onto_a_bill() -> Res<()> {
+    let app = office()?;
+    let (order, bill) = app.run(&Ctx::system(), |tx| {
+        let vals =
+            vals! { "name" => "외주 가공", "type" => "service", "purchase_basis" => "amount" };
+        let work = tx.create("product.product", vals)?;
+        let shop = tx.create("res.partner", vals! { "name" => "가온정밀" })?;
+        let company = tx.company().unwrap();
+        tx.set("res.company", company, "purchase_limit", 0)?;
+        let order = crate::shared::ordered(tx, shop, &[(work, "1", "26000000")])?;
+        let vals = vals! { "partner_id" => shop, "invoice_date" => tx.today() };
+        let kind = app_account::entry::Kind::PurchaseBill;
+        Ok((order, app_account::invoice::create(tx, kind, vals, vec![])?))
+    })?;
+    let clerk = user(&app, "clerk", &[app_account::USER])?;
+    let mut clerk = Browser::of(&app, clerk)?;
+    clerk.visit(&format!("form/account.move/{bill}"))?;
+    clerk.press("main", "run_take_orders", "action", &[])?;
+    let path = "/answers/lines/0/cells/amount";
+    assert_eq!(text(&clerk, "dialog", path), "26000000");
+    clerk.save(FOLDER, "dialog_take_amount")?;
+    clerk.put("dialog", path, Json::from("10000000"));
+    clerk.press("dialog", "run_take_orders", "action", &[])?;
+    assert!(!clerk.has("dialog"), "{}", clerk.data("dialog", ""));
+    let buyer = user(&app, "buyer", &[app_purchase::USER])?;
+    let mut buyer = Browser::of(&app, buyer)?;
+    buyer.visit(&format!("form/purchase.order/{order}"))?;
+    let shown = buyer.data("main", "").to_string();
+    // With tax, still to be billed.
+    assert!(shown.contains("₩17,600,000"), "{shown}");
+    buyer.save(FOLDER, "form_order_amount")
 }
