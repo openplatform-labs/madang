@@ -3,7 +3,7 @@
 //! They are a model of their own so that nobody who may see an element sees what it costs.
 
 use crate::axis::OF;
-use crate::{MANAGER, OWNER, element, job, kind};
+use crate::{MANAGER, OWNER, budget, element, job, kind};
 use app_account::entry::LINE;
 use app_purchase::line as purchase;
 use app_stock::{moves, value};
@@ -108,8 +108,23 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
             "known",
             money("약정 + 확보 + 실적", "currency_id"),
         )
+        .field(
+            "budget",
+            money("예산", "currency_id")
+                .help("승인한 실행예산과 그 변경을 더한 것입니다."),
+        )
+        .field(
+            "left",
+            money("남은 예산", "currency_id")
+                .help("예산에서 약정, 확보한 자재, 실적을 뺀 것입니다. 0보다 작으면 넘은 것입니다."),
+        )
+        .field(
+            "is_over",
+            boolean("예산 넘음")
+                .help("이 작업이나 그 아래의 작업 하나라도 예산을 넘었습니다."),
+        )
         .compute(
-            &["promised", "kept", "spent", "known"],
+            &["promised", "kept", "spent", "known", "budget", "left", "is_over"],
             fill,
             &[
                 "job_id.element_ids.parent_id",
@@ -121,6 +136,8 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
                 "job_id.element_ids.move_ids.value_ids.amount",
                 "job_id.element_ids.entry_line_ids.state",
                 "job_id.element_ids.entry_line_ids.balance",
+                "job_id.budget_ids.state",
+                "job_id.budget_ids.line_ids.amount",
             ],
         )
         .field(
@@ -210,21 +227,32 @@ fn leaves(tx: &mut Tx, id: i64) -> Res<Vec<i64>> {
 }
 
 fn fill(tx: &mut Tx, ids: &[i64]) -> Res<()> {
-    let mut known: BTreeMap<i64, Figures> = BTreeMap::new();
+    let mut known: BTreeMap<i64, (Figures, Option<Dec>)> = BTreeMap::new();
     for id in ids {
-        let mut sum = Figures::default();
+        let (mut sum, mut may) = (Figures::default(), None);
+        let mut is_over = false;
         for element in leaves(tx, *id)? {
-            let own = match known.get(&element) {
+            let (own, budget) = match known.get(&element) {
                 Some(own) => *own,
-                None => figures(tx, element)?,
+                None => (figures(tx, element)?, budget::of(tx, element)?),
             };
-            known.insert(element, own);
+            known.insert(element, (own, budget));
             sum = sum.add(&own)?;
+            if let Some(budget) = budget {
+                may = Some(may.unwrap_or(Dec::ZERO).add(budget)?);
+                is_over |= own.all()? > budget;
+            }
         }
+        let all = sum.all()?;
         tx.assign(MODEL, *id, "promised", sum.promised)?;
         tx.assign(MODEL, *id, "kept", sum.kept)?;
         tx.assign(MODEL, *id, "spent", sum.spent)?;
-        tx.assign(MODEL, *id, "known", sum.all()?)?;
+        tx.assign(MODEL, *id, "known", all)?;
+        // Without a budget nothing is left of one, and nothing exceeds it.
+        let left = may.map_or(Ok(Dec::ZERO), |may| may.sub(all))?;
+        tx.assign(MODEL, *id, "budget", may.unwrap_or(Dec::ZERO))?;
+        tx.assign(MODEL, *id, "left", left)?;
+        tx.assign(MODEL, *id, "is_over", is_over)?;
     }
     Ok(())
 }

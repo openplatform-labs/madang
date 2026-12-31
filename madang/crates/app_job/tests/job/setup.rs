@@ -175,3 +175,44 @@ pub fn by_hand(tx: &mut Tx, element: i64) -> Res<i64> {
     let vals = vals! { "date" => day(TODAY), "journal_id" => journal, "line_ids" => lines };
     tx.create(MOVE, vals)
 }
+
+pub const BUDGET: &str = app_job::budget::MODEL;
+pub const SHARE: &str = app_job::budget::LINE;
+pub const OVERRUN: &str = app_job::overrun::MODEL;
+
+/// A budget of these amounts, not asked about yet.
+pub fn budget(tx: &mut Tx, reason: &str, amounts: &[(i64, &str)]) -> Res<i64> {
+    let job = tx.link(ELEMENT, amounts[0].0, "job_id")?;
+    let lines: Vec<Cmd> = amounts
+        .iter()
+        .map(|(element, amount)| {
+            Cmd::Create(vals! { "element_id" => *element, "amount" => dec(amount) })
+        })
+        .collect();
+    let vals = vals! { "job_id" => job, "reason" => reason, "line_ids" => lines };
+    tx.create(BUDGET, vals)
+}
+
+/// The same, asked about and approved.
+pub fn approved(tx: &mut Tx, reason: &str, amounts: &[(i64, &str)]) -> Res<i64> {
+    let made = budget(tx, reason, amounts)?;
+    app_job::budget::ask(tx, made)?;
+    app_job::budget::approve(tx, made)?;
+    Ok(made)
+}
+
+/// What the company does about an order over the budget.
+pub fn rule(tx: &mut Tx, rule: &str) -> Res<()> {
+    let company = tx.company().unwrap();
+    tx.set("res.company", company, app_job::control::RULE, rule)
+}
+
+/// Budget, what is left of it, and whether it is exceeded, as the row of the element says it.
+pub fn left(tx: &mut Tx, element: i64) -> Res<(String, String, bool)> {
+    let row = tx.find(COST, field("element_id").eq(element))?.unwrap();
+    Ok((
+        tx.dec(COST, row, "budget")?.to_string(),
+        tx.dec(COST, row, "left")?.to_string(),
+        tx.flag(COST, row, "is_over")?,
+    ))
+}

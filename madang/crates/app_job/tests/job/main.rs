@@ -1,9 +1,13 @@
 //! Projects from the order to the ledger, with the modules that they stand on.
 
 #[cfg(test)]
+mod budget;
+#[cfg(test)]
 mod cases;
 #[cfg(test)]
 mod chance;
+#[cfg(test)]
+mod control;
 #[cfg(test)]
 mod elements;
 #[cfg(test)]

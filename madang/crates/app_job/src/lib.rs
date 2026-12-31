@@ -1,14 +1,17 @@
-//! Projects that a company is hired for, and what each piece of their work costs. A project is split into elements, and
+//! Projects that a company is hired for, what each piece of their work may cost, and what it does cost. A project is split into elements, and
 //! the lines of orders, transfers and entries say which element they are for. This module stands behind the sales, the
 //! purchases and the books, and none of them knows it. What was spent is not kept here: it is the sum of the posted
 //! lines of the ledger. `API.md` lists the models, the functions and what always holds.
 
 mod axis;
+pub mod budget;
+pub mod control;
 pub mod cost;
 pub mod demo;
 pub mod element;
 pub mod job;
 mod kind;
+pub mod overrun;
 mod screens;
 pub mod site;
 
@@ -22,14 +25,14 @@ pub use axis::OF;
 pub const MODULE: Module = Module {
     models: register,
     screens: screens::screens,
-    admin: mui::no_screens,
+    admin: screens::admin,
 };
 
 /// Sees the elements of the projects that they work on, and no amounts.
 pub const USER: &str = "job.user";
 /// Is in charge of projects, and sees what those cost.
 pub const OWNER: &str = "job.owner";
-/// Sees all projects of the company and what they cost.
+/// Sees all projects of the company and what they cost, and approves the budgets and what exceeds them.
 pub const MANAGER: &str = "job.manager";
 
 /// Who writes the documents that a line for a project may stand on, and so has to be able to choose one.
@@ -50,7 +53,10 @@ pub fn register(b: &mut Builder) -> Res<()> {
     element::register(b)?;
     axis::register(b)?;
     site::register(b)?;
+    budget::register(b)?;
     cost::register(b)?;
+    overrun::register(b)?;
+    control::register(b)?;
     b.seed(seed);
     Ok(())
 }
@@ -58,6 +64,7 @@ pub fn register(b: &mut Builder) -> Res<()> {
 fn seed(tx: &mut Tx) -> Res<()> {
     kind::seed(tx)?;
     site::seed(tx)?;
+    control::seed(tx)?;
     user::explain_groups(
         tx,
         &[
@@ -67,9 +74,12 @@ fn seed(tx: &mut Tx) -> Res<()> {
             ),
             (
                 OWNER,
-                "책임자인 프로젝트를 만들고 작업을 나누며, 그 약정과 실적을 봅니다.",
+                "책임자인 프로젝트를 만들고 작업과 예산을 나누며, 그 약정과 실적을 봅니다.",
             ),
-            (MANAGER, "회사의 모든 프로젝트와 그 약정, 실적을 봅니다."),
+            (
+                MANAGER,
+                "회사의 모든 프로젝트와 그 금액을 봅니다. 실행예산과 예산을 넘는 발주를 승인합니다.",
+            ),
         ],
     )?;
     tx.seed_once("job.admin", admin)

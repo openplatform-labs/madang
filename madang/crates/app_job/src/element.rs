@@ -2,7 +2,7 @@
 //! their sums.
 
 use crate::axis::{self, OF};
-use crate::{MANAGER, OWNER, USER, WRITERS, cost, job, kind, refuse};
+use crate::{MANAGER, OWNER, USER, WRITERS, budget, cost, job, kind, refuse};
 use app_account::entry::LINE as ENTRY_LINE;
 use app_purchase::line as purchase;
 use app_stock::moves;
@@ -193,7 +193,7 @@ fn added(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     Ok(())
 }
 
-/// Whether a line of any document stands on it.
+/// Whether a line of any document stands on it, or a budget.
 pub(crate) fn is_used(tx: &mut Tx, id: i64) -> Res<bool> {
     for (_, _, model) in SIDES {
         let own = Query::new(field(OF).eq(id)).archived().page(0, 1);
@@ -201,7 +201,7 @@ pub(crate) fn is_used(tx: &mut Tx, id: i64) -> Res<bool> {
             return Ok(true);
         }
     }
-    Ok(false)
+    budget::names(tx, id)
 }
 
 /// What stands on an element would be neither its own nor that of one below.
@@ -212,7 +212,7 @@ fn keep_leaves(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         {
             let name = tx.text(MODEL, parent, "name")?;
             return Err(Error::Invalid(format!(
-                "'{name}'에는 이미 문서가 있어 그 아래에 작업을 둘 수 없습니다. 나란한 작업을 더하십시오."
+                "'{name}'에는 이미 문서나 예산이 있어 그 아래에 작업을 둘 수 없습니다. 나란한 작업을 더하십시오."
             )));
         }
     }

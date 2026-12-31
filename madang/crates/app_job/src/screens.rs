@@ -1,5 +1,9 @@
 //! The screens of the projects, and the element on the lines of the other documents.
 
+mod budget;
+
+pub(crate) use budget::admin;
+
 use crate::axis::OF;
 use crate::{MANAGER, OWNER, USER, cost, element, job, kind, site};
 use app_account::entry;
@@ -15,10 +19,16 @@ const SETUP: &str = "job.setup";
 pub(crate) fn screens(s: &mut Screens) {
     s.stage_group("base", SETUP, "수주 프로젝트 설정");
     s.button(job::MODEL, "issue", Button::new().icon(Icon::Truck));
+    s.button(
+        job::MODEL,
+        "plan",
+        Button::new().label_when(field("budget_ids.state").eq("approved"), "예산 바꾸기"),
+    );
     s.button(job::MODEL, "finish", Button::new().icon(Icon::Check));
     jobs(s);
     elements(s);
     costs(s);
+    budget::screens(s);
     kinds(s);
     dialogs(s);
     documents(s);
@@ -83,10 +93,24 @@ fn jobs(s: &mut Screens) {
                     .column(LineField::new("number").narrow())
                     .column(LineField::new("name").wide().linked())
                     .column(LineField::new("kind_id"))
+                    .column(LineField::new("budget").hide_zero())
                     .column(LineField::new("promised").hide_zero())
                     .column(LineField::new("kept").hide_zero())
                     .column(LineField::new("spent").hide_zero())
                     .column(LineField::new("known").hide_zero())
+                    .column(LineField::new("left").hide_zero())
+                    .readonly(),
+            )
+            .lines(
+                Lines::new("budget_ids", "실행예산과 변경")
+                    .internal()
+                    .groups(&[OWNER])
+                    .when(field("budget_ids").is_set())
+                    .column(LineField::new("label").wide().linked())
+                    .column(LineField::new("state"))
+                    .column(LineField::new("reason"))
+                    .column(LineField::new("total"))
+                    .column(LineField::new("approved_by_id"))
                     .readonly(),
             )
             .lines(
@@ -131,12 +155,16 @@ fn costs(s: &mut Screens) {
             .groups(&[OWNER])
             .columns(&["job_id", "number", "name"])
             .column(Column::new("kind_id").hide_narrow())
+            .column(Column::new("budget").hide_zero())
             .column(Column::new("promised").hide_zero())
             .column(Column::new("kept").hide_zero())
             .column(Column::new("spent").hide_zero())
             .column(Column::new("known").hide_zero())
+            .column(Column::new("left").hide_zero())
+            .mark(Tone::Bad, field("is_over").eq(true))
             .facet(Facet::new("total", "프로젝트마다", field("is_total").eq(true)).group("rows"))
             .facet(Facet::new("each", "작업마다", field("is_total").eq(false)).group("rows"))
+            .facet(Facet::new("over", "예산 넘음", field("is_over").eq(true)))
             .facet_each("state")
             .selected(&["total", "state:open"])
             .no_new_button()
@@ -147,9 +175,14 @@ fn costs(s: &mut Screens) {
             .title("name")
             .amount("약정 + 확보 + 실적", "known")
             .facts(&["job_id", "number", "kind_id"])
+            .warning(
+                Tone::Bad,
+                "예산을 넘은 작업이 있습니다.",
+                field("is_over").eq(true),
+            )
             .section(
                 Section::new("main", "금액(세금 제외)")
-                    .fields(&["promised", "kept", "spent", "known"]),
+                    .fields(&["budget", "promised", "kept", "spent", "known", "left"]),
             )
             .lines(
                 Lines::new("order_line_ids", "발주 품목")
