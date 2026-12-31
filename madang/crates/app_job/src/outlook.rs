@@ -2,7 +2,7 @@
 //! means is where the element will end: what was known on that day and what was still to come. So an order that comes
 //! later is not counted twice.
 
-use crate::{MANAGER, OWNER, cost, element, job, must, refuse};
+use crate::{MANAGER, OWNER, cost, element, job, must, progress, refuse, snapshot};
 use app_base::limit;
 use mbase::{Date, Dec, Res};
 use mkernel::*;
@@ -96,6 +96,10 @@ fn added(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         if tx.text(MODEL, *id, "note")?.trim().is_empty() {
             return Err(refuse("'까닭'을 적으십시오."));
         }
+        progress::check_author(tx, MODEL, *id)?;
+        let own = must(tx.link(element::MODEL, element, "job_id")?, "프로젝트")?;
+        let date = must(tx.date(MODEL, *id, "date")?, "날")?;
+        snapshot::check_open(tx, own, date)?;
     }
     Ok(())
 }

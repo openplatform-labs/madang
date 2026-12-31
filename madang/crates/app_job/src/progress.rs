@@ -6,8 +6,8 @@ mod steps;
 mod write;
 
 pub use reading::{Standing, WHOLE, standing};
-pub(crate) use write::prefill;
 pub use write::{Said, write};
+pub(crate) use write::{check_author, prefill};
 
 use crate::{MANAGER, OWNER, USER, element, job};
 use mbase::{Dec, Res};

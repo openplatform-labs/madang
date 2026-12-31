@@ -154,9 +154,6 @@ fn added(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         if !tx.flag(element::MODEL, element, "is_leaf")? {
             return Err(refuse("시간은 맨 아래 작업에만 적습니다."));
         }
-        if tx.text(element::MODEL, element, "job_id.state")? != job::OPEN {
-            return Err(refuse("준공한 프로젝트에는 시간을 적을 수 없습니다."));
-        }
     }
     keep_closed(tx, ids)?;
     priced(tx, ids)

@@ -1,7 +1,7 @@
 //! Writing a reading: what is said, what it comes to, and that it stays.
 
 use super::{DIRECT, MODEL, QUANTITY, STEPS, steps};
-use crate::{MANAGER, USER, element, job, must, refuse, snapshot};
+use crate::{MANAGER, USER, element, must, refuse, snapshot};
 use mbase::{Date, Dec, Error, Res, Round};
 use mkernel::*;
 use mui::AskedRow;
@@ -105,9 +105,6 @@ pub(super) fn check(tx: &mut Tx, ids: &[i64]) -> Res<()> {
                 "진척은 맨 아래 작업에만 적습니다. 위 작업은 아래 작업에서 셈합니다.",
             ));
         }
-        if tx.text(element::MODEL, element, "job_id.state")? != job::OPEN {
-            return Err(refuse("준공한 프로젝트에는 진척을 적을 수 없습니다."));
-        }
         if date > tx.today() {
             return Err(refuse("'잰 날'은 오늘보다 늦을 수 없습니다."));
         }
@@ -117,11 +114,46 @@ pub(super) fn check(tx: &mut Tx, ids: &[i64]) -> Res<()> {
                 "진척은 0부터 100까지입니다. 한 수량이 할 수량보다 많으면 작업의 '할 수량'을 고치십시오.",
             ));
         }
-        if tx.text(MODEL, *id, "way")? == DIRECT {
+        if check_told(tx, *id, element)? == DIRECT {
             check_direct(tx, *id, element)?;
         }
+        check_author(tx, MODEL, *id)?;
         let own = must(tx.link(element::MODEL, element, "job_id")?, "프로젝트")?;
         snapshot::check_open(tx, own, date)?;
+    }
+    Ok(())
+}
+
+/// A reading says what comes out of what was counted, in the way of its element, whoever wrote it and how. Gives that way.
+fn check_told(tx: &mut Tx, id: i64, element: i64) -> Res<&'static str> {
+    let mut steps = tx.links(MODEL, id, "step_ids")?;
+    let done = tx.dec(MODEL, id, "done")?;
+    let percent = tx.dec(MODEL, id, "percent")?;
+    let said = match tx.text(element::MODEL, element, "way")?.as_str() {
+        QUANTITY => Said::Done(done),
+        STEPS => Said::Steps(steps.clone()),
+        _ => Said::Direct(percent),
+    };
+    let mut told = tell(tx, element, &said)?;
+    steps.sort_unstable();
+    told.steps.sort_unstable();
+    if told.way != tx.text(MODEL, id, "way")?
+        || told.done.unwrap_or_default() != done
+        || told.percent != percent
+        || told.steps != steps
+        || told.what != tx.text(MODEL, id, "what")?
+    {
+        return Err(refuse(
+            "적은 진척이 이 작업의 진척 재는 법에서 셈한 것과 다릅니다. '진척 적기'로 다시 적으십시오.",
+        ));
+    }
+    Ok(told.way)
+}
+
+/// Nobody writes in the name of somebody else. The program itself is in no group.
+pub(crate) fn check_author(tx: &mut Tx, model: &str, id: i64) -> Res<()> {
+    if tx.has_group(USER)? && tx.link(model, id, "by_id")? != Some(tx.uid()) {
+        return Err(refuse("'적은 사람'은 자기 자신이어야 합니다."));
     }
     Ok(())
 }

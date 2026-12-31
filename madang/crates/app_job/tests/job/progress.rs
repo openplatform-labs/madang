@@ -139,6 +139,65 @@ fn each_way_measures_as_it_says() -> Res<()> {
     close(db)
 }
 
+/// Whoever writes a reading without the dialog keeps to the same rules.
+#[test]
+fn a_reading_says_only_what_was_counted() -> Res<()> {
+    let (mut db, staff) = office()?;
+    let [draw, make, fit] = staff.own;
+    let steps = step(&mut db, |tx| tx.links(ELEMENT, make, "step_ids"))?;
+    let chief = step(&mut db, |tx| {
+        tx.find("res.users", field("login").eq("chief"))
+    })?;
+    let today = || vals! { "date" => day(TODAY), "note" => "봄" };
+    let with = |more: Vals| {
+        let mut vals = today();
+        for (name, value) in more.iter() {
+            vals.put(name, value.clone());
+        }
+        vals
+    };
+    let half = dec("50");
+    let ways = [
+        // The way of the element is another one.
+        vals! { "element_id" => fit, "way" => "quantity", "percent" => half },
+        vals! { "element_id" => fit, "way" => "steps", "percent" => half },
+        vals! { "element_id" => fit, "way" => "direct", "percent" => half },
+        vals! { "element_id" => draw, "way" => "direct", "percent" => half },
+        // What was counted comes to something else.
+        vals! { "element_id" => draw, "way" => "quantity", "done" => 3, "percent" => half, "what" => "3 / 30 장" },
+        vals! { "element_id" => draw, "way" => "quantity", "done" => 15, "percent" => half, "what" => "30 / 30 장" },
+        vals! { "element_id" => make, "way" => "steps", "step_ids" => vec![steps[0]], "percent" => half, "what" => "절단" },
+        vals! { "element_id" => make, "way" => "steps", "percent" => 100 },
+        // Somebody else has said it.
+        vals! {
+            "element_id" => draw, "way" => "quantity", "done" => 15, "percent" => half, "what" => "15 / 30 장",
+            "by_id" => chief,
+        },
+    ];
+    for (at, way) in ways.iter().enumerate() {
+        let vals = with(way.clone());
+        let tried = db.run(&staff.member, |tx| tx.create(MODEL, vals.clone()));
+        assert!(is_denied(tried), "{at}");
+    }
+    // The chief has to keep to the way of the element too.
+    for way in [&ways[0], &ways[3], &ways[4], &ways[7]] {
+        let vals = with(way.clone());
+        assert!(is_denied(
+            db.run(&staff.chief, |tx| tx.create(MODEL, vals.clone()))
+        ));
+    }
+    let vals = with(
+        vals! { "element_id" => draw, "way" => "quantity", "done" => 15, "percent" => half, "what" => "15 / 30 장" },
+    );
+    db.run(&staff.member, |tx| tx.create(MODEL, vals.clone()))?;
+    // As many digits as there can be.
+    db.run(&staff.member, |tx| {
+        progress::write(tx, draw, day(TODAY), &Said::Done(dec("20.123456")), "")
+    })?;
+    assert_eq!(percent(&mut db, draw)?, "67.07");
+    close(db)
+}
+
 /// The dates come from the readings, and the readings stay.
 #[test]
 fn readings_stay_and_say_when_it_was_finished() -> Res<()> {
@@ -313,6 +372,36 @@ fn an_hour_keeps_the_rate_of_its_day() -> Res<()> {
         assert_eq!(tx.search(TIME, Domain::All)?.len(), 2);
         assert_eq!(tx.dec(TIME, new, "cost")?, dec("125000"));
         tx.delete(TIME, &[new])
+    })?;
+    // What a finished project has cost stays, until it is opened again.
+    let said = db.run(&staff.chief, |tx| {
+        progress::write(tx, fit, day(TODAY), &Said::Direct(dec("100")), "끝")
+    })?;
+    step(&mut db, |tx| {
+        tx.run_action(JOB, "finish", &[staff.job], &Vals::new())
+    })?;
+    for own in [&staff.member, &staff.chief, &staff.boss] {
+        db.run(own, |tx| {
+            for vals in [vals! { "hours" => 1 }, vals! { "note" => "x" }] {
+                let tried = tx.attempt(|tx| tx.write(TIME, &[old], vals.clone()));
+                assert!(is_denied(tried.clone()), "{tried:?}");
+            }
+            assert!(is_denied(tx.attempt(|tx| tx.delete(TIME, &[old]))));
+            assert!(is_denied(tx.attempt(|tx| tx.delete(MODEL, &[said]))));
+            assert!(is_denied(tx.attempt(|tx| app_job::outlook::say(
+                tx,
+                fit,
+                Some(dec("1")),
+                "x"
+            ))));
+            Ok(())
+        })?;
+    }
+    step(&mut db, |tx| {
+        let words = refusal(tx.attempt(|tx| tx.set(TIME, old, "hours", 1)));
+        assert!(words.contains("준공한 프로젝트"), "{words}");
+        tx.run_action(JOB, "reopen", &[staff.job], &Vals::new())?;
+        tx.set(TIME, old, "hours", 1)
     })?;
     close(db)
 }

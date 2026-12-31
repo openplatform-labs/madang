@@ -218,8 +218,14 @@ fn closed(tx: &mut Tx, job: i64) -> Res<Option<Date>> {
     })
 }
 
-/// Refuses what would change a day that is recorded. The books have their own lock.
+/// Refuses what would change the figures of a finished project, or of a day that is recorded. The books have their own
+/// lock.
 pub(crate) fn check_open(tx: &mut Tx, job: i64, date: Date) -> Res<()> {
+    if tx.text(job::MODEL, job, "state")? != job::OPEN {
+        return Err(refuse(
+            "준공한 프로젝트의 진척, 시간, 예상은 적거나 고치거나 지울 수 없습니다. 먼저 프로젝트를 다시 여십시오.",
+        ));
+    }
     match closed(tx, job)? {
         Some(day) if date <= day => Err(Error::Invalid(format!(
             "이 프로젝트는 {day}까지의 손익을 이미 기록했습니다. 그 뒤의 날짜로 적으십시오."
