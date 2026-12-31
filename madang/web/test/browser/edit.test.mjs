@@ -220,6 +220,29 @@ test('one follows a document and stops, and keeps what is typed',{timeout:65000}
   await screen.clean();
 });
 
+test('a draft is asked for, is only text, and goes away',{timeout:65000},async t => {
+  const evil = '세 줄입니다.\n<img src=x onerror="window.fooled=1"> [누르기](https://bad.example)\nhttps://bad.example';
+  const screen = await openEditor(t,{edit:false,setup(app) {
+    app.data.drafts = [{id:'5',ask:'줄여 줘',at:'방금',text:evil,basis:'바깥 대화 1건'}];
+  }});
+  const {page} = screen;
+  await page.wait("document.querySelector('.drafts .draft-text')");
+  assert.equal(await page.js("document.querySelector('.draft-text').textContent"),evil);
+  assert.equal(await page.js("document.querySelectorAll('.drafts img, .drafts a').length"),0);
+  assert.equal(await page.js("window.fooled ?? 0"),0);
+  assert.equal(await page.js("document.querySelector('.drafts').textContent.includes('AI가 쓴 초안입니다') && document.querySelector('.drafts').textContent.includes('보고 쓴 것: 바깥 대화 1건')"),true);
+  assert.equal(await page.js("document.querySelector('.draft-ask').textContent.includes('AI에 나가는 것: 비고')"),true);
+  await typeText(page,'.timeline textarea','쓰던 메모');
+  await typeText(page,'.draft-ask textarea','답장을 써 줘');
+  await page.click('.draft-ask button');
+  await page.wait("document.querySelectorAll('.drafts li').length === 2");
+  await page.wait("document.querySelector('.draft-ask textarea').value === ''");
+  await page.click('.drafts li[data-id="5"] [data-drop]');
+  await page.wait("document.querySelectorAll('.drafts li').length === 1");
+  assert.equal(await value(page,'.timeline textarea'),'쓰던 메모');
+  await screen.clean();
+});
+
 test('something to do is finished beside the document',{timeout:65000},async t => {
   const screen = await openEditor(t,{edit:false,setup(app) {
     app.data.todos = [{id:'7',text:'납기 묻기',who:'김서연',due:{text:'오늘',tone:'warn'},mayFinish:true,mayDrop:true},

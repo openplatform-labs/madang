@@ -7,6 +7,8 @@ mod deal;
 #[cfg(test)]
 mod dialogs;
 #[cfg(test)]
+mod drafts;
+#[cfg(test)]
 mod hands;
 #[cfg(test)]
 mod limits;

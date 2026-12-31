@@ -3,7 +3,7 @@
 `web/tools/gen-docs.mjs`가 만든 문서다. 고칠 것은 `web/tools/catalog-defs.mjs`, `catalog-shapes.mjs`, `catalog-intro.md`에서 고친다. 예시는 모두 공식 A2UI v1.0 schema와 이 catalog로 검증했다(`node test/validate.mjs`).
 
 - catalog id: `urn:madang:catalog:1` (모든 `createSurface.catalogId`에 이 값을 쓴다)
-- schema: `web/src/catalog.json`. 기본 18종 + 우리 27종
+- schema: `web/src/catalog.json`. 기본 18종 + 우리 28종
 - 서버 메시지 검증: `node web/tools/check-messages.mjs 응답.json`. 파일 하나가 세션 하나다. schema뿐 아니라 빠진 child, 도달할 수 없는 component, 묶인 자료의 모양, 행동 이름까지 확인한다.
 
 ## 1. 요청과 응답
@@ -67,7 +67,7 @@ X-Madang: 1
 
 - 응답을 기다리는 동안 같은 component가 같은 context로 보내는 행동은 버린다.
 - `form.change`, `list.query`, 검색 함수는 기다리는 것 중 마지막만 보낸다.
-- 두 번 누르기의 두 번째 누름은 `form.save`, `form.new`, `form.discard`, `form.edit`, `record.action`, `dialog.submit`, `log.post`, `message.settle`, `todo.*`, `follow.set`, `news.seen`, `auth.*`를 보내지 않는다.
+- 두 번 누르기의 두 번째 누름은 `form.save`, `form.new`, `form.discard`, `form.edit`, `record.action`, `dialog.submit`, `log.post`, `message.settle`, `todo.*`, `follow.set`, `news.seen`, `draft.*`, `auth.*`를 보내지 않는다.
 - 응답 때문에 사라진 화면이 보내려던 행동은 버린다.
 
 ### 행동 결과를 화면으로
@@ -99,6 +99,8 @@ X-Madang: 1
 | `follow.set` | Followers | `on` |
 | `todo.new` | Todos | - |
 | `todo.close` | Todos | `id`, `action` |
+| `draft.ask` | Drafts | `text` |
+| `draft.drop` | Drafts | `id` |
 | `dialog.close` | Dialog | - |
 | `form.edit` | ActionButton | - |
 | `form.save` | ActionButton | - |
@@ -644,7 +646,7 @@ X-Madang: 1
 
 ### Split
 
-본문과 옆 칸. 넓으면 옆 칸이 오른쪽에 붙고 좁으면 본문 아래로 내려간다. 문서 화면에서 옆 칸에 Todos, Followers, Timeline을 둔다.
+본문과 옆 칸. 넓으면 옆 칸이 오른쪽에 붙고 좁으면 본문 아래로 내려간다. 문서 화면에서 옆 칸에 Todos, Followers, Drafts, Timeline을 둔다.
 
 | property | 값 | | 설명 |
 |---|---|---|---|
@@ -1149,6 +1151,48 @@ X-Madang: 1
     ],
     "dataModel": {
       "todos": [{"id":"4","text":"납기를 하루 당길 수 있는지 창고에 묻기","who":"박지훈 · 맡긴 사람 김서연","due":{"text":"1일 지남","tone":"bad"},"mayFinish":true,"mayDrop":true},{"id":"5","text":"계약서 원본 받기","who":"김서연","due":{"text":"3일 남음","tone":"neutral"},"mayFinish":true},{"id":"6","text":"신용 한도 확인","who":"이도윤 · 맡긴 사람 김서연","due":{"text":"내일","tone":"neutral"}},{"id":"2","text":"견적 조건 정리","who":"김서연","over":"2026년 12월 22일 14:05 김서연 끝냄"}]
+    }
+  }
+}
+```
+
+### Drafts
+
+AI에 부탁한 초안. 언제나 "AI가 쓴 초안"이라고 밝히고, 글은 글로만 보인다. 쓰는 것은 사람이 한다.
+
+| property | 값 | | 설명 |
+|---|---|---|---|
+| `entries` | `DraftEntry[]` | 필수 | 최신 것부터. |
+| `goes` | 문자열 |  | 부탁하면 바깥으로 나가는 것의 이름. 부탁하는 칸 옆에 보인다. |
+
+| Action | 보통 쓰는 행동 | 더하는 key | 설명 |
+|---|---|---|---|
+| `onAsk` | `draft.ask` | `text`: 부탁한 말 | 초안을 부탁했다. 없으면 부탁하는 칸을 보이지 않는다. |
+| `onDrop` | `draft.drop` | `id`: 초안의 id | 초안을 지웠다. |
+
+**DraftEntry**: AI에 부탁한 초안 한 건. 최신 것부터 보낸다. 부탁한 사람에게만 간다.
+
+| key | 값 | | 설명 |
+|---|---|---|---|
+| `id` | `string` | 필수 |  |
+| `ask` | `string` | 필수 | 부탁한 말. |
+| `at` | `string` | 필수 | 부탁한 때. |
+| `text` | `string` |  | AI가 쓴 글. 글로만 보이고, 안의 주소나 표시를 링크나 그림으로 만들지 않는다. 아직 오지 않았으면 없다. |
+| `basis` | `string` |  | 무엇을 보고 썼는지. |
+| `state` | `BadgeValue` |  | 글이 없을 때 어디까지 왔는지. |
+| `reason` | `string` |  | 쓰지 못한 까닭. |
+
+```json
+{
+  "version": "1.0",
+  "createSurface": {
+    "surfaceId": "main",
+    "catalogId": "urn:madang:catalog:1",
+    "components": [
+      {"id":"root","component":"Drafts","entries":{"@path":"/drafts"},"goes":"비고, 바깥 대화의 글 5건까지","onAsk":{"event":{"name":"draft.ask","context":{"here":"form/sale.order/12"}}},"onDrop":{"event":{"name":"draft.drop","context":{"here":"form/sale.order/12"}}}}
+    ],
+    "dataModel": {
+      "drafts": [{"id":"3","ask":"답장을 써 줘","at":"12월 23일 09:10","state":{"text":"기다리는 중","tone":"info"}},{"id":"2","ask":"마지막 메일을 세 줄로 줄여 줘","at":"12월 23일 09:02","text":"납기를 하루 당겨 달라고 합니다.\n수량은 그대로입니다.\n금요일까지 답을 바랍니다.","basis":"비고, 바깥 대화 2건"},{"id":"1","ask":"영어로 옮겨 줘","at":"12월 22일 17:40","state":{"text":"못 씀","tone":"bad"},"reason":"AI가 쓰지 않겠다고 했습니다."}]
     }
   }
 }

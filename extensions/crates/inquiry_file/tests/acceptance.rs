@@ -46,7 +46,7 @@ fn desk() -> Res<Desk> {
                 "name" => "종이별 공방", "email" => "boram@example.com"
             },
         )?;
-        let tasks = tx.search("ir.task", Domain::All)?;
+        let tasks = tx.search("ir.task", field("name").ne("draft/text"))?;
         let connection = tx.create(
             "ir.connection",
             vals! {

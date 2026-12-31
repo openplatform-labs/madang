@@ -6,7 +6,7 @@ use crate::act::{Target, What};
 use crate::ask::Ask;
 use crate::place::Place;
 use crate::reply::Reply;
-use crate::{dialog, form, list, news, report, screen, shell, todo};
+use crate::{dialog, drafts, form, list, news, report, screen, shell, todo};
 use mbase::{Error, Res};
 use mkernel::Tx;
 
@@ -62,6 +62,13 @@ pub fn act(ask: &Ask, tx: &mut Tx, reply: &mut Reply, what: &What) -> Res<()> {
 
         (What::Follow(on), Place::Form(place)) => news::follow(ask, tx, reply, place, *on)?,
         (What::SeeNews(id), Place::Home) => news::see(ask, tx, reply, *id)?,
+
+        (What::AskDraft(words), Place::Form(place)) => {
+            drafts::ask(ask, tx, reply, place, words)?;
+        }
+        (What::DropDraft(id), Place::Form(place)) => {
+            drafts::drop(ask, tx, reply, place, *id)?;
+        }
 
         (What::Run(run), here) => match (&run.on, here) {
             (Target::Record, Place::Form(place)) => {

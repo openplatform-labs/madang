@@ -173,6 +173,16 @@ export class MockApp {
     return [put('main', '/follow', {on, names: on ? '김서연, 박지훈' : '박지훈'})];
   }
 
+  draft_ask({text}) {
+    this.data.drafts = [{id: String(Date.now()), ask: text, at: '방금', state: {text: '기다리는 중', tone: 'info'}}, ...this.data.drafts ?? []];
+    return [put('main', '/drafts', this.data.drafts)];
+  }
+
+  draft_drop({id}) {
+    this.data.drafts = (this.data.drafts ?? []).filter(draft => draft.id !== id);
+    return [put('main', '/drafts', this.data.drafts)];
+  }
+
   todo_close({id, action}) {
     this.data.todos = this.data.todos.map(todo => todo.id !== id ? todo
       : {id, text: todo.text, who: todo.who, over: `방금 김서연 ${action === 'done' ? '끝냄' : '그만둠'}`});

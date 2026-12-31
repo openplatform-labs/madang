@@ -1,0 +1,19 @@
+# 파일의 위치는 이 설정 파일을 둔 폴더부터 셉니다.
+
+[madang]
+url = http://127.0.0.1:8780/
+token_file = token
+#ca_file = company-ca.pem
+
+[slack]
+# 주소를 비우지 말고 바꿉니다. 이 줄을 빼면 Slack으로 연결합니다.
+url = https://chat.example.com/api/
+token_file = slack-token
+rooms = C001, C002
+#ca_file = company-ca.pem
+
+[chat]
+office = https://office.example.com
+journal = chat.journal
+timeout = 15
+retry_after_limit = 3

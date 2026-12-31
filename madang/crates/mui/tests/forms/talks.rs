@@ -50,7 +50,7 @@ fn desk() -> Res<Desk> {
             CASE,
             vals! { "name" => "깨진 유리잔", "company_id" => company },
         )?;
-        let tasks = tx.search("ir.task", Domain::All)?;
+        let tasks = tx.search("ir.task", field("name").ne("draft/text"))?;
         let vals = vals! { "name" => "우체국", "company_id" => company, "task_ids" => tasks };
         let connection = tx.create("ir.connection", vals)?;
         tx.new_token(connection)?;

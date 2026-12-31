@@ -3,17 +3,27 @@
 //! does. Nothing of a message is ever written to the log.
 
 use mbase::platform::log;
-use mbase::{Error, Json, Res, Zone};
+use mbase::{DateTime, Error, Json, Res, Zone};
 use mhttp::{Method, Request, Response};
-use mkernel::{Ctx, End, Parcel, Received, Record, Sent, Tx, claimed_connection};
+use mkernel::{
+    Ctx, End, Order, Parcel, ParcelKind, Received, Record, Sent, Tx, Way, Written,
+    claimed_connection,
+};
 use mui::App;
+use mui::place::Place;
 
 const WRONG: &str = "토큰이 맞지 않습니다.";
 /// How many messages a connector gets at once. Each may have 64 KiB.
 const MOST: usize = 10;
 /// How many of its own list a stopped connector sends at once.
 const MOST_COMPARED: usize = 1000;
-const PATHS: [&str; 3] = ["/api/out/take", "/api/out/done", "/api/out/compare"];
+const PATHS: [&str; 5] = [
+    "/api/out/take",
+    "/api/out/done",
+    "/api/out/compare",
+    "/api/draft/take",
+    "/api/draft/done",
+];
 
 pub fn answer(app: &App, request: &Request) -> Response {
     let path = request.path.as_str();
@@ -31,6 +41,8 @@ pub fn answer(app: &App, request: &Request) -> Response {
         "/api/out/take" => take(app, connection, &ctx, &body),
         "/api/out/done" => done(app, connection, &ctx, &body),
         "/api/out/compare" => compare(app, connection, &ctx, &body),
+        "/api/draft/take" => take_draft(app, connection, &ctx),
+        "/api/draft/done" => end_draft(app, connection, &ctx, &body),
         _ => {
             let task = path.strip_prefix("/api/in/").unwrap_or_default();
             bring(app, connection, &ctx, task, &body)
@@ -153,8 +165,14 @@ fn take(app: &App, connection: i64, ctx: &Ctx, body: &Json) -> Answer {
 }
 
 fn told(parcel: &Parcel) -> Res<Json> {
-    let until = format!("{}Z", parcel.until.iso_in(Zone::from_minutes(0)?));
+    let kind = match parcel.kind {
+        ParcelKind::Letter => "letter",
+        ParcelKind::Notice => "notice",
+    };
+    let location = Place::form(&parcel.model, Some(parcel.id)).location();
     Ok(Json::obj(vec![
+        ("kind", Json::from(kind)),
+        ("location", Json::from(location.as_str())),
         ("no", Json::from(parcel.no)),
         ("mark", Json::from(parcel.mark.as_str())),
         ("attempt", Json::from(parcel.attempt)),
@@ -164,17 +182,89 @@ fn told(parcel: &Parcel) -> Res<Json> {
         ("subject", Json::from(parcel.letter.subject.as_str())),
         ("body", Json::from(parcel.letter.body.as_str())),
         ("reply", Json::from(parcel.reply.as_str())),
-        ("until", Json::from(until.as_str())),
+        ("until", moment(parcel.until)?),
     ]))
+}
+
+fn moment(at: DateTime) -> Res<Json> {
+    let text = format!("{}Z", at.iso_in(Zone::from_minutes(0)?));
+    Ok(Json::from(text.as_str()))
+}
+
+/// What a machine is asked to write, one at a time. A connection that may do this may do nothing else, so it needs no
+/// record: whatever happens to an order, asking once more does no harm.
+fn take_draft(app: &App, connection: i64, ctx: &Ctx) -> Answer {
+    let order = app.run(ctx, |tx| tx.take_draft(connection))?;
+    let order = match &order {
+        Some(order) => ordered(order)?,
+        None => Json::Null,
+    };
+    Ok(Ok(Json::obj(vec![("draft", order)])))
+}
+
+/// Without which document it is about: nobody has said that this may leave.
+fn ordered(order: &Order) -> Res<Json> {
+    let mut fields = Vec::new();
+    for (label, text) in &order.goods.fields {
+        fields.push(Json::obj(vec![
+            ("label", Json::from(label.as_str())),
+            ("text", Json::from(text.as_str())),
+        ]));
+    }
+    let mut letters = Vec::new();
+    for letter in &order.goods.letters {
+        let way = match letter.way {
+            Way::In => "in",
+            Way::Out => "out",
+        };
+        letters.push(Json::obj(vec![
+            ("way", Json::from(way)),
+            ("at", letter.at.map_or(Ok(Json::Null), moment)?),
+            ("subject", Json::from(letter.subject.as_str())),
+            ("body", Json::from(letter.body.as_str())),
+        ]));
+    }
+    Ok(Json::obj(vec![
+        ("no", Json::from(order.no)),
+        ("mark", Json::from(order.mark.as_str())),
+        ("attempt", Json::from(order.attempt)),
+        ("until", moment(order.until)?),
+        ("ask", Json::from(order.ask.as_str())),
+        ("fields", Json::Arr(fields)),
+        ("letters", Json::Arr(letters)),
+    ]))
+}
+
+fn end_draft(app: &App, connection: i64, ctx: &Ctx, body: &Json) -> Answer {
+    let whole = |name: &str| body.int(name).map_err(|_| unreadable(name));
+    let word = |name: &str| body.str(name).map_err(|_| unreadable(name));
+    let written = match word("end")? {
+        "done" => Written::Done(word("text")?.to_string()),
+        "failed" => Written::Failed(word("reason")?.to_string(), is_final(body)?),
+        _ => return Err(unreadable("end")),
+    };
+    let which = (whole("no")?, word("mark")?, whole("attempt")?);
+    let is_noted = app.run(ctx, |tx| tx.end_draft(connection, which, &written))?;
+    Ok(if is_noted {
+        Ok(Json::obj(vec![("no", Json::from(which.0))]))
+    } else {
+        Err(Unfit::Here(
+            "이 연결이 맡은 초안이 아니거나 이미 끝났습니다.",
+        ))
+    })
+}
+
+fn is_final(body: &Json) -> Res<bool> {
+    match body.get("final") {
+        None => Ok(false),
+        Some(word) => word.as_bool().ok_or_else(|| unreadable("final")),
+    }
 }
 
 fn done(app: &App, connection: i64, ctx: &Ctx, body: &Json) -> Answer {
     let whole = |name: &str| body.int(name).map_err(|_| unreadable(name));
     let word = |name: &str| body.str(name).map_err(|_| unreadable(name));
-    let is_final = match body.get("final") {
-        None => false,
-        Some(word) => word.as_bool().ok_or_else(|| unreadable("final"))?,
-    };
+    let is_final = is_final(body)?;
     let end = match word("end")? {
         "sent" => End::Sent,
         "failed" if is_final => End::Hopeless,

@@ -13,7 +13,7 @@ use crate::place::{FormPlace, Place};
 use crate::reply::Page;
 use crate::spot::Spot;
 use crate::views::{FormView, TotalsRow};
-use crate::{act, format, news, todo, views};
+use crate::{act, drafts, format, news, todo, views};
 use mbase::Res;
 use mkernel::{DraftLine, Kind, Tx};
 use std::collections::BTreeMap;
@@ -47,6 +47,7 @@ pub fn page(ask: &Ask, tx: &mut Tx, view: &FormView, place: &FormPlace, id: i64)
     let mut side: Vec<Id> = todo::beside(ask, tx, &mut ui, place, id)?
         .into_iter()
         .chain(news::beside(ask, tx, &mut ui, place, id)?)
+        .chain(drafts::beside(ask, tx, &mut ui, place, id)?)
         .collect();
     if has_history || has_messages {
         let entries = log::entries(tx, &view.model, id)?;

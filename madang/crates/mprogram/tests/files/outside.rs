@@ -36,7 +36,7 @@ fn desk(text: &str) -> Desk {
         .run(&Ctx::system(), |tx| {
             let vals = vals! { "name" => "김손님", "email" => "kim@example.com" };
             let partner = tx.create("res.partner", vals)?;
-            let tasks = tx.search("ir.task", Domain::All)?;
+            let tasks = tx.search("ir.task", field("name").ne("draft/text"))?;
             let vals = vals! { "name" => "우체국", "task_ids" => tasks };
             let connection = tx.create("ir.connection", vals)?;
             tx.new_token(connection)?;

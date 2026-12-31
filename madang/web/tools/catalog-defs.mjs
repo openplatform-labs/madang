@@ -153,7 +153,7 @@ export const COMPONENTS = {
     },
   },
   Split: {
-    doc: '본문과 옆 칸. 넓으면 옆 칸이 오른쪽에 붙고 좁으면 본문 아래로 내려간다. 문서 화면에서 옆 칸에 Todos, Followers, Timeline을 둔다.',
+    doc: '본문과 옆 칸. 넓으면 옆 칸이 오른쪽에 붙고 좁으면 본문 아래로 내려간다. 문서 화면에서 옆 칸에 Todos, Followers, Drafts, Timeline을 둔다.',
     props: {main: child('본문.', must), side: child('옆 칸.', must)},
   },
   Field: {
@@ -290,6 +290,15 @@ export const COMPONENTS = {
       entries: V('TodoEntry[]', '급한 것부터, 끝난 것은 뒤에.', must),
       onNew: action('todo.new', '할 일을 맡기려 한다. 대화상자로 답한다.', {}),
       onClose: action('todo.close', '할 일을 끝내거나 그만두었다.', {id: '할 일의 id', action: 'done=끝냄, dropped=그만둠'}),
+    },
+  },
+  Drafts: {
+    doc: 'AI에 부탁한 초안. 언제나 "AI가 쓴 초안"이라고 밝히고, 글은 글로만 보인다. 쓰는 것은 사람이 한다.',
+    props: {
+      entries: V('DraftEntry[]', '최신 것부터.', must),
+      goes: S('부탁하면 바깥으로 나가는 것의 이름. 부탁하는 칸 옆에 보인다.'),
+      onAsk: action('draft.ask', '초안을 부탁했다. 없으면 부탁하는 칸을 보이지 않는다.', {text: '부탁한 말'}),
+      onDrop: action('draft.drop', '초안을 지웠다.', {id: '초안의 id'}),
     },
   },
   Badge: {

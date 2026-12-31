@@ -4,7 +4,8 @@ use crate::def::builder::Builder;
 use crate::def::field::{boolean, choice, datetime, integer, many2many, many2one, one2many, text};
 use crate::def::receiver::{PartKind, Receiver};
 use crate::domain::{Domain, field, my_company};
-use crate::tx::{Tx, take_reply};
+use crate::tx::notices::NOTICES;
+use crate::tx::{DRAFTS, Tx, take_reply};
 use crate::vals;
 use mbase::{Error, Res};
 use std::collections::BTreeMap;
@@ -119,13 +120,15 @@ fn register_boxes(b: &mut Builder) {
     b.model("mail.outbox", "발신함")
         .field(
             "message_id",
-            many2one("대화", "mail.message")
-                .required()
-                .on_delete_cascade(),
+            many2one("대화", "mail.message").on_delete_cascade(),
         )
+        // Of a notice, which has no letter: the record, and whether its user has been there since.
+        .field("model", text("모델"))
+        .field("res_id", integer("번호").indexed())
+        .field("is_over", boolean("본 뒤"))
         .field("company_id", many2one("회사", "res.company").required())
         .field("state", choice("상태", &states).required())
-        // Who answers for it: whoever wrote it, or said that it goes again.
+        // Who answers for it: whoever wrote it, or said that it goes again. Of a notice, whom it goes to.
         .field("user_id", many2one("사용자", "res.users").required())
         // So that a number that comes again after an old backup was put back isn't taken for the same message.
         .field("mark", text("표").required())
@@ -134,7 +137,11 @@ fn register_boxes(b: &mut Builder) {
         .field("taken", datetime("가져간 때"))
         .field("not_before", datetime("이때부터"))
         .field("reason", text("까닭"))
-        .unique(&["message_id"], "이미 보낼 것에 있습니다.")
+        .unique_when(
+            &["message_id"],
+            field("message_id").is_set(),
+            "이미 보낼 것에 있습니다.",
+        )
         .private_names()
         .closed()
         .end();
@@ -185,7 +192,12 @@ fn check_alone(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         let company = tx.link("ir.connection", *id, "company_id")?;
         for task in tx.links("ir.connection", *id, "task_ids")? {
             let work = tx.text("ir.task", task, "name")?;
-            if !work.starts_with("send/") {
+            if work == DRAFTS && tx.links("ir.connection", *id, "task_ids")?.len() > 1 {
+                return Err(Error::Invalid(
+                    "'AI 초안 쓰기'는 다른 일과 함께 허락할 수 없습니다. AI에게 줄 연결을 따로 만드십시오.".to_string(),
+                ));
+            }
+            if !work.starts_with("send/") && work != DRAFTS {
                 continue;
             }
             let others = field("task_ids.name")
@@ -196,7 +208,7 @@ fn check_alone(tx: &mut Tx, ids: &[i64]) -> Res<()> {
                 let label = tx.text("ir.task", task, "label")?;
                 let name = tx.text("ir.connection", other, "name")?;
                 return Err(Error::Invalid(format!(
-                    "'{label}'은(는) 이 회사의 '{name}' 연결이 이미 합니다. 보내는 일은 한 회사에서 연결 하나만 합니다."
+                    "'{label}'은(는) 이 회사의 '{name}' 연결이 이미 합니다. 이 일은 한 회사에서 연결 하나만 합니다."
                 )));
             }
         }
@@ -222,6 +234,11 @@ fn refuse_passwords(tx: &mut Tx, ids: &[i64]) -> Res<()> {
 /// comes back.
 pub(super) fn sync(tx: &mut Tx) -> Res<()> {
     let mut wanted: BTreeMap<String, String> = BTreeMap::new();
+    wanted.insert(
+        format!("send/{NOTICES}"),
+        "새 소식을 채팅으로 알리기".to_string(),
+    );
+    wanted.insert(DRAFTS.to_string(), "AI 초안 쓰기".to_string());
     for model in tx.registry().models() {
         if model.talks.is_some() {
             let label = format!("{}의 말을 바깥으로 보내기", model.label);

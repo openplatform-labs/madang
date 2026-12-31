@@ -1,0 +1,6 @@
+/madang-ai.ini
+/token
+/token.lock
+/ai-key
+/*.pem
+__pycache__/

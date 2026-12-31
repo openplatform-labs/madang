@@ -1,0 +1,7 @@
+/madang-chat.ini
+/token
+/slack-token
+/chat.journal
+/chat.journal.lock
+/*.pem
+__pycache__/

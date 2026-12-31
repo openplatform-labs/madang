@@ -569,6 +569,51 @@ export class Todos extends MadangComponent {
   }
 }
 
+interface Draft {id:string; ask:string; at:string; text?:string; basis?:string; state?:BadgeValue; reason?:string}
+
+// The text comes from a machine that anybody outside may have talked to, so it is only ever text.
+@Component({
+  selector: 'madang-drafts', imports: [ToneTag],
+  template: `<section class="drafts" [attr.aria-labelledby]="id('-title')">
+    <h2 [id]="id('-title')">AI가 쓴 초안</h2>
+    @if (has('onAsk')) {<div class="draft-ask">
+      <textarea rows="2" aria-label="AI에 부탁할 말" [attr.aria-describedby]="id('-goes')" [value]="words()" [readOnly]="pending()" placeholder="예: 마지막 메일을 세 줄로 줄여 줘" (input)="words.set($any($event.target).value)"></textarea>
+      <p class="draft-note" [id]="id('-goes')">부탁하면 이 말과 함께 AI에 나가는 것: {{value('goes','')}}</p>
+      @if (failed()) {<p role="alert">부탁하지 못했습니다. 다시 눌러 보십시오.</p>}
+      <button type="button" class="madang-button" data-ask [attr.aria-disabled]="!words().trim() || pending()" (click)="order($event.isTrusted)">초안 부탁하기</button>
+    </div>}
+    @if (entries().length) {<ul>
+      @for (entry of entries(); track entry.id) {<li [attr.data-id]="entry.id">
+        <div class="entry-head"><strong>{{entry.ask}}</strong><span>{{entry.at}}</span></div>
+        @if (entry.state) {<madang-tag [badge]="entry.state"/>}
+        @if (entry.reason) {<p class="draft-note">{{entry.reason}}</p>}
+        @if (entry.text) {<p class="draft-text">{{entry.text}}</p>
+          <p class="draft-note">AI가 쓴 초안입니다. 틀릴 수 있으니 확인하고 쓰십시오.@if (entry.basis) { 보고 쓴 것: {{entry.basis}}}</p>}
+        @if (has('onDrop')) {<button type="button" class="madang-button" data-drop [attr.aria-label]="entry.ask + ' 초안 지우기'" [attr.aria-disabled]="pending()" (click)="drop(entry.id,$event.isTrusted)">지우기</button>}
+      </li>}
+    </ul>}
+  </section>`,
+})
+export class Drafts extends MadangComponent {
+  readonly words = signal('');
+  readonly failed = signal(false);
+  constructor() {
+    super();
+    effect(() => {
+      const state = this.host.actionResult();
+      if (state?.message?.action?.name !== 'draft.ask' || state.message.action.sourceComponentId !== this.componentId()) return;
+      if (state.result === 'done') this.words.set('');
+      this.failed.set(state.result === 'failed');
+    });
+  }
+  entries() { return this.value<Draft[]>('entries',[]); }
+  order(trusted: boolean) {
+    const text = this.words().trim();
+    if (text && !this.pending()) void this.fire('onAsk',{text},trusted);
+  }
+  drop(id: string, trusted: boolean) { if (!this.pending()) void this.fire('onDrop',{id},trusted); }
+}
+
 interface Entry {
   id:string; kind:string; at:string; author?:string; text?:string; changes?:{label:string;from:string;to:string}[];
   other?:string; subject?:string; state?:{text:string;tone:string}; reason?:string; undecided?:boolean; held?:boolean;

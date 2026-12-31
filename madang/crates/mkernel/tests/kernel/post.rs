@@ -328,7 +328,9 @@ fn a_connection_does_only_what_it_is_allowed_to() {
         .shop
         .run(|tx| tx.create("res.company", vals! { "name" => "다른 회사" }))
         .unwrap();
-    let tasks = post.shop.run(|tx| tx.search("ir.task", Domain::All));
+    let tasks = post
+        .shop
+        .run(|tx| tx.search("ir.task", field("name").ne("draft/text")));
     let mut others = |company, tasks: Vec<i64>| {
         let (connection, token) = connect_for(&mut post.shop, company, tasks);
         let ctx = post
@@ -568,13 +570,14 @@ fn tasks_follow_the_modules() {
     };
     let kept = [
         "receive/mail.reply".to_string(),
+        "send/mail.news".to_string(),
         "send/shop.order".to_string(),
         "send/shop.partner".to_string(),
     ];
     let (all, count) = tasks(builder());
-    assert_eq!((all.len(), count), (4, 4));
-    assert_eq!(tasks(declared()), (kept.to_vec(), 3));
-    assert_eq!(tasks(builder()), (kept.to_vec(), 4));
+    assert_eq!((all.len(), count), (5, 6));
+    assert_eq!(tasks(declared()), (kept.to_vec(), 5));
+    assert_eq!(tasks(builder()), (kept.to_vec(), 6));
 }
 
 /// The same with the way to PostgreSQL, and what the caller wasn't told is asked for again.

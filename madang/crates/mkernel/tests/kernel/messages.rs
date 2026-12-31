@@ -41,7 +41,9 @@ fn heard(shop: &mut Shop, who: &Ctx, model: &str, id: i64) -> Res<Vec<Message>> 
 
 /// A connection that may do all that is declared, and its token.
 pub fn connect(shop: &mut Shop, company: Option<i64>) -> (i64, String) {
-    let tasks = shop.run(|tx| tx.search("ir.task", Domain::All)).unwrap();
+    let tasks = shop
+        .run(|tx| tx.search("ir.task", field("name").ne("draft/text")))
+        .unwrap();
     connect_for(shop, company, tasks)
 }
 

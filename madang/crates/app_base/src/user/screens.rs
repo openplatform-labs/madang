@@ -61,7 +61,8 @@ pub(crate) fn admin(s: &mut Screens) {
                 Section::new("main", "사용자")
                     .fields(&["name", "login"])
                     .item(Item::new("email").input(InputKind::Email))
-                    .item(Item::new("phone").input(InputKind::Tel)),
+                    .item(Item::new("phone").input(InputKind::Tel))
+                    .fields(&["chat_id"]),
             )
             .section(
                 Section::new("rights", "권한")

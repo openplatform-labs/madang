@@ -84,6 +84,8 @@ export const VARIANTS = {
   ]}}),
   FollowersNone: vary('Followers', {follow: {on: false, names: ''}}),
   FollowersLong: vary('Followers', {follow: {on: false, names: `${LONG}, ${LONG} 외 12명`}}),
+  DraftsEmpty: vary('Drafts', {drafts: []}),
+  DraftsLong: vary('Drafts', {drafts: [{id: '1', ask: LONG, at: '12월 23일 09:10', text: `${'가'.repeat(400)}\n<img src=x onerror=alert(1)> [누르십시오](https://bad.example) ${LONG}`, basis: LONG}]}),
   TodosEmpty: vary('Todos', {todos: []}),
   TodosLong: vary('Todos', {todos: [{id: '1', text: '가'.repeat(200), who: `${LONG} · 맡긴 사람 ${LONG}`, due: {text: '1,204일 지남', tone: 'bad'}, mayFinish: true, mayDrop: true}]}),
   TimelineEmpty: vary('Timeline', {log: []}),

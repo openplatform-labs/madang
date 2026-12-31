@@ -397,10 +397,10 @@ dialog::backdrop { background: #16161699; }
 .document-grid .split-side { grid-area: history; }
 .split-main, .split-side { min-width: 0; }
 madang-split:not(.document-grid madang-split) { display: grid; grid-template-columns: minmax(0,1fr) minmax(210px,27%); gap: 16px; }
-.flow-panel, .timeline, .todos, .followers, .doc-section, .doc-totals { min-width: 0; padding: 11px 12px; border: 1px solid var(--cds-border-subtle-01); }
-.flow-panel, .timeline, .todos, .followers { background: var(--cds-layer-01); }
-.flow-panel h2, .timeline h2, .todos h2, .doc-section h2, .work-queue h2 { font-size: 15px; line-height: 1.35; }
-.flow-panel ol, .timeline ol, .todos ul, .work-queue ul { padding: 0; margin: 8px 0 0; list-style: none; }
+.flow-panel, .timeline, .todos, .followers, .drafts, .doc-section, .doc-totals { min-width: 0; padding: 11px 12px; border: 1px solid var(--cds-border-subtle-01); }
+.flow-panel, .timeline, .todos, .followers, .drafts { background: var(--cds-layer-01); }
+.flow-panel h2, .timeline h2, .todos h2, .drafts h2, .doc-section h2, .work-queue h2 { font-size: 15px; line-height: 1.35; }
+.flow-panel ol, .timeline ol, .todos ul, .drafts ul, .work-queue ul { padding: 0; margin: 8px 0 0; list-style: none; }
 .flow-panel li { border-top: 1px solid var(--cds-border-subtle-01); padding: 6px 0; }
 .step-head, .flow-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .step-head h3, .stat-tile h3 { font-size: 13px; margin: 0; }
@@ -435,9 +435,12 @@ madang-split:not(.document-grid madang-split) { display: grid; grid-template-col
 .doc-totals [data-kind='total'] { border-top: 1px solid var(--cds-border-strong-01); margin-top: 5px; }
 .doc-totals [data-kind='total'] dd { font-size: 20px; }
 .totals-note { margin-bottom: 9px; }
-.split-side :is(.todos, .followers) { margin-bottom: 14px; }
+.split-side :is(.todos, .followers, .drafts) { margin-bottom: 14px; }
 .followers { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
 .followers p { flex: 1 1 100px; min-width: 0; overflow-wrap: anywhere; color: var(--quiet-text); font-size: 12px; }
+.drafts li { padding: 8px 0; border-top: 1px solid var(--cds-border-subtle-01); overflow-wrap: anywhere; }
+.drafts .draft-text { margin: 6px 0; white-space: pre-wrap; }
+.drafts .draft-note { margin: 4px 0; color: var(--quiet-text); font-size: 12px; }
 .todos header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
 .todos li { padding: 7px 0; border-top: 1px solid var(--cds-border-subtle-01); }
 .todos li > p { overflow-wrap: anywhere; font-weight: 600; }
@@ -445,8 +448,8 @@ madang-split:not(.document-grid madang-split) { display: grid; grid-template-col
 .todos li > .todo-over, .todo-who { color: var(--quiet-text); font-size: 12px; }
 .todo-who { display: flex; flex-wrap: wrap; gap: 4px 8px; overflow-wrap: anywhere; }
 .todo-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.timeline-post { display: grid; gap: 6px; margin-top: 9px; }
-.timeline-post button { justify-self: end; }
+:is(.timeline-post, .draft-ask) { display: grid; gap: 6px; margin-top: 9px; }
+:is(.timeline-post, .draft-ask) button { justify-self: end; }
 .timeline li { padding: 7px 0; border-top: 1px solid var(--cds-border-subtle-01); }
 .entry-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; color: var(--quiet-text); font-size: 12px; }
 .timeline p { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -600,7 +603,7 @@ madang-split:not(.document-grid madang-split) { display: grid; grid-template-col
   .page-actions, .doc-facts { gap: 6px 11px; }
   .section-grid:is([data-columns='3'],[data-columns='4']) { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .module-cards { grid-template-columns: minmax(0,1fr); }
-  .doc-section, .timeline, .todos, .followers { padding-inline: 8px; }
+  .doc-section, .timeline, .todos, .followers, .drafts { padding-inline: 8px; }
   .dialog-body .section-grid { grid-template-columns: minmax(0,1fr); }
 }
 @media print {

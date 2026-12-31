@@ -41,6 +41,8 @@ mod messages;
 #[cfg(test)]
 mod news;
 #[cfg(test)]
+mod notices;
+#[cfg(test)]
 mod numbers;
 #[cfg(test)]
 mod oldfiles;
@@ -68,3 +70,5 @@ mod transactions;
 mod unseen;
 #[cfg(test)]
 mod upgrade;
+#[cfg(test)]
+mod written;

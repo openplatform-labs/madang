@@ -3,17 +3,18 @@
 
 use super::Tx;
 use super::messages::{Letter, Way, is_line};
+use super::notices::{NOTICES, notices};
 use super::record::Sent;
 use crate::def::rules::Access;
-use crate::domain::field;
+use crate::domain::{Domain, field};
 use crate::system::SYSTEM_USER;
 use crate::vals;
 use crate::value::Value;
 use mbase::crypto::{random_bytes, same_bytes, to_hex};
 use mbase::{DateTime, Error, Res};
 
-const MODEL: &str = "mail.outbox";
-const MARK_BYTES: usize = 16;
+pub(super) const MODEL: &str = "mail.outbox";
+pub(super) const MARK_BYTES: usize = 16;
 /// How long a connector may take. After that nobody knows whether the message went.
 const LEASE_SECS: i64 = 300;
 const MAX_TRIES: i64 = 10;
@@ -42,9 +43,18 @@ pub struct Sending {
     pub reason: String,
 }
 
+/// What a connector carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    Letter,
+    /// Tells a user in their chat that something has happened to a record. Has only a subject, and nobody answers it.
+    Notice,
+}
+
 /// A message in the hands of a connector.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Parcel {
+    pub kind: Kind,
     pub no: i64,
     pub mark: String,
     /// Which try this is, counted from 1.
@@ -115,10 +125,7 @@ impl Tx<'_> {
         let waiting = field("state")
             .eq("waiting")
             .and(field("company_id").eq(company))
-            .and(
-                field("message_id.model")
-                    .is_in(models.into_iter().map(Value::from).collect::<Vec<Value>>()),
-            )
+            .and(carried(models))
             .and(
                 field("not_before")
                     .is_empty()
@@ -231,12 +238,15 @@ impl Tx<'_> {
         }
         let long_ago = self.now.add_secs(LONG_SECS.saturating_neg())?;
         let late = self.now.add_secs(LEASE_SECS.saturating_neg())?;
-        let waiting = field("state")
-            .eq("waiting")
-            .and(field("message_id.date").le(long_ago));
+        let since = field("message_id.date")
+            .le(long_ago)
+            .or(notices().and(field("not_before").le(long_ago)));
+        let waiting = field("state").eq("waiting").and(since);
         let undecided = field("state")
             .is_in(["unsure", "failed", "refused"].map(Value::from).to_vec())
-            .or(field("state").eq("taken").and(field("taken").le(late)));
+            .or(field("state").eq("taken").and(field("taken").le(late)))
+            // Nobody has to do anything about a notice. It is on "오늘" anyway.
+            .and(notices().negate());
         self.sudo(|tx| Ok((tx.count(MODEL, waiting)?, tx.count(MODEL, undecided)?)))
     }
 
@@ -282,6 +292,9 @@ impl Tx<'_> {
     }
 
     fn hand_over(&mut self, connection: i64, no: i64) -> Res<Option<Parcel>> {
+        if self.sudo(|tx| tx.link(MODEL, no, "message_id"))?.is_none() {
+            return self.hand_over_notice(connection, no);
+        }
         let (message, model, id, user) = self.sudo(|tx| {
             let message = tx.need_link(MODEL, no, "message_id")?;
             Ok((
@@ -304,19 +317,12 @@ impl Tx<'_> {
             }
             Err(error) => return Err(error),
         }
-        let now = self.now;
         self.op(|tx| {
             tx.sudo(|tx| {
-                let attempt = tx.int(MODEL, no, "tries")?.saturating_add(1);
-                let vals = vals! {
-                    "state" => "taken",
-                    "connection_id" => connection,
-                    "tries" => attempt,
-                    "taken" => now,
-                };
-                tx.write(MODEL, &[no], vals)?;
+                let (attempt, until) = tx.give(connection, no)?;
                 let reply = tx.new_address(message)?;
                 Ok(Some(Parcel {
+                    kind: Kind::Letter,
                     no,
                     mark: tx.text(MODEL, no, "mark")?,
                     attempt,
@@ -329,10 +335,57 @@ impl Tx<'_> {
                         body: tx.text("mail.message", message, "body")?,
                     },
                     reply,
-                    until: now.add_secs(LEASE_SECS)?,
+                    until,
                 }))
             })
         })
+    }
+
+    fn hand_over_notice(&mut self, connection: i64, no: i64) -> Res<Option<Parcel>> {
+        let Some(notice) = self.notice_of(no)? else {
+            let vals = vals! {
+                "state" => "refused",
+                "is_over" => true,
+                "reason" => "받을 사람이 이미 봤거나 이제 볼 수 없습니다.",
+            };
+            self.op(|tx| tx.sudo(|tx| tx.write(MODEL, &[no], vals)))?;
+            return Ok(None);
+        };
+        self.op(|tx| {
+            tx.sudo(|tx| {
+                let (attempt, until) = tx.give(connection, no)?;
+                Ok(Some(Parcel {
+                    kind: Kind::Notice,
+                    no,
+                    mark: tx.text(MODEL, no, "mark")?,
+                    attempt,
+                    model: notice.model,
+                    id: notice.id,
+                    letter: Letter {
+                        way: Way::Out,
+                        other: notice.to,
+                        subject: notice.about,
+                        body: String::new(),
+                    },
+                    reply: String::new(),
+                    until,
+                }))
+            })
+        })
+    }
+
+    /// Gives which try this is and until when the connector has to answer.
+    fn give(&mut self, connection: i64, no: i64) -> Res<(i64, DateTime)> {
+        let (now, until) = (self.now, self.now.add_secs(LEASE_SECS)?);
+        let attempt = self.int(MODEL, no, "tries")?.saturating_add(1);
+        let vals = vals! {
+            "state" => "taken",
+            "connection_id" => connection,
+            "tries" => attempt,
+            "taken" => now,
+        };
+        self.write(MODEL, &[no], vals)?;
+        Ok((attempt, until))
     }
 
     /// A person writes to the outside, never the program by itself. An answer to whatever comes in could go round forever.
@@ -348,5 +401,17 @@ impl Tx<'_> {
     fn need_link(&mut self, model: &str, id: i64, name: &str) -> Res<i64> {
         self.link(model, id, name)?
             .ok_or_else(|| Error::Bug(format!("{model} #{id} has no {name}")))
+    }
+}
+
+/// What a connection with these models among its tasks carries.
+pub(super) fn carried(models: Vec<String>) -> Domain {
+    let has_notices = models.iter().any(|it| it == NOTICES);
+    let models: Vec<Value> = models.into_iter().map(Value::from).collect();
+    let letters = field("message_id.model").is_in(models);
+    if has_notices {
+        letters.or(notices())
+    } else {
+        letters
     }
 }

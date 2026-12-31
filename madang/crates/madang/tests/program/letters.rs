@@ -70,7 +70,7 @@ fn screens(s: &mut Screens) {
 /// One case, and a connection that may do all of this. Gives the token of the connection.
 pub fn load(tx: &mut Tx) -> Res<String> {
     tx.create(CASE, vals! { "name" => "첫 사건" })?;
-    let tasks = tx.search("ir.task", Domain::All)?;
+    let tasks = tx.search("ir.task", field("name").ne("draft/text"))?;
     let connection = tx.create(
         "ir.connection",
         vals! { "name" => "우체국", "task_ids" => tasks },

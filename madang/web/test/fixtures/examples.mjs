@@ -258,6 +258,12 @@ export const EXAMPLES = {
 
   Followers: main([{id: 'root', component: 'Followers', following: at('/follow/on'), names: at('/follow/names'), onToggle: event('follow.set', {here: 'form/sale.order/12'})}], {follow: {on: true, names: '김서연, 박지훈'}}),
 
+  Drafts: main([{id: 'root', component: 'Drafts', entries: at('/drafts'), goes: '비고, 바깥 대화의 글 5건까지', onAsk: event('draft.ask', {here: 'form/sale.order/12'}), onDrop: event('draft.drop', {here: 'form/sale.order/12'})}], {drafts: [
+    {id: '3', ask: '답장을 써 줘', at: '12월 23일 09:10', state: {text: '기다리는 중', tone: 'info'}},
+    {id: '2', ask: '마지막 메일을 세 줄로 줄여 줘', at: '12월 23일 09:02', text: '납기를 하루 당겨 달라고 합니다.\n수량은 그대로입니다.\n금요일까지 답을 바랍니다.', basis: '비고, 바깥 대화 2건'},
+    {id: '1', ask: '영어로 옮겨 줘', at: '12월 22일 17:40', state: {text: '못 씀', tone: 'bad'}, reason: 'AI가 쓰지 않겠다고 했습니다.'},
+  ]}),
+
   Todos: main([{id: 'root', component: 'Todos', entries: at('/todos'), onNew: event('todo.new', {here: 'form/sale.order/12'}), onClose: event('todo.close', {here: 'form/sale.order/12'})}], {todos: [
     {id: '4', text: '납기를 하루 당길 수 있는지 창고에 묻기', who: '박지훈 · 맡긴 사람 김서연', due: {text: '1일 지남', tone: 'bad'}, mayFinish: true, mayDrop: true},
     {id: '5', text: '계약서 원본 받기', who: '김서연', due: {text: '3일 남음', tone: 'neutral'}, mayFinish: true},

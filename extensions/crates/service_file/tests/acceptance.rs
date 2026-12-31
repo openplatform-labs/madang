@@ -1,7 +1,7 @@
 //! The points 1 to 7 of `service/ACCEPTANCE.md`, written by those who judge and not by those who made the module.
 
 use mbase::{Error, Json, Res};
-use mkernel::{Ctx, Domain, Input, Received, Vals, vals};
+use mkernel::{Ctx, Domain, Input, Received, Vals, field, vals};
 use mpackage::declare::{self, Base};
 use mprogram::standard;
 use mui::App;
@@ -48,7 +48,7 @@ fn desk() -> Res<Desk> {
             "product.product",
             vals! { "name" => "링바인더", "code" => "RING-1" },
         )?;
-        let tasks = tx.search("ir.task", Domain::All)?;
+        let tasks = tx.search("ir.task", field("name").ne("draft/text"))?;
         let connection = tx.create(
             "ir.connection",
             vals! { "name" => "고객 창구", "company_id" => company, "task_ids" => tasks },

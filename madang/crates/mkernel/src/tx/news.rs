@@ -42,6 +42,8 @@ pub enum Told {
     Given(String),
     /// An activity that the user has given or had to do.
     Closed(String, Close),
+    /// The draft that the user has asked for has come, or won't.
+    Draft(bool),
 }
 
 impl Tx<'_> {
@@ -97,6 +99,7 @@ impl Tx<'_> {
     /// The user has looked at the record, so what is new about it isn't any more.
     pub fn see_record(&mut self, model: &str, id: i64) -> Res<()> {
         let known = self.reg.model(model)?;
+        self.end_notices(known, id)?;
         let seen = of_record(known, id).and(field("user_id").eq(self.uid));
         let found = self.sudo(|tx| tx.search(NEWS, seen))?;
         if found.is_empty() {
@@ -120,7 +123,7 @@ impl Tx<'_> {
     }
 
     /// One of the user's news, or nothing if they may not read what it is about, or if it is gone.
-    fn news(&mut self, id: i64) -> Res<Option<News>> {
+    pub(super) fn news(&mut self, id: i64) -> Res<Option<News>> {
         let (model, record, kind, source) = self.sudo(|tx| {
             Ok((
                 tx.text(NEWS, id, "model")?,
@@ -136,6 +139,7 @@ impl Tx<'_> {
         let what = match kind.as_str() {
             "log" => self.told_log(known, source)?,
             "letter" => self.told_letter(known, source)?,
+            "draft" => self.is_written(source)?.map(Told::Draft),
             _ => self.told_activity(source, &kind)?,
         };
         let Some(what) = what else {
@@ -278,6 +282,7 @@ impl Tx<'_> {
                 return Ok(());
             }
             tx.create(NEWS, vals)?;
+            tx.queue_notice(user, model, id)?;
             let old = tx.search(NEWS, field("user_id").eq(user))?;
             match old.get(MAX_NEWS..) {
                 Some(old) if !old.is_empty() => tx.delete(NEWS, old),

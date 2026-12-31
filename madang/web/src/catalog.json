@@ -1259,7 +1259,7 @@
   },
   "Split": {
    "type": "object",
-   "description": "본문과 옆 칸. 넓으면 옆 칸이 오른쪽에 붙고 좁으면 본문 아래로 내려간다. 문서 화면에서 옆 칸에 Todos, Followers, Timeline을 둔다.",
+   "description": "본문과 옆 칸. 넓으면 옆 칸이 오른쪽에 붙고 좁으면 본문 아래로 내려간다. 문서 화면에서 옆 칸에 Todos, Followers, Drafts, Timeline을 둔다.",
    "properties": {
     "component": {
      "const": "Split"
@@ -1794,6 +1794,35 @@
     "onClose": {
      "$ref": "common_types.json#/$defs/Action",
      "description": "할 일을 끝내거나 그만두었다. [adds to context: id (할 일의 id), action (done=끝냄, dropped=그만둠)]"
+    }
+   },
+   "required": [
+    "component",
+    "entries"
+   ]
+  },
+  "Drafts": {
+   "type": "object",
+   "description": "AI에 부탁한 초안. 언제나 \"AI가 쓴 초안\"이라고 밝히고, 글은 글로만 보인다. 쓰는 것은 사람이 한다.",
+   "properties": {
+    "component": {
+     "const": "Drafts"
+    },
+    "entries": {
+     "$ref": "common_types.json#/$defs/DynamicValue",
+     "description": "최신 것부터. [shape: DraftEntry[]]"
+    },
+    "goes": {
+     "$ref": "common_types.json#/$defs/DynamicString",
+     "description": "부탁하면 바깥으로 나가는 것의 이름. 부탁하는 칸 옆에 보인다."
+    },
+    "onAsk": {
+     "$ref": "common_types.json#/$defs/Action",
+     "description": "초안을 부탁했다. 없으면 부탁하는 칸을 보이지 않는다. [adds to context: text (부탁한 말)]"
+    },
+    "onDrop": {
+     "$ref": "common_types.json#/$defs/Action",
+     "description": "초안을 지웠다. [adds to context: id (초안의 id)]"
     }
    },
    "required": [
@@ -2703,6 +2732,9 @@
     },
     {
      "$ref": "#/components/Todos"
+    },
+    {
+     "$ref": "#/components/Drafts"
     },
     {
      "$ref": "#/components/Badge"
@@ -3785,6 +3817,45 @@
    ],
    "additionalProperties": false
   },
+  "DraftEntry": {
+   "type": "object",
+   "description": "AI에 부탁한 초안 한 건. 최신 것부터 보낸다. 부탁한 사람에게만 간다.",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "ask": {
+     "type": "string",
+     "description": "부탁한 말."
+    },
+    "at": {
+     "type": "string",
+     "description": "부탁한 때."
+    },
+    "text": {
+     "type": "string",
+     "description": "AI가 쓴 글. 글로만 보이고, 안의 주소나 표시를 링크나 그림으로 만들지 않는다. 아직 오지 않았으면 없다."
+    },
+    "basis": {
+     "type": "string",
+     "description": "무엇을 보고 썼는지."
+    },
+    "state": {
+     "$ref": "#/$defs/BadgeValue",
+     "description": "글이 없을 때 어디까지 왔는지."
+    },
+    "reason": {
+     "type": "string",
+     "description": "쓰지 못한 까닭."
+    }
+   },
+   "required": [
+    "id",
+    "ask",
+    "at"
+   ],
+   "additionalProperties": false
+  },
   "RecordHit": {
    "type": "object",
    "description": "recordSearch 결과. detail은 이름만으로 모자랄 때 옆에 보일 말이다.",
@@ -4023,6 +4094,13 @@
    "type": "array",
    "items": {
     "$ref": "#/$defs/TodoEntry"
+   }
+  },
+  "Drafts_entries": {
+   "description": "Drafts.entries에 묶인 값.",
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/DraftEntry"
    }
   },
   "recordSearch_result": {

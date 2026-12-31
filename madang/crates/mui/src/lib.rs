@@ -11,6 +11,7 @@ pub mod button;
 pub mod desk;
 pub mod dialog;
 pub mod dispatch;
+pub mod drafts;
 pub mod form;
 pub mod format;
 pub mod incoming;

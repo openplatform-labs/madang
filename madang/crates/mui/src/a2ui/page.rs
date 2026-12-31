@@ -3,7 +3,8 @@
 use super::event::Event;
 use super::props::components;
 use super::shape::{
-    BadgeValue, Crumb, Fact, FlowStep, RailItem, ShellNotice, Stage, TimelineEntry, TodoEntry,
+    BadgeValue, Crumb, DraftEntry, Fact, FlowStep, RailItem, ShellNotice, Stage, TimelineEntry,
+    TodoEntry,
 };
 use super::ui::Id;
 use super::value::{At, Text};
@@ -96,5 +97,12 @@ components! {
     Todos = "Todos" (E entries: At<Vec<TodoEntry>> = "entries") {
         on_new: Event = "onNew",
         on_close: Event = "onClose",
+    }
+    /// What a machine has written for the user, always marked as such.
+    Drafts = "Drafts" (E entries: At<Vec<DraftEntry>> = "entries") {
+        /// What leaves the house if the user asks.
+        goes: Text = "goes",
+        on_ask: Event = "onAsk",
+        on_drop: Event = "onDrop",
     }
 }

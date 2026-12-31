@@ -189,6 +189,8 @@ impl<'a> Tx<'a> {
             }
             self.drop_activities(model, ids)?;
             self.drop_followers(model, ids)?;
+            self.drop_notices(model, ids)?;
+            self.drop_drafts(model, ids)?;
             if model.talks.is_some() {
                 self.drop_messages(model, ids)?;
             }

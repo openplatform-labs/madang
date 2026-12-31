@@ -63,6 +63,8 @@ words! {
         TodoClose = "todo.close",
         FollowSet = "follow.set",
         NewsSeen = "news.seen",
+        DraftAsk = "draft.ask",
+        DraftDrop = "draft.drop",
         AuthLogin = "auth.login",
         AuthLogout = "auth.logout",
     }

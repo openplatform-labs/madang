@@ -170,6 +170,12 @@ export const SHAPES = {
     over: text('끝난 때와 사람. 비어 있으면 아직 열려 있다.'),
     mayFinish: {...bool, description: '이 사람이 끝낼 수 있다.'}, mayDrop: {...bool, description: '이 사람이 그만둘 수 있다.'},
   }, ['id', 'text', 'who']),
+  DraftEntry: obj('AI에 부탁한 초안 한 건. 최신 것부터 보낸다. 부탁한 사람에게만 간다.', {
+    id: str, ask: text('부탁한 말.'), at: text('부탁한 때.'),
+    text: text('AI가 쓴 글. 글로만 보이고, 안의 주소나 표시를 링크나 그림으로 만들지 않는다. 아직 오지 않았으면 없다.'),
+    basis: text('무엇을 보고 썼는지.'),
+    state: {...ref('BadgeValue'), description: '글이 없을 때 어디까지 왔는지.'}, reason: text('쓰지 못한 까닭.'),
+  }, ['id', 'ask', 'at']),
   RecordHit: obj('recordSearch 결과. detail은 이름만으로 모자랄 때 옆에 보일 말이다.', {id: str, label: str, detail: str}, ['id', 'label']),
   CommandHit: obj('commandSearch 결과.', {
     id: text('command.run에 그대로 돌아올 id.'), label: str, detail: str,

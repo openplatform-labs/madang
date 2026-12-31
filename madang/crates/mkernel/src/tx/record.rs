@@ -2,6 +2,7 @@
 //! sent since would wait here once more, so the connection stops and a person decides.
 
 use super::Tx;
+use super::outbox::carried;
 use crate::def::rules::Access;
 use crate::domain::{Domain, field};
 use crate::vals;
@@ -52,7 +53,7 @@ impl Tx<'_> {
         record: &Record,
         is_carrying: bool,
     ) -> Res<Option<String>> {
-        self.check_own(connection)?;
+        self.check_carrier(connection)?;
         if let Some(why) = self.stopped(connection)? {
             return Ok(Some(why));
         }
@@ -82,7 +83,7 @@ impl Tx<'_> {
 
     /// Of a stopped connection: these have gone, says the connector's own list. Gives how many of them are not here.
     pub fn compare_sent(&mut self, connection: i64, sent: &[(i64, String)]) -> Res<usize> {
-        self.check_own(connection)?;
+        self.check_carrier(connection)?;
         if self.stopped(connection)?.is_none() {
             return Err(Error::Invalid(
                 "멈추지 않은 연결은 견주지 않습니다.".to_string(),
@@ -156,7 +157,19 @@ impl Tx<'_> {
             count = count.saturating_add(1);
         }
         self.doubt_messages(Domain::All)?;
+        self.end_open_drafts()?;
         Ok(count)
+    }
+
+    /// A connection that writes drafts carries nothing, and nobody who has its token can make it.
+    fn check_carrier(&mut self, connection: i64) -> Res<()> {
+        self.check_own(connection)?;
+        if self.is_drafter(connection)? {
+            return Err(Error::Access(
+                "초안을 쓰는 연결은 다른 일을 하지 못합니다.".to_string(),
+            ));
+        }
+        Ok(())
     }
 
     /// Why the connection has stopped.
@@ -209,11 +222,7 @@ impl Tx<'_> {
     }
 
     fn stop(&mut self, connection: i64, record: &Record, why: &str) -> Res<()> {
-        let models: Vec<Value> = self
-            .tasks_of(connection, "send/")?
-            .into_iter()
-            .map(Value::from)
-            .collect();
+        let own = carried(self.tasks_of(connection, "send/")?);
         let (now, company) = (self.now, self.company);
         // Once an administrator has looked at it, the same record is no reason to stop again.
         let received = record.received.as_ref();
@@ -228,8 +237,7 @@ impl Tx<'_> {
             tx.sudo(|tx| {
                 tx.write(MODEL, &[connection], vals)?;
                 tx.post(MODEL, connection, &format!("연결을 멈췄습니다. {why}"))?;
-                let own = field("company_id").eq(company);
-                tx.doubt_messages(own.and(field("message_id.model").is_in(models)))
+                tx.doubt_messages(own.and(field("company_id").eq(company)))
             })
         })
     }
@@ -248,7 +256,7 @@ impl Tx<'_> {
     /// Without a word of what was written.
     fn about_parcel(&mut self, no: i64) -> Res<String> {
         let Some(message) = self.link(OUTBOX, no, "message_id")? else {
-            return Ok(format!("발신 {no}"));
+            return Ok(format!("발신 {no}: 채팅 알림"));
         };
         let model = self.text("mail.message", message, "model")?;
         let id = self.int("mail.message", message, "res_id")?;
@@ -272,7 +280,7 @@ fn told(lines: &[String], missing: usize) -> String {
     );
     if missing > 0 {
         text.push_str(&format!(
-            " 바깥으로 갔지만 여기에는 없는 것이 {missing}건입니다. 백업 뒤에 쓴 것이라 되살릴 수 없습니다."
+            " 바깥으로 갔지만 여기에는 없는 것이 {missing}건입니다. 백업 뒤에 쓴 것이거나 오래되어 지운 채팅 알림이라 되살릴 수 없습니다."
         ));
     }
     for line in lines.iter().take(MOST_LINES) {

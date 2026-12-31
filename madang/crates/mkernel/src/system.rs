@@ -1,6 +1,7 @@
 //! The models that the platform itself needs. `app_base` adds to them what an office needs.
 
 mod connections;
+mod drafts;
 mod rights;
 
 use crate::def::builder::Builder;
@@ -31,6 +32,7 @@ pub(crate) fn register(b: &mut Builder) {
     register_messages(b);
     register_activities(b);
     register_news(b);
+    drafts::register(b);
     connections::register(b);
 }
 
@@ -50,6 +52,14 @@ fn register_people(b: &mut Builder) {
         // A hash, and still nobody's business.
         .field("password", text("비밀번호").groups(&[]).no_copy())
         .field("active", boolean("사용").default(true))
+        // Where a connector tells them what is new. Whoever writes another's here would hear of their records.
+        .field(
+            "chat_id",
+            text("채팅 계정")
+                .help("채팅 서비스가 정한 계정의 번호입니다. 적으면 새 소식이 있는 문서의 번호와 링크가 채팅으로 갑니다.")
+                .groups(&[ADMINS])
+                .no_copy(),
+        )
         .field(
             "company_id",
             many2one("기본 회사", "res.company")
@@ -64,6 +74,8 @@ fn register_people(b: &mut Builder) {
         .order("name")
         .search_by(&["name", "login"])
         .unique(&["login"], "'로그인'이 같은 사용자가 이미 있습니다.")
+        .unique(&["chat_id"], "'채팅 계정'이 같은 사용자가 이미 있습니다.")
+        .constraint(&["chat_id"], check_chat)
         .constraint(&["company_id", "company_ids"], check_companies)
         .permit("base.user", "r", Domain::All)
         .permit("base.system", "crud", Domain::All)
@@ -280,6 +292,7 @@ fn register_news(b: &mut Builder) {
         ("letter", "바깥 대화"),
         ("given", "맡은 할 일"),
         ("closed", "끝난 할 일"),
+        ("draft", "초안"),
     ];
     b.model("mail.news", "알림")
         .field("user_id", person("받는 사람"))
@@ -298,6 +311,21 @@ fn register_news(b: &mut Builder) {
 fn check_zone(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     for id in ids {
         Zone::parse(&tx.text("res.company", *id, "zone")?)?;
+    }
+    Ok(())
+}
+
+fn check_chat(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    for id in ids {
+        if tx
+            .text("res.users", *id, "chat_id")?
+            .chars()
+            .any(|it| it.is_whitespace() || it.is_control())
+        {
+            return Err(Error::Invalid(
+                "'채팅 계정'에는 빈칸을 쓸 수 없습니다.".to_string(),
+            ));
+        }
     }
     Ok(())
 }

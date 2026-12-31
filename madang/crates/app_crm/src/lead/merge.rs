@@ -137,15 +137,16 @@ fn move_activities(tx: &mut Tx, stays: i64, others: &[i64]) -> Res<()> {
     tx.write("mail.activity", &found, vals! { "res_id" => stays })
 }
 
-/// Who has followed one of them hears of the one that stays.
+/// Who has followed one of them hears of the one that stays, and keeps the drafts.
 fn move_followers(tx: &mut Tx, stays: i64, others: &[i64]) -> Res<()> {
     for id in others {
-        for name in ["mail.follower", "mail.news"] {
+        for name in ["mail.follower", "mail.news", "mail.outbox", "mail.draft"] {
             let of = |id: i64| field("model").eq(MODEL).and(field("res_id").eq(id));
             for found in tx.search(name, of(*id))? {
                 let user = tx.link(name, found, "user_id")?;
                 let same = of(stays).and(field("user_id").eq(user));
-                if name == "mail.news" || tx.find(name, same)?.is_none() {
+                let is_each = ["mail.news", "mail.draft"].contains(&name);
+                if is_each || tx.find(name, same)?.is_none() {
                     tx.set(name, found, "res_id", stays)?;
                 }
             }

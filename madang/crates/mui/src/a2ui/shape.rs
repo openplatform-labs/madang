@@ -150,6 +150,15 @@ shapes! {
         over: String = "over",
         may_finish: bool = "mayFinish", may_drop: bool = "mayDrop"
     }
+    /// A text that a machine has written because the user asked for it.
+    DraftEntry {
+        id: String = "id", ask: String = "ask", at: String = "at";
+        text: String = "text",
+        /// What it was written from.
+        basis: String = "basis",
+        /// As long as there is no text.
+        state: Option<BadgeValue> = "state", reason: String = "reason"
+    }
     RecordHit { id: String = "id", label: String = "label"; detail: String = "detail" }
     CommandHit { id: String = "id", label: String = "label", kind: CommandKind = "kind"; detail: String = "detail" }
 }

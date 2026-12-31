@@ -60,7 +60,7 @@ cargo run --release -p madang -- --data ~/madang-data
 ## Rattle, A2UI, Odoo와의 관계
 
 - **Rattle**: 증명을 쓸 수 있는, Rust와 비슷한 언어다. 서버의 소스는 Rattle과 Rust 컴파일러가 모두 받아들이는 표기로만 썼다. Rattle 컴파일러는 x86-64 Linux에서만 돌아서, 이 Mac에서는 Rust로 빌드한다. 외부 Rust 패키지는 없다.
-- **A2UI**: 서버가 화면을 메시지로 보내는 공개 규격이다. 브라우저는 공식 렌더러에 우리 부품 25개를 더해 그린다.
+- **A2UI**: 서버가 화면을 메시지로 보내는 공개 규격이다. 브라우저는 공식 렌더러에 우리 부품 28개를 더해 그린다.
 - **Odoo**: Odoo 20.0이 하는 일을 읽고 정리해([docs/analysis](docs/analysis)) 업무 규칙의 근거로 삼았다. 소스, 화면, 글, 계정과목표는 옮기지 않고 새로 만들었다. Odoo의 모듈이나 자료를 넣어 쓸 수는 없다. 분석에 쓴 Odoo 원본은 이 저장소에 없고 실행에도 필요 없다.
 
 ## Rattle로 확인한 것
@@ -68,13 +68,13 @@ cargo run --release -p madang -- --data ~/madang-data
 | 무엇 | 결과 |
 |---|---|
 | 컴파일 | 서버의 crate 16개 모두와 실행 파일을 진짜 Rattle 컴파일러로 만들었다. **이 빌드는 증명을 검사하지 않는다** |
-| 시험 | Rattle로 컴파일한 시험 1,626개가 모두 통과했다. 일부러 죽여 보는 시험처럼 Rattle로 돌릴 수 없는 몇 개는 빠진다 |
+| 시험 | Rattle로 컴파일한 시험 1,647개가 모두 통과했다. 일부러 죽여 보는 시험처럼 Rattle로 돌릴 수 없는 몇 개는 빠진다 |
 | 화면 | Rattle로 만든 프로그램에서 기본 화면 시험과 업무 흐름 여덟 가지(판매, 구매, 반품과 환불, 선급금, 외화, 입사와 퇴사, 사원 동기화, LDAP 서버에서 로그인까지)가 끝까지 됐다 |
 | **증명** | `ledger_core`의 함수 **다섯 개뿐이다**: 다음 번호(`next_number`), 차변과 대변이 같은가(`is_balanced`), 반올림(`split_half_up`), 남김없는 배분(`allocate`), 허용된 상태 변화(`can_move`) |
 
 증명의 뜻은 이렇다: 표준 라이브러리의 계약이 맞다면, 이 다섯 함수는 어떤 입력에서도 답을 내고 끝나며 `src/lib.rt`에 적은 조건을 지킨다. 이 함수를 쓰는 나머지 프로그램과 표준 라이브러리는 증명하지 않았다. 나머지는 시험으로 확인한 것이다.
 
-컴파일과 시험은 2026년 12월 27일의 소스로 확인했다. Rattle로 만든 프로그램의 화면은 12월 26일 11시 44분의 소스로 확인했다. 그 뒤의 소스로는 모듈 화면만 Rattle로 만든 프로그램에서 확인했다. 소스를 고치면 다시 돌려야 한다. 돌리는 방법은 [도구 설명서](madang/tools/README.md)에 있다.
+시험은 2026년 12월 31일의 소스로, 실행 파일의 컴파일은 12월 27일의 소스로 확인했다. Rattle로 만든 프로그램의 화면은 12월 26일 11시 44분의 소스로 확인했다. 그 뒤의 소스로는 모듈 화면만 Rattle로 만든 프로그램에서 확인했다. 소스를 고치면 다시 돌려야 한다. 돌리는 방법은 [도구 설명서](madang/tools/README.md)에 있다.
 
 ## 검사 돌리기
 
@@ -88,6 +88,8 @@ tools/postgres-tests.sh                        # 같은 시험을 PostgreSQL에�
 cargo build --release -p madang && node web/test/e2e-flow.mjs   # 문의에서 수금, 부족에서 지급까지
 (cd ../connectors/mail && python3 -m unittest)  # 메일 연결 프로그램. 가짜 메일 서버로
 (cd ../connectors/portal && node --test connector.test.mjs connector.socket.mjs)  # 고객 창구 연결 프로그램
+(cd ../connectors/chat && python3.11 -m unittest)  # 채팅 연결 프로그램
+(cd ../connectors/ai && python3.11 -m unittest)    # AI 연결 프로그램
 (cd ../connectors/ldap && python3 -m unittest)  # AD/LDAP 연결 프로그램. slapd가 있으면 진짜 서버로
 ```
 
@@ -106,10 +108,11 @@ cargo build --release -p madang && node web/test/e2e-flow.mjs   # 문의에서 �
 | [docs/UPDATES.md](docs/UPDATES.md) | 쓰는 중인 모듈을 자료를 둔 채 새 버전으로 바꾸고 되돌리는 규칙. 관리 화면에서 바꿀 수 있고, 바꾼 뒤에 돌아가는 화면은 아직 없다 |
 | [docs/MODULE_LANGUAGE.md](docs/MODULE_LANGUAGE.md) | 모듈 파일 쓰기: 선언, 규칙, A2UI 자기소개. 이 언어로 제조와 프로젝트를 만들었다 |
 | [extensions/README.md](extensions/README.md) | 마당을 고치지 않고 밖에서 모듈을 만들어 붙이기. 작은 예제가 있다 |
-| [docs/CONNECTIONS.md](docs/CONNECTIONS.md) | 문서의 대화와 메일, 채팅, AI, API로 바깥과 잇는 설계. 대화의 모델, 수신함과 발신함, 연결용 API, 모듈 파일로 받고 보내기, 대화 화면, 할 일, 알림, 메일까지 만들었다. **메일은 가짜 서버로만 시험했고, 채팅과 AI는 아직 없다** |
+| [docs/CONNECTIONS.md](docs/CONNECTIONS.md) | 문서의 대화와 메일, 채팅, AI, API로 바깥과 잇는 설계. 대화의 모델, 수신함과 발신함, 연결용 API, 모듈 파일로 받고 보내기, 대화 화면, 할 일, 알림, 메일, 채팅 알림, AI 초안까지 만들었다. **메일, 채팅, AI는 모두 가짜 서버로만 시험했다** |
 | [docs/CONNECTORS.md](docs/CONNECTORS.md) | 연결 프로그램 쓰기: 바깥의 시스템을 마당에 잇는 프로그램을 만드는 사람이 읽는 API의 약속 |
 | [connectors/mail/README.md](connectors/mail/README.md) | 메일함 하나를 마당에 잇는 프로그램: 메일을 문의로, 견적을 메일로, 답장을 견적의 대화로 |
 | [connectors/portal/README.md](connectors/portal/README.md) | 지어낸 고객 창구를 마당에 잇는 예: 수리 접수를 받고 답을 올린다. Node.js이고, 공개 문서만 보고 만들었다 |
+| [connectors/chat/README.md](connectors/chat/README.md), [connectors/ai/README.md](connectors/ai/README.md) | 새 소식을 Slack의 1:1 대화로 알리는 프로그램과, 부탁받은 초안을 Claude에 물어 오는 프로그램. 둘 다 Python 3.11 이상 |
 | [docs/POSTGRES.md](docs/POSTGRES.md) | PostgreSQL을 주 저장소로 쓰는 설계. 왜 이렇게 만들었고 무엇을 확인했는지 |
 | [docs/POSTGRES_OPERATION.md](docs/POSTGRES_OPERATION.md) | 장부를 PostgreSQL에 두고 운영하는 안내서: 시작, 옮기기, 백업, 이어받기, SQL로 읽기 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MODULES.md](docs/MODULES.md) | 설계와 업무 모듈의 약속 |

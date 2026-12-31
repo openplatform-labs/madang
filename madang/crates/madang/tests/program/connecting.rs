@@ -444,3 +444,65 @@ fn at_the_same_time_everything_still_happens_once() -> Res<()> {
     let ended = running.join();
     ended.map_err(|_| Error::Bug("the server has failed".to_string()))
 }
+
+/// A machine that writes drafts, and a chat, through the port.
+#[test]
+fn drafts_and_notices_come_through_the_port() -> Res<()> {
+    let mut house = house()?;
+    let machine = house.app.run(&Ctx::system(), |tx| {
+        let user = tx.search("res.users", field("login").eq("clerk"))?;
+        tx.write("res.users", &user, vals! { "chat_id" => "U1" })?;
+        let tasks = tx.search("ir.task", field("name").eq("draft/text"))?;
+        let vals = vals! { "name" => "기계", "task_ids" => tasks };
+        let machine = tx.create("ir.connection", vals)?;
+        let vals = vals! { "model" => CASE, "what" => "field", "field" => "name" };
+        tx.create("ir.outgoing", vals)?;
+        tx.new_token(machine)
+    })?;
+    let carrier = std::mem::replace(&mut house.token, machine);
+    assert_eq!(
+        house.call("/api/draft/take", "{}").1.to_string(),
+        r#"{"draft":null}"#
+    );
+    let ask = |tx: &mut Tx| tx.ask_draft(CASE, 1, "줄여 줘");
+    house.app.run(&Ctx::user(house.clerk), ask)?;
+    let (status, body) = house.call("/api/draft/take", "{}");
+    assert_eq!(status, 200);
+    let draft = body.get("draft").unwrap();
+    assert_eq!(draft.str("ask")?, "줄여 줘");
+    assert_eq!(draft.arr("fields")?[0].str("text")?, "첫 사건");
+    assert!(!body.to_string().contains(CASE), "{body}");
+    for (path, body) in [
+        ("/api/out/take", "{}"),
+        ("/api/out/compare", r#"{"sent":[]}"#),
+        ("/api/in/mail.reply", r#"{"key":"k","parts":{}}"#),
+    ] {
+        assert_eq!(house.call(path, body).0, 403, "{path}");
+    }
+    let done = |end: &str| {
+        let (no, mark) = (draft.int("no").unwrap(), draft.str("mark").unwrap());
+        format!(r#"{{"no":{no},"mark":"{mark}","attempt":1,{end}}}"#)
+    };
+    for wrong in [r#""end":"sent""#, r#""end":"done""#, r#""end":"failed""#] {
+        assert_eq!(house.call("/api/draft/done", &done(wrong)).0, 422);
+    }
+    let end = done(r#""end":"done","text":"한 줄""#);
+    for _ in 0..2 {
+        assert_eq!(house.call("/api/draft/done", &end).0, 200);
+    }
+    let other = done(r#""end":"failed","reason":"x","final":true"#);
+    assert_eq!(house.call("/api/draft/done", &other).0, 409);
+
+    house.token = carrier;
+    assert_eq!(house.call("/api/draft/take", "{}").0, 403);
+    let (status, body) = house.call("/api/out/take", "{}");
+    assert_eq!(status, 200);
+    let notices = body.arr("messages")?;
+    assert_eq!(notices.len(), 1, "{body}");
+    assert_eq!(notices[0].str("kind")?, "notice");
+    assert_eq!(notices[0].str("to")?, "U1");
+    assert_eq!(notices[0].str("location")?, format!("form/{CASE}/1"));
+    assert_eq!(notices[0].str("body")?, "");
+    assert!(!body.to_string().contains("첫 사건"), "{body}");
+    Ok(())
+}

@@ -212,7 +212,7 @@ impl Tx<'_> {
     }
 
     /// The company of the record, or the one that the user works in if all companies share it.
-    fn company_of(&mut self, model: &ModelDef, id: i64) -> Res<i64> {
+    pub(super) fn company_of(&mut self, model: &ModelDef, id: i64) -> Res<i64> {
         let own = match model.company {
             Some(company) => {
                 let name = &self.reg.def(company)?.name;

@@ -32,7 +32,7 @@ const wrongNumber = partner.number.replace(/\d$/, digit => (Number(digit) + 1) %
 
 // All lists of the administration. What a synchronization has written down is for nobody to change, and employees are changed
 // in the office.
-const ADMINISTERED = ['hr.directory', 'ir.access', 'ir.connection', 'ir.sequence', 'res.company', 'res.country', 'res.currency', 'res.groups', 'res.users'];
+const ADMINISTERED = ['hr.directory', 'ir.access', 'ir.connection', 'ir.outgoing', 'ir.sequence', 'res.company', 'res.country', 'res.currency', 'res.groups', 'res.users'];
 const ONLY_READ = ['hr.employee', 'hr.sync.held', 'hr.sync.run'];
 
 /** Opens a stage of the rail with all its groups. Gives the addresses below it. */
@@ -122,6 +122,11 @@ await office.work({
     assert.equal(await root.count(root.at('run_new_token')), 0);
     await root.visit('list/res.users');
     assert.ok(!(await root.rows()).some(row => row.includes('메일')));
+    // Nothing leaves for a machine until somebody says so here.
+    await root.visit('form/ir.outgoing/new');
+    await root.fill({model: 'sale.order', field: 'note'});
+    await root.save();
+    await root.saved('ir.outgoing');
     const {changed, read} = await walk(root, 'admin/', [2, 3, 4, 5].map(n => `.rail > ul > li:nth-child(${n})`));
     assert.deepEqual(changed, ADMINISTERED);
     assert.deepEqual(read, ONLY_READ);

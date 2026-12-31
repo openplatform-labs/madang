@@ -188,6 +188,8 @@ fn words(what: &Told) -> String {
             };
             format!("{what} {} ({})", line(subject), line(other))
         }
+        Told::Draft(true) => "부탁한 초안이 왔음".to_string(),
+        Told::Draft(false) => "부탁한 초안을 못 씀".to_string(),
         Told::Given(what) => format!("할 일을 맡김 \"{what}\""),
         Told::Closed(what, Close::Done) => format!("할 일을 끝냄 \"{what}\""),
         Told::Closed(what, Close::Dropped) => format!("할 일을 그만둠 \"{what}\""),

@@ -72,6 +72,9 @@ pub enum What {
     /// Begins or ends to follow the document.
     Follow(bool),
     SeeNews(i64),
+    /// Asks for a draft about the document, in these words.
+    AskDraft(String),
+    DropDraft(i64),
     Login(Login),
     Logout,
 }
@@ -91,6 +94,8 @@ impl What {
                 | What::CloseTodo { .. }
                 | What::Follow(_)
                 | What::SeeNews(_)
+                | What::AskDraft(_)
+                | What::DropDraft(_)
         )
     }
 }
@@ -301,6 +306,16 @@ pub fn see_news() -> Event {
     event(ActionName::NewsSeen, &Place::Home)
 }
 
+/// For `Drafts`, which adds the text.
+pub fn ask_draft(here: &Place) -> Event {
+    event(ActionName::DraftAsk, here)
+}
+
+/// For `Drafts`, which adds the id.
+pub fn drop_draft(here: &Place) -> Event {
+    event(ActionName::DraftDrop, here)
+}
+
 /// For `Timeline`, which adds the id of the entry and `how`: `sent` or `again`.
 pub fn settle(here: &Place) -> Event {
     event(ActionName::MessageSettle, here)
@@ -394,6 +409,8 @@ impl Act {
                     .ok_or_else(malformed)?,
             ),
             ActionName::NewsSeen => What::SeeNews(record_id(context.str("id")?)?),
+            ActionName::DraftAsk => What::AskDraft(text(context, "text")),
+            ActionName::DraftDrop => What::DropDraft(record_id(context.str("id")?)?),
             ActionName::AuthLogin => What::Login(Login {
                 login: text(context, "login"),
                 password: text(context, "password"),
