@@ -346,15 +346,48 @@ fn lists(ui: &mut Ui, here: &Place) -> Vec<Id> {
         .stacked(true)
         .empty_text("자료가 없습니다.")
         .on_select(act::pick(here));
+    let gantt = Gantt::new(ui.put(paths::gantt(), schedule()))
+        .empty_text("일정이 없습니다.")
+        .on_open(act::row(here));
     [
         ui.add("filter", bar),
         period,
         ui.add("table", table),
         ui.add("board", board),
         ui.add("chart", chart),
+        ui.add("gantt", gantt),
     ]
     .into_iter()
     .collect()
+}
+
+fn schedule() -> GanttData {
+    let row = GanttRow {
+        id: text("2"),
+        label: text("제작"),
+        group: text("포장 설비"),
+        depth: Some(1),
+        start: text("2026-12-01"),
+        end: text("2026-12-10"),
+        percent: Some(Dec::from(40)),
+        text: text("2026-12-01 ~ 2026-12-10 · 10일 · 40%"),
+        tone: Some(Tone::Bad),
+        badge: text("늦음"),
+        sum: true,
+        fixed: true,
+        after: vec![text("1")],
+    };
+    let undated = GanttRow {
+        id: text("1"),
+        label: text("설계"),
+        ..GanttRow::default()
+    };
+    GanttData {
+        from: text("2026-12-01"),
+        until: text("2026-12-31"),
+        today: text("2026-12-24"),
+        rows: vec![undated, row],
+    }
 }
 
 fn home(ui: &mut Ui) -> Vec<Id> {
@@ -654,6 +687,7 @@ fn the_builders_know_the_whole_catalog() -> Res<()> {
         "LineItems",
         "Totals",
         "Chart",
+        "Gantt",
         "WorkQueue",
         "StatTile",
         "Timeline",

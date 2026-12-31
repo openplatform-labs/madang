@@ -1,0 +1,105 @@
+@if(!rows().length){<p class="empty">{{value('emptyText','보여 줄 일정이 없습니다.')}}</p>}
+@else {
+  <div class="gantt-tools">
+    @if(!asTable()){
+      <div class="gantt-scales" role="group" aria-label="날짜의 간격">
+        @for(one of scales;track one[0]){
+          <button type="button" class="madang-button" data-kind="ghost" [attr.data-scale]="one[0]"
+            [attr.aria-pressed]="scale()===one[0]" (click)="choose(one[0])">{{one[1]}}</button>
+        }
+      </div>
+      <ul class="gantt-legend" aria-hidden="true">
+        <li><svg width="22" height="10"><rect class="gantt-bar" width="22" height="10"/><rect class="gantt-done" width="12" height="10"/></svg>진척</li>
+        @if(today()!==undefined){<li><svg width="10" height="12"><line class="gantt-today" x1="5" x2="5" y2="12"/></svg>오늘</li>}
+        @if(hasFixed()){<li><svg width="10" height="10"><path class="gantt-pin" d="M5 0L10 5L5 10L0 5Z"/></svg>시작일 고정</li>}
+        @if(hasLinks()){<li><svg width="22" height="10"><path class="gantt-link" d="M0 5H16"/><path class="gantt-tip" d="M22 5L15 1.5V8.5Z"/></svg>먼저 끝나야 함</li>}
+      </ul>
+    }
+    <button type="button" class="madang-button" data-kind="ghost" data-as-table [attr.aria-pressed]="asTable()"
+      (click)="asTable.set(!asTable())">{{asTable()?'그림으로 보기':'표로 보기'}}</button>
+  </div>
+  @if(asTable()){
+    <div class="gantt-table" tabindex="0" role="region" aria-label="일정표">
+      <table>
+        <thead><tr><th scope="col">이름</th><th scope="col">시작</th><th scope="col">끝</th><th scope="col">진척</th><th scope="col">상태</th><th scope="col">먼저 끝나야 하는 일</th></tr></thead>
+        <tbody>
+          @for(line of lines();track $index){
+            @if(line.item;as item){
+              <tr [attr.data-id]="item.id">
+                <th scope="row" [style.padding-inline-start.px]="8+16*(item.depth??0)">
+                  @if(has('onOpen')){<button type="button" class="chart-link" (click)="open(item)">{{item.label}}</button>}@else{{{item.label}}}
+                </th>
+                @if(line.bar){<td>{{item.start}}@if(item.fixed){ (고정)}</td><td>{{item.end}}</td>}@else{<td colspan="2">날짜 없음</td>}
+                <td class="gantt-number">@if(item.percent!==undefined){{{+item.percent}}%}</td>
+                <td [attr.data-tone]="item.tone">{{item.badge}}</td>
+                <td>{{before(item)}}</td>
+              </tr>
+            } @else {<tr class="gantt-title"><th scope="colgroup" colspan="6">{{line.title}}</th></tr>}
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if(width()){
+    <div #scroller class="gantt-scroll" (pointerleave)="lit.set('')">
+      <div class="gantt-plane" [style.inline-size.px]="nameWidth()+plotWidth()">
+        <div class="gantt-corner" [style.inline-size.px]="nameWidth()" [style.block-size.px]="head"></div>
+        <svg class="gantt-head" [attr.width]="plotWidth()" [attr.height]="head" aria-hidden="true">
+          @for(name of headings().upper;track name.day){
+            <line class="gantt-rule" [attr.x1]="x(name.day)" [attr.x2]="x(name.day)" y1="0" [attr.y2]="head"/>
+            <text [attr.x]="x(name.day)+5" y="15">{{heading(name)}}</text>
+          }
+          @for(name of headings().lower;track name.day){
+            <text class="gantt-tick" [attr.x]="scale()==='day'?x(name.day)+perDay()/2:x(name.day)+3" y="36" [attr.text-anchor]="scale()==='day'?'middle':'start'">{{tick(name)}}</text>
+          }
+          @if(today()!==undefined){<path class="gantt-now" [attr.d]="'M'+(today()!-5)+' '+(head-7)+'h10l-5 7Z'"/>}
+        </svg>
+        <ul class="gantt-names" [style.inline-size.px]="nameWidth()" (keydown)="key($event)">
+          @for(line of lines();track $index){
+            @if(line.item;as item){
+              <li [style.block-size.px]="row" [attr.data-on]="isLit(item.id)?'':null" (pointerenter)="lit.set(item.id)">
+                @if(has('onOpen')){
+                  <button type="button" class="gantt-name" [attr.data-row]="line.index" [attr.tabindex]="at()===line.index?0:-1" [attr.title]="item.label"
+                    [style.padding-inline-start.px]="8+14*(item.depth??0)" (focus)="enter(line)" (blur)="lit.set('')" (click)="open(item)"><span>{{item.label}}</span>
+                    @if(!line.bar){<small aria-hidden="true">날짜 없음</small>}<span class="sr-only">, {{words(item)}}</span></button>
+                } @else {
+                  <span class="gantt-name" [attr.data-row]="line.index" [attr.tabindex]="at()===line.index?0:-1" [attr.title]="item.label"
+                    [style.padding-inline-start.px]="8+14*(item.depth??0)" (focus)="enter(line)" (blur)="lit.set('')"><span>{{item.label}}</span>
+                    @if(!line.bar){<small aria-hidden="true">날짜 없음</small>}<span class="sr-only">, {{words(item)}}</span></span>
+                }
+              </li>
+            } @else {<li class="gantt-title" [style.block-size.px]="row" [attr.title]="line.title"><strong>{{line.title}}</strong></li>}
+          }
+        </ul>
+        <svg class="gantt-plot" [attr.width]="plotWidth()" [attr.height]="height()" aria-hidden="true">
+          @for(day of weekends();track day){<rect class="gantt-off" [attr.x]="x(day)" y="0" [attr.width]="perDay()" [attr.height]="height()"/>}
+          @for(line of lines();track $index){
+            <rect [class]="line.item?'gantt-row':'gantt-row gantt-row-title'" x="0" [attr.y]="line.y" [attr.width]="plotWidth()" [attr.height]="row"
+              [attr.data-on]="line.item&&isLit(line.item.id)?'':null" (pointerenter)="lit.set(line.item?.id??'')"/>
+            <line class="gantt-rule" x1="0" [attr.x2]="plotWidth()" [attr.y1]="line.y+row-.5" [attr.y2]="line.y+row-.5"/>
+          }
+          @for(name of headings().upper;track name.day){<line class="gantt-rule" [attr.x1]="x(name.day)" [attr.x2]="x(name.day)" y1="0" [attr.y2]="height()"/>}
+          @if(today()!==undefined){<line class="gantt-today" [attr.x1]="today()" [attr.x2]="today()" y1="0" [attr.y2]="height()"/>}
+          @for(link of links();track link.from+' '+link.to){
+            <g class="gantt-way" [attr.data-on]="isOn(link)?'':null" [attr.data-link]="link.from+' '+link.to">
+              <path class="gantt-link" [attr.d]="link.path"/>
+              <path class="gantt-tip" [attr.d]="'M'+link.x+' '+link.y+'l-6 -3.5v7Z'"/>
+            </g>
+          }
+          @for(line of lines();track $index){
+            @if(line.item&&line.bar){
+              <g class="gantt-item" [attr.data-bar]="line.item.id" [attr.data-tone]="line.item.tone">
+                @if(line.item.sum){<path class="gantt-sum" [attr.d]="sumPath(line.bar,line.y)"/>}
+                @else {
+                  <rect class="gantt-bar" [attr.x]="line.bar.x" [attr.y]="line.y+(row-bar)/2" [attr.width]="line.bar.width" [attr.height]="bar"/>
+                  @if(line.bar.done){<rect class="gantt-done" [attr.x]="line.bar.x" [attr.y]="line.y+(row-bar)/2" [attr.width]="line.bar.done" [attr.height]="bar"/>}
+                }
+                @if(line.item.fixed){<path class="gantt-pin" [attr.d]="'M'+line.bar.x+' '+(line.y+row/2-6)+'l6 6l-6 6l-6 -6Z'"/>}
+                @if(line.note&&!line.item.sum){<text [attr.x]="noteAt(line).x" [attr.y]="line.y+row/2" [attr.text-anchor]="noteAt(line).anchor" dominant-baseline="central">{{line.note}}</text>}
+              </g>
+            }
+          }
+        </svg>
+      </div>
+    </div>
+  }
+}

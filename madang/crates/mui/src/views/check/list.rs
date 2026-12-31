@@ -1,7 +1,6 @@
 use super::Checker;
-use crate::a2ui::Mode;
 use crate::spot::{Spot, split_period};
-use crate::views::list::{BoardView, ChartView, Condition, ListView, Moves};
+use crate::views::list::{BoardView, ChartView, Condition, GanttView, ListView, Moves};
 use mkernel::Kind;
 
 impl<'a> Checker<'a> {
@@ -65,12 +64,11 @@ impl<'a> Checker<'a> {
         if let Some(chart) = &view.chart {
             self.chart(model, chart);
         }
+        if let Some(gantt) = &view.gantt {
+            self.gantt(model, gantt);
+        }
         if !view.modes().contains(&view.mode) {
-            let name = if view.mode == Mode::Board {
-                "board"
-            } else {
-                "chart"
-            };
+            let name = view.mode.as_str();
             self.problem(&format!("{name}을(를) 선언하지 않았습니다."));
         }
     }
@@ -201,6 +199,43 @@ impl<'a> Checker<'a> {
                     self.action(model, action);
                 }
             }
+        }
+    }
+
+    fn gantt(&mut self, model: &str, gantt: &GanttView) {
+        self.kind(model, &gantt.start, "날짜", |kind| *kind == Kind::Date);
+        self.kind(model, &gantt.end, "날짜", |kind| *kind == Kind::Date);
+        self.kind(model, &gantt.level, "정수", |kind| *kind == Kind::Int);
+        self.kind(model, &gantt.percent, "숫자", Kind::is_number);
+        self.kind(model, &gantt.sum, "예/아니오", |kind| {
+            *kind == Kind::Bool
+        });
+        self.kind(model, &gantt.fixed, "날짜나 예/아니오", |kind| {
+            matches!(kind, Kind::Date | Kind::Bool)
+        });
+        for badge in &gantt.badges {
+            self.kind(model, badge, "예/아니오", |kind| *kind == Kind::Bool);
+        }
+        for path in [&gantt.title, &gantt.group] {
+            self.kind(model, path, "값", |_| true);
+        }
+        if let Some((links, before)) = &gantt.after {
+            let path = format!("{links}.{before}");
+            if let Some(spot) = self.field(model, &path)
+                && !matches!(&spot.field.kind, Kind::One { .. })
+            {
+                self.problem(&format!("{path}은(는) many2one 필드가 아닙니다."));
+            }
+        }
+    }
+
+    /// An empty path is nothing that was declared.
+    fn kind(&mut self, model: &str, path: &str, name: &str, fits: fn(&Kind) -> bool) {
+        if !path.is_empty()
+            && let Some(spot) = self.single(model, path)
+            && !fits(&spot.field.kind)
+        {
+            self.problem(&format!("{path}은(는) {name} 필드가 아닙니다."));
         }
     }
 

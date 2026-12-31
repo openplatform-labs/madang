@@ -2,7 +2,10 @@
 //! their sums.
 
 use crate::axis::{self, OF};
-use crate::{MANAGER, OWNER, USER, WRITERS, budget, cost, job, kind, refuse};
+use crate::{
+    MANAGER, OWNER, USER, WRITERS, budget, cost, job, kind, outlook, progress, refuse, schedule,
+    time,
+};
 use app_account::entry::LINE as ENTRY_LINE;
 use app_purchase::line as purchase;
 use app_stock::moves;
@@ -52,11 +55,16 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
                 "job_id.element_ids.sequence",
             ],
         )
+        .field("level", integer("깊이").compute(level, &["number"]))
         .field(
             "is_leaf",
             boolean("맨 아래 작업")
                 .compute(is_leaf, &["child_ids"])
                 .stored(),
+        )
+        .field(
+            "is_sum",
+            boolean("하위 작업 있음").compute(is_sum, &["is_leaf"]),
         )
         .field("company_id", related("회사", "job_id.company_id").stored())
         // A finished project is not on offer any more. What stands on it stays there.
@@ -74,8 +82,9 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
         )
         .title("label")
         .order("job_id desc, place, id")
-        .search_by(&["name", "job_id.label"])
+        .search_by(&["number", "name", "job_id.label"])
         .parent("parent_id")
+        .logged()
         .private_names()
         .on_create(added)
         .on_change(&["parent_id"], keep_leaves)
@@ -139,6 +148,15 @@ fn number(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     Ok(())
 }
 
+/// 1 at the top.
+fn level(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    for id in ids {
+        let level = tx.text(MODEL, *id, "number")?.split('.').count();
+        tx.assign(MODEL, *id, "level", level)?;
+    }
+    Ok(())
+}
+
 fn push(
     open: &mut Vec<(i64, String)>,
     below: &BTreeMap<Option<i64>, Vec<(i64, i64)>>,
@@ -163,6 +181,14 @@ fn is_leaf(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     for id in ids {
         let is_leaf = tx.links(MODEL, *id, "child_ids")?.is_empty();
         tx.assign(MODEL, *id, "is_leaf", is_leaf)?;
+    }
+    Ok(())
+}
+
+fn is_sum(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    for id in ids {
+        let is_leaf = tx.flag(MODEL, *id, "is_leaf")?;
+        tx.assign(MODEL, *id, "is_sum", !is_leaf)?;
     }
     Ok(())
 }
@@ -193,7 +219,7 @@ fn added(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     Ok(())
 }
 
-/// Whether a line of any document stands on it, or a budget.
+/// Whether anything stands on it: a line of a document, a budget, progress, hours, or what comes before it.
 pub(crate) fn is_used(tx: &mut Tx, id: i64) -> Res<bool> {
     for (_, _, model) in SIDES {
         let own = Query::new(field(OF).eq(id)).archived().page(0, 1);
@@ -201,7 +227,11 @@ pub(crate) fn is_used(tx: &mut Tx, id: i64) -> Res<bool> {
             return Ok(true);
         }
     }
-    budget::names(tx, id)
+    Ok(budget::names(tx, id)?
+        || progress::names(tx, id)?
+        || schedule::names(tx, id)?
+        || time::names(tx, id)?
+        || tx.count(outlook::MODEL, field("element_id").eq(id))? > 0)
 }
 
 /// What stands on an element would be neither its own nor that of one below.
@@ -212,7 +242,7 @@ fn keep_leaves(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         {
             let name = tx.text(MODEL, parent, "name")?;
             return Err(Error::Invalid(format!(
-                "'{name}'에는 이미 문서나 예산이 있어 그 아래에 작업을 둘 수 없습니다. 나란한 작업을 더하십시오."
+                "'{name}'에는 이미 문서, 예산, 진척, 시간이나 앞뒤 작업이 있어 그 아래에 작업을 둘 수 없습니다. 나란한 작업을 더하십시오."
             )));
         }
     }

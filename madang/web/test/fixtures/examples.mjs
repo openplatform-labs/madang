@@ -233,6 +233,20 @@ export const EXAMPLES = {
       texts: ['₩18,400,000', '₩15,200,000', '₩22,100,000', '₩24,800,000', '₩21,300,000', '₩27,550,000']}],
   }}),
 
+  Gantt: main([{
+    id: 'root', component: 'Gantt', data: at('/gantt'), emptyText: '일정이 없습니다.', onOpen: event('list.open', {list: 'job.element'}),
+  }], {gantt: {
+    from: '2026-11-30', until: '2027-02-14', today: '2026-12-24',
+    rows: [
+      {id: '1', label: '설계', group: '포장 설비 납품', start: '2026-12-01', end: '2026-12-11', percent: '100', text: '12월 1일 ~ 12월 11일 · 11일 · 100%'},
+      {id: '2', label: '제작', group: '포장 설비 납품', start: '2026-12-12', end: '2027-01-15', percent: '35', sum: true, text: '12월 12일 ~ 1월 15일 · 35일 · 35%'},
+      {id: '3', label: '자재', group: '포장 설비 납품', depth: 1, start: '2026-12-12', end: '2026-12-22', percent: '60', tone: 'bad', badge: '늦음', after: ['1'], text: '12월 12일 ~ 12월 22일 · 11일 · 60%'},
+      {id: '4', label: '제작 외주', group: '포장 설비 납품', depth: 1, start: '2026-12-25', end: '2027-01-15', percent: '0', after: ['3'], text: '12월 25일 ~ 1월 15일 · 22일 · 0%'},
+      {id: '5', label: '설치', group: '포장 설비 납품', start: '2027-01-20', end: '2027-02-05', percent: '0', fixed: true, after: ['4'], text: '1월 20일 ~ 2월 5일 · 17일 · 0%'},
+      {id: '6', label: '경비', group: '포장 설비 납품', text: '날짜 없음'},
+    ],
+  }}),
+
   WorkQueue: main([{
     id: 'root', component: 'WorkQueue', title: '확정할 견적', count: at('/quotes/count'), items: at('/quotes/items'), location: 'list/sale.quote',
     emptyText: '확정할 견적이 없습니다.', onAction: event('record.action', {model: 'sale.order'}),

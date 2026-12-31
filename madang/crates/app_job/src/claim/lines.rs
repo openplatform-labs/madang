@@ -2,7 +2,7 @@
 
 use super::{ACCEPTED, ASKED, DRAFT, HELD, MODEL as CLAIM, fixed};
 use crate::axis::{OF, SALE_LINE};
-use crate::{MANAGER, OWNER, element, job, must, refuse};
+use crate::{MANAGER, OWNER, element, forecast, job, must, progress, refuse};
 use app_base::{currency, limit};
 use app_sale::{line, order};
 use mbase::{Dec, Error, Res};
@@ -284,6 +284,7 @@ pub(super) fn refresh(tx: &mut Tx, claim: i64) -> Res<bool> {
                 }
                 Ok((name, tx.link(line::MODEL, own, OF)?))
             })?;
+            let percent = tx.sudo(|tx| done(tx, element))?;
             let vals = vals! {
                 "claim_id" => claim,
                 "sale_line_id" => own,
@@ -291,7 +292,7 @@ pub(super) fn refresh(tx: &mut Tx, claim: i64) -> Res<bool> {
                 "name" => name,
                 "contract" => contract,
                 "before" => before,
-                "percent" => least,
+                "percent" => percent.max(least),
             };
             tx.create(MODEL, vals)?;
             has_changed = true;
@@ -307,6 +308,28 @@ pub(super) fn refresh(tx: &mut Tx, claim: i64) -> Res<bool> {
         }
     }
     Ok(has_changed)
+}
+
+/// How far the work is that a line of the contract pays for, to start with. If the whole contract stands on one element,
+/// it pays for all of the project.
+fn done(tx: &mut Tx, element: Option<i64>) -> Res<Dec> {
+    let Some(element) = element else {
+        return Ok(Dec::ZERO);
+    };
+    let job = must(tx.link(element::MODEL, element, "job_id")?, "프로젝트")?;
+    let others = field("order_id.state")
+        .eq("confirmed")
+        .and(field(OF).ne(element))
+        .and(field(&format!("{OF}.job_id")).eq(job));
+    let whole = if tx.count(SALE_LINE, others)? == 0 {
+        forecast::percent_of_job(tx, job)?
+    } else {
+        None
+    };
+    match whole {
+        Some(percent) => Ok(percent),
+        None => Ok(progress::standing(tx, element, None)?.percent),
+    }
 }
 
 /// What the invoice of the turn is made of: what is agreed to, or claimed as long as nobody has.

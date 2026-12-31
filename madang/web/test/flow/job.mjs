@@ -8,12 +8,12 @@ const {office, team} = await openTeam('job', ['project', 'purchase', 'stock', 'a
 const {project, purchase, stock, account} = team;
 const made = {};
 
-/** Each row of the costs as its cells: number, name, kind, promised, kept, spent, all of it. */
+/** Each row of the costs: number, name, and what is promised, kept and spent. */
 const costs = async () => {
   await project.visit('list/job.job');
   await project.openRow('포장 설비 납품');
   made.code = (await project.text('madang-page-header')).match(/J\d+-\d+/)[0];
-  return (await project.rowsOf('cost_ids')).map(row => row.replace(/\s+/g, ' ').trim());
+  return (await project.cellsOf('cost_ids')).map(row => ['번호', '작업 이름', '약정', '확보한 자재', '실적'].map(name => row[name] || '-').join(' '));
 };
 
 await office.work({
@@ -27,7 +27,7 @@ await office.work({
     await project.shot('1-projects');
     const rows = await costs();
     assert.equal(rows.length, 5);
-    assert.match(rows[0], /^1 자재 재료비/);
+    assert.match(rows[0], /^1 자재 - - -$/);
     await project.shot('2-project');
   },
 
@@ -43,9 +43,9 @@ await office.work({
     await purchase.press('run_confirm');
     await purchase.reads({state: '발주함'});
     const rows = await costs();
-    assert.match(rows[0], /200,000 200,000$/);
-    assert.match(rows[1], /500,000 500,000$/);
-    assert.match(rows.at(-1), /모두 700,000 700,000$/);
+    assert.match(rows[0], /자재 200,000 - -$/);
+    assert.match(rows[1], /외주 500,000 - -$/);
+    assert.match(rows.at(-1), /모두 700,000 - -$/);
   },
 
   async 'the goods come and wait for the project'() {
@@ -55,7 +55,7 @@ await office.work({
     await stock.press('run_complete');
     await stock.reads({state: '완료'});
     await project.today();
-    assert.match((await costs())[0], /1 자재 재료비 200,000 200,000$/);
+    assert.match((await costs())[0], /1 자재 - 200,000 -$/);
   },
 
   async 'a part of the work is billed and posted'() {
@@ -72,7 +72,7 @@ await office.work({
     await account.shot('6-posted');
     await project.today();
     const rows = await costs();
-    assert.match(rows[1], /2 제작 외주 외주비 300,000 200,000 500,000$/);
+    assert.match(rows[1], /2 제작 외주 300,000 - 200,000$/);
     await project.shot('7-costs');
   },
 
@@ -94,7 +94,7 @@ await office.work({
     await project.today();
     const rows = await costs();
     await project.shot('11-spent');
-    assert.match(rows[0], /1 자재 재료비 \S+ \S+ \S+$/);
+    assert.match(rows[0], /1 자재 - [\d,]+ [\d,]+$/);
   },
 
   async 'the numbers lead to their documents'() {

@@ -224,6 +224,9 @@ fn needed(tx: &Tx, view: &ListView, mode: Mode) -> Res<Vec<String>> {
             paths.extend(tx.registry().currency_path(&view.model, sum)?);
         }
     }
+    if let (Mode::Gantt, Some(gantt)) = (mode, &view.gantt) {
+        paths.extend([gantt.start.clone(), gantt.end.clone()]);
+    }
     Ok(paths)
 }
 

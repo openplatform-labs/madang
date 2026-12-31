@@ -1,10 +1,10 @@
 //! What a project may cost. The first budget and every change of it are records of their own, with a reason and whoever
 //! approved them. An approved one never changes again: what holds is the sum of all that are approved.
 
+use crate::seal::{Part, fingerprint};
 use crate::{MANAGER, OWNER, element, job, must, refuse};
 use app_base::limit;
-use mbase::crypto::{sha256, to_hex};
-use mbase::{Dec, Error, Res};
+use mbase::{Date, DateTime, Dec, Error, Res};
 use mkernel::*;
 use std::collections::BTreeMap;
 
@@ -16,8 +16,11 @@ pub const APPROVED: &str = "approved";
 
 /// What an approval closes, for the head and for each line. The text of `fingerprint` is made of these, so they stay as
 /// they are.
-const HEAD: [&str; 5] = ["job_id", "turn", "reason", "approved_by_id", "approved_on"];
-const LINES: [&str; 3] = ["element_id", "amount", "note"];
+const HEAD: Part = (
+    MODEL,
+    &["job_id", "turn", "reason", "approved_by_id", "approved_on"],
+);
+const LINES: Part = (LINE, &["element_id", "amount", "note"]);
 
 pub(crate) fn register(b: &mut Builder) -> Res<()> {
     let states = [
@@ -247,25 +250,43 @@ fn before(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     Ok(())
 }
 
+/// What was approved by the end of this day, or until now.
+fn approved(tx: &Tx, day: Option<Date>) -> Res<Domain> {
+    let approved = field("state").eq(APPROVED);
+    let Some(day) = day else {
+        return Ok(approved);
+    };
+    let end = DateTime::start_of(day.add_days(1)?, tx.zone())?;
+    Ok(approved.and(field("approved_on").lt(end)))
+}
+
 /// Whether anything is approved for the project of this element. Before that nobody has said what it may cost.
-pub(crate) fn is_planned(tx: &mut Tx, job: i64) -> Res<bool> {
-    let approved = field("job_id").eq(job).and(field("state").eq(APPROVED));
+pub(crate) fn is_planned(tx: &mut Tx, job: i64, day: Option<Date>) -> Res<bool> {
+    let approved = field("job_id").eq(job).and(approved(tx, day)?);
     Ok(tx.count(MODEL, approved)? > 0)
 }
 
 /// What one of the lowest elements may cost, or `None` while its project has no approved budget. An element that no
 /// budget names may cost nothing. Runs without the rights of the user, like `cost::figures`.
 pub fn of(tx: &mut Tx, element: i64) -> Res<Option<Dec>> {
+    of_day(tx, element, None)
+}
+
+/// The same as it was at the end of a day.
+pub fn of_day(tx: &mut Tx, element: i64, day: Option<Date>) -> Res<Option<Dec>> {
     tx.sudo(|tx| {
         let job = must(tx.link(element::MODEL, element, "job_id")?, "프로젝트")?;
-        if !is_planned(tx, job)? {
+        if !is_planned(tx, job, day)? {
             return Ok(None);
         }
-        let approved = field("element_id")
+        let mut sum = Dec::ZERO;
+        let lines = field("element_id")
             .eq(element)
-            .and(field("state").eq(APPROVED));
-        let lines = tx.search(LINE, approved)?;
-        tx.sum(LINE, &lines, "amount").map(Some)
+            .and(field("budget_id").any(approved(tx, day)?));
+        for line in tx.search(LINE, lines)? {
+            sum = sum.add(tx.dec(LINE, line, "amount")?)?;
+        }
+        Ok(Some(sum))
     })
 }
 
@@ -332,7 +353,7 @@ fn check_ready(tx: &mut Tx, id: i64) -> Res<()> {
             "준공한 프로젝트의 예산은 바꿀 수 없습니다. 프로젝트를 다시 여십시오.",
         ));
     }
-    if is_planned(tx, job)? && tx.text(MODEL, id, "reason")?.trim().is_empty() {
+    if is_planned(tx, job, None)? && tx.text(MODEL, id, "reason")?.trim().is_empty() {
         return Err(refuse(
             "이미 승인한 예산이 있습니다. '바꾸는 까닭'을 적으십시오.",
         ));
@@ -383,7 +404,7 @@ pub fn approve(tx: &mut Tx, id: i64) -> Res<()> {
         };
         tx.write(MODEL, &[id], vals)?;
         tx.sudo(|tx| {
-            let seal = fingerprint(tx, id)?;
+            let seal = fingerprint(tx, id, HEAD, LINES)?;
             tx.write(MODEL, &[id], vals! { "state" => APPROVED, "seal" => seal })
         })
     })
@@ -403,36 +424,6 @@ fn back_action(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
     Ok(Outcome::Done)
 }
 
-fn fingerprint(tx: &mut Tx, id: i64) -> Res<String> {
-    let mut text = String::new();
-    describe(tx, MODEL, id, &HEAD, &mut text)?;
-    let mut lines = tx.links(MODEL, id, "line_ids")?;
-    lines.sort_unstable();
-    for line in lines {
-        describe(tx, LINE, line, &LINES, &mut text)?;
-    }
-    Ok(to_hex(&sha256(text.as_bytes())))
-}
-
-/// Every text comes with its length, so that no two budgets are told alike.
-fn describe(tx: &mut Tx, model: &str, id: i64, names: &[&str], out: &mut String) -> Res<()> {
-    out.push_str(&id.to_string());
-    for name in names {
-        let value = match tx.get(model, id, name)? {
-            Value::Null => String::new(),
-            Value::Int(value) => value.to_string(),
-            Value::Dec(value) => value.to_string(),
-            Value::Text(value) => value,
-            Value::DateTime(value) => value.to_string(),
-            Value::Ref(value) => value.to_string(),
-            _ => return Err(Error::Bug(format!("{model}.{name} can't be sealed"))),
-        };
-        out.push_str(&format!("|{name}:{}={value}", value.len()));
-    }
-    out.push('\n');
-    Ok(())
-}
-
 fn fixed() -> Error {
     refuse(
         "승인한 예산은 고치거나 지울 수 없습니다. 바꾸려면 프로젝트에서 '예산 바꾸기'로 변경을 새로 적으십시오.",
@@ -444,7 +435,9 @@ fn check_seal(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     for id in ids {
         let seal = tx.text(MODEL, *id, "seal")?;
         let is_approved = tx.text(MODEL, *id, "state")? == APPROVED;
-        if is_approved != !seal.is_empty() || is_approved && fingerprint(tx, *id)? != seal {
+        if is_approved != !seal.is_empty()
+            || is_approved && fingerprint(tx, *id, HEAD, LINES)? != seal
+        {
             return Err(fixed());
         }
     }

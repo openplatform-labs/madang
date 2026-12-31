@@ -79,7 +79,10 @@ fn an_element_is_the_sum_of_those_below() -> Res<()> {
         let words = refusal(tx.attempt(|tx| buy(tx, shop, top, &[(work, "1", "1")])));
         assert!(!words.starts_with("not refused"), "{words}");
         let words = refusal(tx.attempt(|tx| under(tx, two, "더 잘게")));
-        assert!(words.contains("이미 문서나 예산이 있어"), "{words}");
+        assert!(
+            words.contains("이미 문서, 예산, 진척, 시간이나 앞뒤 작업이 있어"),
+            "{words}"
+        );
         assert!(tx.attempt(|tx| tx.delete(ELEMENT, &[two])).is_err());
         Ok(())
     })?;

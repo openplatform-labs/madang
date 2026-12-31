@@ -97,6 +97,7 @@ use app_purchase::order::steps;
 | `receipt::unit_cost(line) -> Res<Dec>` | 할인 뒤, 세금 없이, 상품 단위 하나의 값(회사 통화) |
 | `line::net_price(line) -> Res<Dec>` | 같은 값을 발주 통화로 |
 | `line::promised(line) -> Res<Dec>` | 아직 갚기로 한 채 남은 금액(세금 없이, 회사 통화). 재고로 두는 물품은 받지 않은 것, 나머지는 전기한 청구서가 없는 것. 초안은 세지 않는다. 사용자의 권리를 보지 않는다 |
+| `line::promised_on(line, Option<Date>) -> Res<Dec>` | 그날 끝에 남아 있던 같은 금액. 그날까지의 발주, 입고, 전표만 센다. 발주의 수량과 단가는 지금 것이다 |
 | `bill::create(&[order], What, Option<Date>, ref) -> Res<Vec<i64>>` | 청구서 초안. 회사, 공급처, 통화마다 한 장. 합계가 음수면 환불. `What::Owed`는 지금 청구받을 만큼, `What::Ordered`는 물건보다 먼저 온 청구서 |
 | `reorder::ask(&[app_stock::reorder::Need]) -> Res<Asked>` | 부족분을 초안에 담는다. 공급처, 통화, 창고가 같은 초안이 있으면 거기에 더하고 단가를 다시 고른다. `Asked { orders, without_vendor }` |
 

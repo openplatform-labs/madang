@@ -2,13 +2,13 @@
 //! search field keeps what is being typed.
 
 use crate::a2ui::{
-    ActionButton, At, Board, Chart, Column, Crumb, DataTable, Facet, FilterBar, Icon, Id, Mode,
-    PageHeader, SelectOption, SurfaceId, TableRow, Ui, Variant, Wire,
+    ActionButton, At, Board, Chart, Column, Crumb, DataTable, Facet, FilterBar, Gantt, Icon, Id,
+    Mode, PageHeader, SelectOption, SurfaceId, TableRow, Ui, Variant, Wire,
 };
 use crate::ask::Ask;
 use crate::list::chosen::{Chosen, groupings, modes, offers};
 use crate::list::period::way_label;
-use crate::list::{board, chart, facets, paging, table};
+use crate::list::{board, chart, facets, gantt, paging, table};
 use crate::place::{ListPlace, ListQuery, Place};
 use crate::reply::{Page, Reply};
 use crate::screen::may_visit;
@@ -60,6 +60,7 @@ pub fn show(ask: &Ask, tx: &mut Tx, reply: &mut Reply, mut list: Chosen<'_>) -> 
         Mode::Table => table_of(ask, tx, &mut ui, &list, &here)?,
         Mode::Board => board_of(ask, tx, &mut ui, &list, &here)?,
         Mode::Chart => chart_of(tx, &mut ui, &list, &here)?,
+        Mode::Gantt => gantt_of(ask, &mut ui, &list, &here),
     };
     reply.page(Page {
         place: list.place(),
@@ -134,6 +135,13 @@ fn data(ask: &Ask, tx: &mut Tx, list: &mut Chosen) -> Res<Data> {
                 let shown = chart::shown(tx, view, chart, matches)?;
                 notes.extend(shown.note);
                 data.put(&paths::chart(), &shown.data);
+            }
+        }
+        Mode::Gantt => {
+            if let Some(gantt) = &view.gantt {
+                let shown = gantt::shown(tx, view, gantt, matches)?;
+                notes.extend(shown.note);
+                data.put(&paths::gantt(), &shown.data);
             }
         }
     }
@@ -217,7 +225,7 @@ fn filter(tx: &mut Tx, ui: &mut Ui, list: &Chosen, here: &Place) -> Res<Id> {
     if !places.is_empty() {
         bar = bar.placeholder(places.as_str());
     }
-    // Neither a board nor a chart has groups to open.
+    // Only a table has groups to open.
     let options = grouping_options(tx, view)?;
     if list.mode() == Mode::Table && !options.is_empty() {
         bar = bar
@@ -330,6 +338,14 @@ fn board_of(ask: &Ask, tx: &mut Tx, ui: &mut Ui, list: &Chosen, here: &Place) ->
         board = board.on_open(act::row(here));
     }
     Ok(ui.add("board", board))
+}
+
+fn gantt_of(ask: &Ask, ui: &mut Ui, list: &Chosen, here: &Place) -> Id {
+    let mut gantt = Gantt::new(paths::gantt()).empty_text(empty_at());
+    if ask.views.form(&list.view.model).is_ok() || !list.view.opens.is_empty() {
+        gantt = gantt.on_open(act::row(here));
+    }
+    ui.add("gantt", gantt)
 }
 
 fn chart_of(tx: &mut Tx, ui: &mut Ui, list: &Chosen, here: &Place) -> Res<Id> {

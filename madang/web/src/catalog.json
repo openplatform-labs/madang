@@ -1037,7 +1037,8 @@
       "enum": [
        "table",
        "board",
-       "chart"
+       "chart",
+       "gantt"
       ]
      },
      "uniqueItems": true,
@@ -1048,7 +1049,8 @@
      "enum": [
       "table",
       "board",
-      "chart"
+      "chart",
+      "gantt"
      ],
      "description": "현재 보기."
     },
@@ -1641,6 +1643,31 @@
     "component",
     "kind",
     "title",
+    "data"
+   ]
+  },
+  "Gantt": {
+   "type": "object",
+   "description": "일정표. 줄마다 날짜의 막대 하나이고, 앞의 일과 이어진다. 날짜가 없는 줄은 막대 없이 아래에 따로 모은다. 보기만 하고 끌어서 옮기지 않는다.",
+   "properties": {
+    "component": {
+     "const": "Gantt"
+    },
+    "data": {
+     "$ref": "common_types.json#/$defs/DynamicValue",
+     "description": "자료. [shape: GanttData]"
+    },
+    "emptyText": {
+     "$ref": "common_types.json#/$defs/DynamicString",
+     "description": "자료가 없을 때의 문구."
+    },
+    "onOpen": {
+     "$ref": "common_types.json#/$defs/Action",
+     "description": "줄을 골랐다. [adds to context: id (줄 id)]"
+    }
+   },
+   "required": [
+    "component",
     "data"
    ]
   },
@@ -2719,6 +2746,9 @@
      "$ref": "#/components/Chart"
     },
     {
+     "$ref": "#/components/Gantt"
+    },
+    {
      "$ref": "#/components/WorkQueue"
     },
     {
@@ -3644,6 +3674,99 @@
    ],
    "additionalProperties": false
   },
+  "GanttData": {
+   "type": "object",
+   "description": "일정표의 자료. 날짜는 YYYY-MM-DD이고, 시작과 끝의 날을 모두 포함한다.",
+   "properties": {
+    "from": {
+     "type": "string",
+     "description": "그릴 첫날."
+    },
+    "until": {
+     "type": "string",
+     "description": "그릴 마지막 날."
+    },
+    "today": {
+     "type": "string",
+     "description": "오늘. 범위 밖이면 선을 그리지 않는다."
+    },
+    "rows": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "description": "줄 하나. 보일 차례대로 온다.",
+      "properties": {
+       "id": {
+        "type": "string"
+       },
+       "label": {
+        "type": "string"
+       },
+       "group": {
+        "type": "string",
+        "description": "묶음의 이름. 앞줄과 다르면 제목 줄을 하나 둔다."
+       },
+       "depth": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "들여 쓰는 깊이. 맨 위가 0이다."
+       },
+       "start": {
+        "type": "string",
+        "description": "첫날. start와 end 하나라도 비어 있으면 날짜가 없는 줄이다."
+       },
+       "end": {
+        "type": "string",
+        "description": "마지막 날."
+       },
+       "percent": {
+        "$ref": "#/$defs/Decimal",
+        "description": "0부터 100까지의 진척. 없으면 그리지 않는다."
+       },
+       "text": {
+        "type": "string",
+        "description": "날짜, 기간, 진척을 사람에게 보일 말로. 예: \"12월 1일 ~ 12월 10일 · 10일 · 40%\"."
+       },
+       "tone": {
+        "$ref": "#/$defs/Tone",
+        "description": "bad이면 늦었다."
+       },
+       "badge": {
+        "type": "string",
+        "description": "막대와 함께 보일 짧은 말. 예: \"늦음\"."
+       },
+       "sum": {
+        "type": "boolean",
+        "description": "아래 줄을 모두 덮는 상위 줄이다."
+       },
+       "fixed": {
+        "type": "boolean",
+        "description": "사람이 정한 날이라 앞의 일이 늦어도 움직이지 않는다."
+       },
+       "after": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "먼저 끝나야 하는 줄의 id. 보이는 rows에 없는 것은 오지 않는다."
+       }
+      },
+      "required": [
+       "id",
+       "label"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "from",
+    "until",
+    "today",
+    "rows"
+   ],
+   "additionalProperties": false
+  },
   "WorkItem": {
    "type": "object",
    "description": "할 일 한 건.",
@@ -4067,6 +4190,10 @@
   "Chart_data": {
    "description": "Chart.data에 묶인 값.",
    "$ref": "#/$defs/ChartData"
+  },
+  "Gantt_data": {
+   "description": "Gantt.data에 묶인 값.",
+   "$ref": "#/$defs/GanttData"
   },
   "WorkQueue_items": {
    "description": "WorkQueue.items에 묶인 값.",

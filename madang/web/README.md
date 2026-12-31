@@ -59,8 +59,8 @@ Chrome 시험은 설치된 Chrome을 임시 프로필로 띄우고 끝나면 지
 | `src/main.ts` | 첫 화면: 세 자리(shell, main, dialog)와 끊긴 연결, 떠나기 전의 물음 |
 | `src/host.ts` | surface 연결, 주소와 방문 기록, 초점, 저장하지 않은 변경. 모든 component의 바탕인 `MadangComponent` |
 | `src/host/` | 화면을 모르는 부분: 전송과 재시도, 값 합치기, 스캐너 |
-| `src/components.ts`, `read-views.ts`, `inputs.ts`, `table.ts`, `board.ts`, `chart.ts`, `filter.ts`, `today.ts` | catalog의 component마다 Angular component 하나. 긴 템플릿은 옆의 `.html`에 있다 |
-| `src/kit/` | 여럿이 함께 쓰는 것: 후보 찾기, 끌기, 십진수 표시, 차트 좌표, 조사, 단축키 |
+| `src/components.ts`, `read-views.ts`, `inputs.ts`, `table.ts`, `board.ts`, `chart.ts`, `gantt.ts`, `filter.ts`, `today.ts` | catalog의 component마다 Angular component 하나. 긴 템플릿은 옆의 `.html`에 있다 |
+| `src/kit/` | 여럿이 함께 쓰는 것: 후보 찾기, 끌기, 십진수 표시, 차트와 달력의 좌표, 조사, 단축키 |
 | `src/app.scss`, `analysis-views.scss` | Carbon의 token(`--cds-*`)으로 쓴 모양. 밝은 화면과 어두운 화면은 `color-scheme`을 따른다 |
 | `test/mock/` | 진짜 서버와 같은 header를 검사하고 같은 CSP를 보내는 모의 서버 |
 | `test/browser/` | 업무 흐름, 키보드, 접근성 시험 |

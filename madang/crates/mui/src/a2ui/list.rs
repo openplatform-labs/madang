@@ -3,7 +3,8 @@
 use super::event::Event;
 use super::props::components;
 use super::shape::{
-    BoardColumn, ChartData, Facet, SelectOption, TableColumn, TableGroup, TableRow, WorkItem,
+    BoardColumn, ChartData, Facet, GanttData, SelectOption, TableColumn, TableGroup, TableRow,
+    WorkItem,
 };
 use super::ui::Id;
 use super::value::{At, Flag, Named, Number, Text};
@@ -60,6 +61,11 @@ components! {
         stacked: bool = "stacked",
         empty_text: Text = "emptyText",
         on_select: Event = "onSelect",
+    }
+    /// What has a start and an end, on one line each.
+    Gantt = "Gantt" (D data: At<GanttData> = "data") {
+        empty_text: Text = "emptyText",
+        on_open: Event = "onOpen",
     }
     WorkQueue = "WorkQueue" (T title: Text = "title", C count: Number = "count", I items: At<Vec<WorkItem>> = "items") {
         location: Text = "location",

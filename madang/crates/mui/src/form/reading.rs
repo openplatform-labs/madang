@@ -119,9 +119,10 @@ fn body(ask: &Ask, tx: &mut Tx, ui: &mut Ui, view: &FormView, id: i64) -> Res<Ve
             }
             Block::Table(lines) if look.closed_tables.contains(&lines.view.field) => {}
             Block::Table(lines) => {
-                let (rows, drafts) = lines::saved(tx, &mut names, &view.model, id, lines)?;
+                let (mut rows, drafts) = lines::saved(tx, &mut names, &view.model, id, lines)?;
                 let columns = columns(ask, tx, view, lines, &drafts, id)?;
-                let columns = lines::telling(lines, &look, columns, &rows, true);
+                let mut columns = lines::telling(lines, &look, columns, &rows, true);
+                lines::lead(&mut columns, &mut rows);
                 let is_internal = is_internal(tx, &view.model, id, &lines.view.internal_when)?;
                 found.push(table(ui, lines, columns, rows, is_internal));
             }
@@ -148,10 +149,14 @@ fn opens(ask: &Ask, tx: &mut Tx, sheet: &Sheet) -> Res<BTreeMap<(String, String)
             continue;
         };
         for column in table.columns.iter().filter(|it| it.view.is_linked) {
-            if let Kind::One { to } = &column.at.field.kind {
-                let place = (table.view.field.clone(), column.view.path.clone());
-                found.insert(place, header::form_of(ask, tx, to)?);
-            }
+            let to = match &column.at.field.kind {
+                Kind::One { to } => to.as_str(),
+                // What the line is called leads to the line itself.
+                Kind::Text => table.model,
+                _ => continue,
+            };
+            let place = (table.view.field.clone(), column.view.path.clone());
+            found.insert(place, header::form_of(ask, tx, to)?);
         }
     }
     Ok(found)

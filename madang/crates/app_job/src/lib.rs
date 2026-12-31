@@ -1,7 +1,8 @@
-//! Projects that a company is hired for, what each piece of their work may cost, and what it does cost. A project is split into elements, and
-//! the lines of orders, transfers and entries say which element they are for. This module stands behind the sales, the
-//! purchases and the books, and none of them knows it. What was spent is not kept here: it is the sum of the posted
-//! lines of the ledger. `API.md` lists the models, the functions and what always holds.
+//! Projects that a company is hired for, what each piece of their work may cost, what it does cost, and what it will have
+//! cost in the end. A project is split into elements, and the lines of orders, transfers and entries say which element
+//! they are for. This module stands behind the sales, the purchases and the books, and none of them knows it. What was
+//! spent is not kept here: it is the sum of the posted lines of the ledger. `API.md` lists the models, the functions and
+//! what always holds.
 
 mod axis;
 pub mod budget;
@@ -10,11 +11,18 @@ pub mod control;
 pub mod cost;
 pub mod demo;
 pub mod element;
+pub mod forecast;
 pub mod job;
 mod kind;
+pub mod outlook;
 pub mod overrun;
+pub mod progress;
+pub mod schedule;
 mod screens;
+mod seal;
 pub mod site;
+pub mod snapshot;
+pub mod time;
 
 use app_base::{USER as EVERYBODY, user};
 use mbase::{Error, Res};
@@ -55,10 +63,15 @@ pub fn register(b: &mut Builder) -> Res<()> {
     axis::register(b)?;
     site::register(b)?;
     budget::register(b)?;
+    progress::register(b)?;
+    schedule::register(b)?;
+    time::register(b)?;
+    outlook::register(b)?;
     cost::register(b)?;
     overrun::register(b)?;
     control::register(b)?;
     claim::register(b)?;
+    snapshot::register(b)?;
     b.seed(seed);
     Ok(())
 }
@@ -72,15 +85,15 @@ fn seed(tx: &mut Tx) -> Res<()> {
         &[
             (
                 USER,
-                "맡은 프로젝트의 작업을 봅니다. 금액은 보이지 않습니다.",
+                "맡은 프로젝트의 작업과 일정을 보고, 진척과 자기 시간을 적습니다. 금액은 보이지 않습니다.",
             ),
             (
                 OWNER,
-                "책임자인 프로젝트를 만들고 작업과 예산을 나누며, 그 약정과 실적을 보고 기성을 청구합니다.",
+                "책임자인 프로젝트를 만들고 작업, 예산, 일정을 나누며, 그 원가와 예상 이익을 보고 기성을 청구합니다.",
             ),
             (
                 MANAGER,
-                "회사의 모든 프로젝트와 그 금액을 봅니다. 실행예산과 예산을 넘는 발주를 승인합니다.",
+                "회사의 모든 프로젝트와 그 금액을 봅니다. 실행예산과 예산을 넘는 발주를 승인하고 직급의 표준 단가를 정합니다.",
             ),
         ],
     )?;

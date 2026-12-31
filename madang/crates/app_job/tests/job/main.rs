@@ -13,9 +13,15 @@ mod control;
 #[cfg(test)]
 mod elements;
 #[cfg(test)]
+mod forecast;
+#[cfg(test)]
 mod guards;
 #[cfg(test)]
+mod progress;
+#[cfg(test)]
 mod rights;
+#[cfg(test)]
+mod schedule;
 #[cfg(test)]
 mod screens;
 #[cfg(test)]

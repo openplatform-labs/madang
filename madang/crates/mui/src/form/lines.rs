@@ -6,7 +6,7 @@ use super::condition::Values;
 use super::kept::{Kept, KeptTable};
 use super::look::{Look, closed_cells, is_fixed};
 use super::sheet::{Column, Table};
-use crate::a2ui::{Line, LineCell, LineCellKind, LineColumn, LineKind, Named, SelectOption};
+use crate::a2ui::{Line, LineCell, LineCellKind, LineColumn, LineKind, Named, Ref, SelectOption};
 use crate::format::digits_of;
 use crate::source::Source;
 use crate::spot::{Spot, options};
@@ -105,6 +105,31 @@ pub fn telling(
         !(is_read || is_quiet) || says_something(&column.field)
     });
     columns
+}
+
+/// Makes the words of a line that has a page of its own the way to it.
+pub fn lead(columns: &mut [LineColumn], lines: &mut [Line]) {
+    for column in columns {
+        if column.kind != LineCellKind::Text || column.opens.is_empty() {
+            continue;
+        }
+        column.kind = LineCellKind::Record;
+        for line in lines.iter_mut() {
+            for (name, cell) in &mut line.cells.0 {
+                if let LineCell::Text(text) = cell
+                    && *name == column.field
+                {
+                    let id = if text.is_empty() {
+                        String::new()
+                    } else {
+                        line.id.clone()
+                    };
+                    let label = std::mem::take(text);
+                    *cell = LineCell::Record(Ref { id, label });
+                }
+            }
+        }
+    }
 }
 
 fn is_blank(cell: &LineCell) -> bool {

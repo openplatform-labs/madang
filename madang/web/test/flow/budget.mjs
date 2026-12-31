@@ -24,10 +24,11 @@ const openJob = async () => {
   await project.openRow(JOB);
 };
 
-/** The second piece in the table of the project. */
+/** The second piece in the table of the project: its budget, what is promised, and what it will have cost. */
 const piece = async () => {
   await openJob();
-  return (await project.rowsOf('cost_ids')).map(row => row.replace(/\s+/g, ' ').trim())[1];
+  const row = (await project.cellsOf('cost_ids'))[1];
+  return ['작업 이름', '예산', '약정', '예상 완료 원가'].map(name => row[name] || '-').join(' ');
 };
 
 const setRule = async words => {
@@ -69,7 +70,7 @@ await office.work({
     await director.run();
     await director.reads({state: '승인'});
     await director.shot('5-approved');
-    assert.match(await piece(), /외주비 1,000,000 1,000,000$/);
+    assert.match(await piece(), /외주 1,000,000 - 1,000,000$/);
     await project.shot('6-project');
   },
 
@@ -80,7 +81,7 @@ await office.work({
     const page = await purchase.text('#main');
     assert.match(page, /예산을 넘은 발주입니다/);
     await purchase.shot('7-over');
-    assert.match(await piece(), /1,000,000 1,100,000 1,100,000 -100,000$/);
+    assert.match(await piece(), /외주 1,000,000 1,100,000 1,100,000$/);
     await project.shot('8-project-over');
     await project.today();
     await project.shot('9-told');
@@ -132,7 +133,7 @@ await office.work({
       states.push(await director.text(director.at('state')) ?? await director.text(director.at('header')));
     }
     assert.equal(states.filter(state => state.includes('발주함')).length, 1, states.join(' / '));
-    assert.match(await piece(), /1,000,000 600,000 600,000 400,000$/);
+    assert.match(await piece(), /외주 1,000,000 600,000 1,000,000$/);
   },
 
   async 'a change is a paper of its own'() {
@@ -150,7 +151,7 @@ await office.work({
     await director.press('run_approve');
     await director.run();
     await director.shot('18-change');
-    assert.match(await piece(), /1,200,000 600,000 600,000 600,000$/);
+    assert.match(await piece(), /외주 1,200,000 600,000 1,200,000$/);
     await project.shot('19-both');
   },
 

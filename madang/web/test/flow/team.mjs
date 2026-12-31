@@ -48,6 +48,9 @@ function withWork(person, office) {
     lines: field => person.page.js(`[...document.querySelectorAll('${person.at(field)} [data-row]')].map(e => e.dataset.row)`),
     /** The lines of such a table as text. */
     rowsOf: field => person.page.js(`[...document.querySelectorAll('${person.at(field)} [data-row]')].map(r => [...r.children].map(c => readable(c)).join(' '))`),
+    /** The same as cells by the headings of their columns. A column in which nobody has anything isn't there. */
+    cellsOf: field => person.page.js(`(table => { const heads = [...table.querySelectorAll('thead th')].map(readable);
+      return [...table.querySelectorAll('[data-row]')].map(r => Object.fromEntries([...r.children].map((c, i) => [heads[i], readable(c)]))); })(document.querySelector('${person.at(field)}'))`),
     /** Opens the row with these words in the list on the screen. */
     async openRow(words) {
       const id = await person.page.js(`[...document.querySelectorAll('madang-table tr[data-id]')].find(r => readable(r).includes(${JSON.stringify(words)}))?.dataset.id`);
@@ -118,7 +121,9 @@ export async function booksAgree(accountant) {
   const tax = name => number(vat.get(name)[4]);
   assert.equal(tax('매출 계'), -balance(ACCOUNT.vatOwed), 'VAT on sales');
   assert.equal(tax('매입 계'), balance(ACCOUNT.vatPaid), 'VAT on purchases');
-  assert.equal(tax('낼 세액'), tax('매출 계') - tax('매입 계'));
+  // Who has paid more than he owes gets the rest back.
+  const due = vat.has('낼 세액') ? tax('낼 세액') : -tax('돌려받을 세액');
+  assert.equal(due, tax('매출 계') - tax('매입 계'));
   await accountant.shot('books-vat');
 }
 

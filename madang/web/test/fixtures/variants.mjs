@@ -77,6 +77,16 @@ export const VARIANTS = {
     {id: String(i), label, ...amounts([18400000, 15200000, 9100000, 0, 2130000, 640000].map(v => v / (i + 1) - (v / (i + 1)) % 10))}))}}, {title: '상품별 매출', stacked: true}),
   ChartMonths: vary('Chart', {chart: {categories: [...Array(12).keys()].map(i => ({id: String(i), label: `${i < 4 ? 2025 : 2026}년 ${(i + 8) % 12 + 1}월`})), series: [
     {id: 'a', label: '매출', ...amounts([...Array(12).keys()].map(i => 9000000 + (i * 37 % 11) * 800000))}]}}),
+  GanttYear: vary('Gantt', {gantt: {from: '2026-01-05', until: '2027-01-20', today: '2026-06-15', rows: [...Array(60).keys()].map(i => {
+    const start = new Date(Date.UTC(2026, 0, 5 + 6 * i)), end = new Date(start.getTime() + 86400000 * 20), day = date => date.toISOString().slice(0, 10);
+    return {id: String(i + 1), label: i % 7 ? `작업 ${i + 1}` : LONG, group: i < 30 ? '포장 설비 납품' : LONG, depth: i % 3, start: day(start), end: day(end),
+      percent: String(Math.max(0, 100 - i * 4)), ...(i && {after: [String(i)]}), ...(i === 20 && {tone: 'bad', badge: '늦음'}), text: `${day(start)} ~ ${day(end)} · 21일`};
+  })}}),
+  GanttUndated: vary('Gantt', {gantt: {from: '2026-12-24', until: '2026-12-24', today: '2026-12-24', rows: [
+    {id: '1', label: '자재', text: '날짜 없음'}, {id: '2', label: LONG, text: '날짜 없음', after: ['1']}]}}),
+  GanttDay: vary('Gantt', {gantt: {from: '2026-12-24', until: '2026-12-24', today: '2026-12-24', rows: [
+    {id: '1', label: '시운전', start: '2026-12-24', end: '2026-12-24', percent: '0', fixed: true, text: '2026-12-24 ~ 2026-12-24 · 1일 · 0%'}]}}),
+  GanttEmpty: vary('Gantt', {gantt: {from: '2026-12-24', until: '2026-12-24', today: '2026-12-24', rows: []}}),
   ChartEmpty: vary('Chart', {chart: {categories: [], series: []}}),
   WorkQueueEmpty: vary('WorkQueue', {quotes: {count: 0, items: []}}),
   WorkQueueLong: vary('WorkQueue', {quotes: {count: 1204, items: [

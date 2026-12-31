@@ -148,6 +148,22 @@ export const SHAPES = {
       texts: {...list(str), description: '사람에게 보일 표시용 값. points와 길이가 같다.'},
     }, ['id', 'label', 'points', 'texts'])),
   }, ['categories', 'series']),
+  GanttData: obj('일정표의 자료. 날짜는 YYYY-MM-DD이고, 시작과 끝의 날을 모두 포함한다.', {
+    from: text('그릴 첫날.'), until: text('그릴 마지막 날.'), today: text('오늘. 범위 밖이면 선을 그리지 않는다.'),
+    rows: list(obj('줄 하나. 보일 차례대로 온다.', {
+      id: str, label: str,
+      group: text('묶음의 이름. 앞줄과 다르면 제목 줄을 하나 둔다.'),
+      depth: {type: 'integer', minimum: 0, description: '들여 쓰는 깊이. 맨 위가 0이다.'},
+      start: text('첫날. start와 end 하나라도 비어 있으면 날짜가 없는 줄이다.'), end: text('마지막 날.'),
+      percent: {...ref('Decimal'), description: '0부터 100까지의 진척. 없으면 그리지 않는다.'},
+      text: text('날짜, 기간, 진척을 사람에게 보일 말로. 예: "12월 1일 ~ 12월 10일 · 10일 · 40%".'),
+      tone: {...ref('Tone'), description: 'bad이면 늦었다.'},
+      badge: text('막대와 함께 보일 짧은 말. 예: "늦음".'),
+      sum: {...bool, description: '아래 줄을 모두 덮는 상위 줄이다.'},
+      fixed: {...bool, description: '사람이 정한 날이라 앞의 일이 늦어도 움직이지 않는다.'},
+      after: {...list(str), description: '먼저 끝나야 하는 줄의 id. 보이는 rows에 없는 것은 오지 않는다.'},
+    }, ['id', 'label'])),
+  }, ['from', 'until', 'today', 'rows']),
   WorkItem: obj('할 일 한 건.', {
     id: str, title: str, sub: str, amount: text('표시용 금액.'),
     due: {...ref('BadgeValue'), description: '기한이나 경과. 예: {"text":"3일 지남","tone":"bad"}.'},

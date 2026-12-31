@@ -3,7 +3,7 @@
 `web/tools/gen-docs.mjs`가 만든 문서다. 고칠 것은 `web/tools/catalog-defs.mjs`, `catalog-shapes.mjs`, `catalog-intro.md`에서 고친다. 예시는 모두 공식 A2UI v1.0 schema와 이 catalog로 검증했다(`node test/validate.mjs`).
 
 - catalog id: `urn:madang:catalog:1` (모든 `createSurface.catalogId`에 이 값을 쓴다)
-- schema: `web/src/catalog.json`. 기본 18종 + 우리 28종
+- schema: `web/src/catalog.json`. 기본 18종 + 우리 29종
 - 서버 메시지 검증: `node web/tools/check-messages.mjs 응답.json`. 파일 하나가 세션 하나다. schema뿐 아니라 빠진 child, 도달할 수 없는 component, 묶인 자료의 모양, 행동 이름까지 확인한다.
 
 ## 1. 요청과 응답
@@ -91,7 +91,7 @@ X-Madang: 1
 | `record.action` | StageTrack, WorkQueue, ActionButton | `value`, `id`, `action` |
 | `list.query` | FilterBar, PeriodBar, DataTable, Chart | `set`, `category`, `series` |
 | `list.view` | FilterBar | `view` |
-| `list.open` | DataTable, Board | `id`, `field` |
+| `list.open` | DataTable, Board, Gantt | `id`, `field` |
 | `board.move` | Board | `id`, `from`, `to`, `after` |
 | `form.change` | InputField, RecordPicker, LineItems | `row`, `field`, `op` |
 | `log.post` | Timeline | `text` |
@@ -409,8 +409,8 @@ X-Madang: 1
 | `groupOptions` | `Option[]` |  | 묶기 기준. |
 | `groupBy` | 문자열 | 양방향 | 현재 묶기 기준. 없으면 "". |
 | `offset` | 숫자 | 양방향 | 조건이 바뀌면 0으로 쓴다. DataTable의 offset과 같은 path에 묶는다. |
-| `views` | `table`, `board`, `chart`의 배열 (고정) |  | 전환할 수 있는 보기. 둘 이상일 때만 보인다. |
-| `view` | `table`, `board`, `chart` |  | 현재 보기. |
+| `views` | `table`, `board`, `chart`, `gantt`의 배열 (고정) |  | 전환할 수 있는 보기. 둘 이상일 때만 보인다. |
+| `view` | `table`, `board`, `chart`, `gantt` |  | 현재 보기. |
 
 | Action | 보통 쓰는 행동 | 더하는 key | 설명 |
 |---|---|---|---|
@@ -957,6 +957,44 @@ X-Madang: 1
     ],
     "dataModel": {
       "chart": {"categories":[{"id":"2026-07","label":"7월"},{"id":"2026-08","label":"8월"},{"id":"2026-09","label":"9월"},{"id":"2026-10","label":"10월"},{"id":"2026-11","label":"11월"},{"id":"2026-12","label":"12월"}],"series":[{"id":"sale","label":"매출","points":["18400000","15200000","22100000","24800000","21300000","27550000"],"texts":["₩18,400,000","₩15,200,000","₩22,100,000","₩24,800,000","₩21,300,000","₩27,550,000"]}]}
+    }
+  }
+}
+```
+
+### Gantt
+
+일정표. 줄마다 날짜의 막대 하나이고, 앞의 일과 이어진다. 날짜가 없는 줄은 막대 없이 아래에 따로 모은다. 보기만 하고 끌어서 옮기지 않는다.
+
+| property | 값 | | 설명 |
+|---|---|---|---|
+| `data` | `GanttData` | 필수 | 자료. |
+| `emptyText` | 문자열 |  | 자료가 없을 때의 문구. |
+
+| Action | 보통 쓰는 행동 | 더하는 key | 설명 |
+|---|---|---|---|
+| `onOpen` | `list.open` | `id`: 줄 id | 줄을 골랐다. |
+
+**GanttData**: 일정표의 자료. 날짜는 YYYY-MM-DD이고, 시작과 끝의 날을 모두 포함한다.
+
+| key | 값 | | 설명 |
+|---|---|---|---|
+| `from` | `string` | 필수 | 그릴 첫날. |
+| `until` | `string` | 필수 | 그릴 마지막 날. |
+| `today` | `string` | 필수 | 오늘. 범위 밖이면 선을 그리지 않는다. |
+| `rows` | `({id: string, label: string, group?: string, depth?: integer, start?: string, end?: string, percent?: Decimal, text?: string, tone?: Tone, badge?: string, sum?: boolean, fixed?: boolean, after?: string[]})[]` | 필수 |  |
+
+```json
+{
+  "version": "1.0",
+  "createSurface": {
+    "surfaceId": "main",
+    "catalogId": "urn:madang:catalog:1",
+    "components": [
+      {"id":"root","component":"Gantt","data":{"@path":"/gantt"},"emptyText":"일정이 없습니다.","onOpen":{"event":{"name":"list.open","context":{"list":"job.element"}}}}
+    ],
+    "dataModel": {
+      "gantt": {"from":"2026-11-30","until":"2027-02-14","today":"2026-12-24","rows":[{"id":"1","label":"설계","group":"포장 설비 납품","start":"2026-12-01","end":"2026-12-11","percent":"100","text":"12월 1일 ~ 12월 11일 · 11일 · 100%"},{"id":"2","label":"제작","group":"포장 설비 납품","start":"2026-12-12","end":"2027-01-15","percent":"35","sum":true,"text":"12월 12일 ~ 1월 15일 · 35일 · 35%"},{"id":"3","label":"자재","group":"포장 설비 납품","depth":1,"start":"2026-12-12","end":"2026-12-22","percent":"60","tone":"bad","badge":"늦음","after":["1"],"text":"12월 12일 ~ 12월 22일 · 11일 · 60%"},{"id":"4","label":"제작 외주","group":"포장 설비 납품","depth":1,"start":"2026-12-25","end":"2027-01-15","percent":"0","after":["3"],"text":"12월 25일 ~ 1월 15일 · 22일 · 0%"},{"id":"5","label":"설치","group":"포장 설비 납품","start":"2027-01-20","end":"2027-02-05","percent":"0","fixed":true,"after":["4"],"text":"1월 20일 ~ 2월 5일 · 17일 · 0%"},{"id":"6","label":"경비","group":"포장 설비 납품","text":"날짜 없음"}]}
     }
   }
 }

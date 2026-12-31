@@ -48,7 +48,7 @@ interface Group { value: string; label: string }
     </section>`,
 })
 export class FilterBar extends MadangComponent {
-  readonly labels: Record<string,string> = { table: '표', board: '보드', chart: '차트' };
+  readonly labels: Record<string,string> = { table: '표', board: '보드', chart: '차트', gantt: '일정' };
   readonly typed = signal<string | undefined>(undefined);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private timer?: ReturnType<typeof setTimeout>;

@@ -124,6 +124,25 @@ shapes! {
     ChartSeries {
         id: String = "id", label: String = "label", points: Vec<Dec> = "points", texts: Vec<String> = "texts";
     }
+    /// Every day is `2026-12-31`, and both ends belong to it.
+    GanttData {
+        from: String = "from", until: String = "until", today: String = "today", rows: Vec<GanttRow> = "rows";
+    }
+    GanttRow {
+        id: String = "id", label: String = "label";
+        group: String = "group", depth: Option<usize> = "depth",
+        /// Without both of them it has no bar.
+        start: String = "start", end: String = "end",
+        percent: Option<Dec> = "percent",
+        /// The same in words.
+        text: String = "text",
+        tone: Option<Tone> = "tone", badge: String = "badge",
+        /// It covers those below it.
+        sum: bool = "sum",
+        /// Somebody has chosen the day, so what comes before it doesn't move it.
+        fixed: bool = "fixed",
+        after: Vec<String> = "after"
+    }
     WorkItem {
         id: String = "id", title: String = "title", location: String = "location";
         sub: String = "sub", amount: String = "amount", due: Option<BadgeValue> = "due",

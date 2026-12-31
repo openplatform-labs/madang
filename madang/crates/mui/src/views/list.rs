@@ -34,6 +34,7 @@ pub struct ListView {
     pub bulk: Vec<String>,
     pub board: Option<BoardView>,
     pub chart: Option<ChartView>,
+    pub gantt: Option<GanttView>,
     /// How the list opens. The table can always be chosen.
     pub mode: Mode,
     /// The label of the button for a new record. There is none if the user may not create one.
@@ -132,6 +133,87 @@ pub struct ChartView {
     pub is_stacked: bool,
 }
 
+/// Records as bars between two dates, one on each line, in the order of the list. It is only looked at.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GanttView {
+    /// Fields with the first and the last day. Both belong to the bar.
+    pub start: String,
+    pub end: String,
+    /// The label of the record if it is empty.
+    pub title: String,
+    /// Lines with the same value stand together under it. The list has to be sorted by it.
+    pub group: String,
+    /// An integer that says how far a line is moved in, from 1.
+    pub level: String,
+    /// How much of it is done, from 0 to 100.
+    pub percent: String,
+    /// A boolean field: the bar covers those below it.
+    pub sum: String,
+    /// A boolean or a date that is there if somebody has chosen the day.
+    pub fixed: String,
+    /// Boolean fields whose labels stand beside the bar while they are true.
+    pub badges: Vec<String>,
+    /// A one2many and its many2one that names what has to be finished first.
+    pub after: Option<(String, String)>,
+}
+
+impl GanttView {
+    pub fn between(start: &str, end: &str) -> GanttView {
+        GanttView {
+            start: start.to_string(),
+            end: end.to_string(),
+            title: String::new(),
+            group: String::new(),
+            level: String::new(),
+            percent: String::new(),
+            sum: String::new(),
+            fixed: String::new(),
+            badges: Vec::new(),
+            after: None,
+        }
+    }
+
+    pub fn title(mut self, path: &str) -> GanttView {
+        self.title = path.to_string();
+        self
+    }
+
+    pub fn group(mut self, path: &str) -> GanttView {
+        self.group = path.to_string();
+        self
+    }
+
+    pub fn level(mut self, field: &str) -> GanttView {
+        self.level = field.to_string();
+        self
+    }
+
+    pub fn percent(mut self, field: &str) -> GanttView {
+        self.percent = field.to_string();
+        self
+    }
+
+    pub fn sum(mut self, field: &str) -> GanttView {
+        self.sum = field.to_string();
+        self
+    }
+
+    pub fn fixed(mut self, field: &str) -> GanttView {
+        self.fixed = field.to_string();
+        self
+    }
+
+    pub fn badges(mut self, fields: &[&str]) -> GanttView {
+        self.badges = owned(fields);
+        self
+    }
+
+    pub fn after(mut self, links: &str, before: &str) -> GanttView {
+        self.after = Some((links.to_string(), before.to_string()));
+        self
+    }
+}
+
 impl ListView {
     pub fn new(model: &str, title: &str) -> ListView {
         ListView {
@@ -151,6 +233,7 @@ impl ListView {
             bulk: Vec::new(),
             board: None,
             chart: None,
+            gantt: None,
             mode: Mode::Table,
             new_button: Some(NEW.to_string()),
             defaults: Vals::new(),
@@ -266,6 +349,11 @@ impl ListView {
         self
     }
 
+    pub fn gantt(mut self, gantt: GanttView) -> ListView {
+        self.gantt = Some(gantt);
+        self
+    }
+
     pub fn opens_as(mut self, mode: Mode) -> ListView {
         self.mode = mode;
         self
@@ -311,6 +399,9 @@ impl ListView {
         }
         if self.chart.is_some() {
             modes.push(Mode::Chart);
+        }
+        if self.gantt.is_some() {
+            modes.push(Mode::Gantt);
         }
         modes
     }

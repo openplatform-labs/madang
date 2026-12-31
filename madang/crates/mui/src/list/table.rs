@@ -108,7 +108,7 @@ pub fn rows(ask: &Ask, tx: &mut Tx, view: &ListView, ids: &[i64]) -> Res<Vec<Tab
 }
 
 /// The first condition that fits a row decides.
-fn marks(tx: &mut Tx, view: &ListView, ids: &[i64]) -> Res<BTreeMap<i64, Tone>> {
+pub fn marks(tx: &mut Tx, view: &ListView, ids: &[i64]) -> Res<BTreeMap<i64, Tone>> {
     let mut marks = BTreeMap::new();
     for (tone, condition) in &view.marks {
         let these = field("id").is_in(ids).and(condition.clone());

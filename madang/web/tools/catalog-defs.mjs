@@ -91,8 +91,8 @@ export const COMPONENTS = {
       groupOptions: V('Option[]', '묶기 기준.'),
       groupBy: S('현재 묶기 기준. 없으면 "".', both),
       offset: N('조건이 바뀌면 0으로 쓴다. DataTable의 offset과 같은 path에 묶는다.', both),
-      views: {kind: 'static enum list', values: ['table', 'board', 'chart'], doc: '전환할 수 있는 보기. 둘 이상일 때만 보인다.'},
-      view: pick(['table', 'board', 'chart'], '현재 보기.'),
+      views: {kind: 'static enum list', values: ['table', 'board', 'chart', 'gantt'], doc: '전환할 수 있는 보기. 둘 이상일 때만 보인다.'},
+      view: pick(['table', 'board', 'chart', 'gantt'], '현재 보기.'),
       onQuery: action('list.query', '조건이 바뀌었다.', {}, must),
       onView: action('list.view', '보기를 바꿨다.', {view: 'table, board, chart 중 하나'}),
     },
@@ -243,6 +243,14 @@ export const COMPONENTS = {
       stacked: flag('막대를 쌓는다.'),
       emptyText: S('자료가 없을 때의 문구.'),
       onSelect: action('list.query', '항목을 골랐다. 해당 레코드 목록을 열 때 쓴다.', {category: '항목 id', series: '계열 id. 계열이 여럿이면 비어 있고, 항목 전체를 뜻한다'}),
+    },
+  },
+  Gantt: {
+    doc: '일정표. 줄마다 날짜의 막대 하나이고, 앞의 일과 이어진다. 날짜가 없는 줄은 막대 없이 아래에 따로 모은다. 보기만 하고 끌어서 옮기지 않는다.',
+    props: {
+      data: V('GanttData', '자료.', must),
+      emptyText: S('자료가 없을 때의 문구.'),
+      onOpen: action('list.open', '줄을 골랐다.', {id: '줄 id'}),
     },
   },
   WorkQueue: {

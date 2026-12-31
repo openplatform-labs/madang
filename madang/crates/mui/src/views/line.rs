@@ -193,7 +193,8 @@ impl LineField {
         self
     }
 
-    /// On a page to read, the name leads to its record. For what one wants to look into from here.
+    /// On a page to read, the name leads to its record, and a text leads to the line itself. For what one wants to look
+    /// into from here.
     pub fn linked(mut self) -> LineField {
         self.is_linked = true;
         self

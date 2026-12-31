@@ -104,7 +104,7 @@ words! {
     /// `Primary` is for one button of a screen at most.
     Variant { Default = "default", Primary = "primary", Danger = "danger", Quiet = "quiet" }
     /// How a list is shown.
-    Mode { Table = "table", Board = "board", Chart = "chart" }
+    Mode { Table = "table", Board = "board", Chart = "chart", Gantt = "gantt" }
     ChartKind { Bar = "bar", Line = "line", Donut = "donut" }
     DialogSize { Medium = "medium", Small = "small", Large = "large" }
     /// How a value that can't be edited is shown.

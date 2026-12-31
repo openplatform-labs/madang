@@ -15,6 +15,8 @@ mod demo;
 #[cfg(test)]
 mod dialogs;
 #[cfg(test)]
+mod gantts;
+#[cfg(test)]
 mod grouping;
 #[cfg(test)]
 mod large;
