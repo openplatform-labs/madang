@@ -82,7 +82,7 @@ use app_purchase::order::steps;
 | `stock.transfer`, `stock.move` | `purchase_id`, `purchase_line_id`(`receipt::LINK`) |
 | `stock.reorder` | `planned`를 채운다. `vendor_id`, 행동 `order`(규칙을 읽을 수 있는 구매 담당이면 된다) |
 | `account.move` | `purchase_id`(첫 발주), `purchase_gaps`(발주와 다른 점, 글), `gap_bill_id`, `gap_entry_ids`, 행동 `take_orders` |
-| `account.move.line` | `purchase_line_id`(`bill::LINK`). 환불로 따라가고, 발주에서 만든 환불도 `refund_of`로 청구서의 품목을 가리킨다(금액으로 청구받는 줄은 빼고). `gap_line_id`, `clears_receipt`(계정이 미착 정산인가. 계정과 함께 정해진다) |
+| `account.move.line` | `purchase_line_id`(`bill::LINK`). 환불로 따라가고, 발주에서 만든 환불도 `refund_of`로 청구서의 품목을 가리킨다(금액으로 청구받는 줄은 빼고). `gap_line_id`와 `gap_cost_line_id`(가격 차이, [아래](#매입-가격-차이-gap)), `clears_receipt`(계정이 미착 정산인가. 계정과 함께 정해진다) |
 | `stock.value` | `transit_id` 입고가 적힌 미착 정산 계정 |
 
 ## 함수
@@ -96,6 +96,7 @@ use app_purchase::order::steps;
 | `company::may_order(company, total) -> Res<bool>` | 지금 사용자가 이만큼(회사 통화) 승인 없이 발주할 수 있는가 |
 | `receipt::unit_cost(line) -> Res<Dec>` | 할인 뒤, 세금 없이, 상품 단위 하나의 값(회사 통화) |
 | `line::net_price(line) -> Res<Dec>` | 같은 값을 발주 통화로 |
+| `line::promised(line) -> Res<Dec>` | 아직 갚기로 한 채 남은 금액(세금 없이, 회사 통화). 재고로 두는 물품은 받지 않은 것, 나머지는 전기한 청구서가 없는 것. 초안은 세지 않는다. 사용자의 권리를 보지 않는다 |
 | `bill::create(&[order], What, Option<Date>, ref) -> Res<Vec<i64>>` | 청구서 초안. 회사, 공급처, 통화마다 한 장. 합계가 음수면 환불. `What::Owed`는 지금 청구받을 만큼, `What::Ordered`는 물건보다 먼저 온 청구서 |
 | `reorder::ask(&[app_stock::reorder::Need]) -> Res<Asked>` | 부족분을 초안에 담는다. 공급처, 통화, 창고가 같은 초안이 있으면 거기에 더하고 단가를 다시 고른다. `Asked { orders, without_vendor }` |
 
@@ -114,7 +115,8 @@ steps::confirm(tx, order, today)?;
 매입 가격 차이 계정으로 옮기는 전표를 전기한다. 청구서를 전기하거나 되돌릴 때, 물건을 받거나 돌려보낼 때마다 처음부터 다시 셈해서 모자란
 만큼만 적는다. 그래서 어느 쪽이 먼저 와도 되고, 다 받고 다 청구된 품목의 미착 정산은 언제나 0이다. 외화 발주의 환율 차이도 여기에 들어간다.
 
-- 이 전표는 손으로 되돌리거나 취소할 수 없다. 청구서를 고치면 따라서 정리된다. 줄의 `gap_line_id`가 발주 품목이다.
+- 이 전표는 손으로 되돌리거나 취소할 수 없다. 청구서를 고치면 따라서 정리된다. 미착 정산 줄의 `gap_line_id`와 비용 줄의
+  `gap_cost_line_id`(`gap::COST`)가 발주 품목이다. 둘을 한 필드로 두면 정산된 금액이 두 번 세어진다. 이 필드가 생기기 전의 전표에는 비용 줄의 것이 비어 있다.
 - 청구서 품목의 계정을 사람이 미착 정산이 아닌 것으로 바꾸면, 받은 금액 전부가 차이로 간다.
 - 반품, 환불, 되돌린 청구서를 따라 생긴 전표는 `takes_back`이라서 그 사이에 보관한 계정에도 적는다.
 - 입고 쪽 분개(재고 / 미착 정산)는 `app_valuation`이 적는다.

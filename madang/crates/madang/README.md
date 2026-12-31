@@ -17,12 +17,13 @@ cargo run --release -p madang -- --data ~/madang-data
 
 | 로그인 | 사람 | 하는 일 |
 |---|---|---|
-| `director` | 나대표 | 발주를 승인하고 실사를 확정하고 모두의 기회와 주문, 장부를 본다(`sales.all`, `purchase.manager`, `stock.manager`, `account.reader`) |
+| `director` | 나대표 | 발주를 승인하고 실사를 확정하고 모두의 기회와 주문, 장부를 본다(`sales.all`, `purchase.manager`, `stock.manager`, `account.reader`, `job.manager`) |
 | `manager` | 정팀장 | 영업팀 모두의 기회와 주문(`sales.manager`) |
 | `sales`, `sales2` | 김영업, 윤상담 | 자기 기회와 주문(`sales.own`) |
 | `purchase` | 이구매 | 발주와 공급처 청구서(`purchase.user`) |
 | `stock` | 박창고 | 입고와 출고, 실사(`stock.user`) |
 | `account` | 최회계 | 전기, 수금과 지급, 보고서(`account.user`) |
+| `project` | 서납품 | 책임자인 프로젝트의 작업, 약정과 실적(`job.owner`) |
 
 진짜 회사로 시작하는 순서(사람과 그룹, 상품, 기초 재고와 잔액, 첫 판매와 매입)는 `docs/FIRST_DAY.md`에 있다.
 
@@ -159,7 +160,7 @@ Rattle의 표준 라이브러리에는 신호를 받는 방법이 없어서, 신
 | `src/connect.rs` | 바깥 연결 프로그램이 부르는 포트([규칙](../../../docs/CONNECTIONS.md#1-2의-결과)) |
 | `src/api.rs` | 다른 프로그램이 토큰으로 부르는 [관리 API](../../../docs/ADMIN.md) |
 
-모듈의 순서는 `app_base`, `app_hr`, `app_crm`, `app_stock`, `app_account`, `app_sale`, `app_purchase`, `app_valuation`이다. 첫 관리자는 모든
+모듈의 순서는 `app_base`, `app_hr`, `app_crm`, `app_stock`, `app_account`, `app_sale`, `app_purchase`, `app_valuation`, `app_job`이다. 첫 관리자는 모든
 모듈의 관리자 그룹을 받는다.
 
 ```

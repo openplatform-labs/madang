@@ -16,6 +16,7 @@ pub const MODULES: &[Module] = &[
     app_sale::MODULE,
     app_purchase::MODULE,
     app_valuation::MODULE,
+    app_job::MODULE,
     mpackage::manage::MODULE,
 ];
 
@@ -92,6 +93,12 @@ const MARKS: &[Mark] = &[
         "입출고의 금액을 장부에 적기",
         ("product.category", "stock_worth"),
     ),
+    mark(
+        "app_job",
+        "수주 프로젝트",
+        "수주한 일의 작업, 작업마다의 약정과 실적",
+        ("job.job", "name"),
+    ),
 ];
 
 /// Those of `MODULES` that are among these. A program may leave some of them out.
@@ -127,5 +134,6 @@ pub fn load_demo(tx: &mut Tx) -> Res<()> {
     app_sale::demo::load(tx)?;
     app_purchase::demo::load(tx)?;
     app_valuation::demo::load(tx)?;
+    app_job::demo::load(tx)?;
     app_hr::demo::load(tx)
 }

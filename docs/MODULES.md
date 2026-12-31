@@ -5,10 +5,10 @@
 ## 1. 모듈과 순서
 
 ```
-app_base ← app_hr, app_crm, app_stock, app_account ← app_sale, app_purchase, app_valuation ← madang
+app_base ← app_hr, app_crm, app_stock, app_account ← app_sale, app_purchase, app_valuation ← app_job ← madang
 ```
 
-- 앞의 넷은 서로를 모른다. 뒤의 셋도 서로를 모른다.
+- 앞의 넷은 서로를 모른다. 뒤의 셋도 서로를 모른다. `app_job`은 그 모두를 알고, 아무도 `app_job`을 모른다.
 - 뒤 모듈이 앞 모듈에 필드, 검사, 반응, 화면 줄을 더한다. 앞 모듈은 그럴 자리(이름 있는 섹션, 행동, 함수)를 마련하고 `API.md`에 적는다.
 - 각 모듈은 `MODULE`, `demo::load(tx)`, `API.md`를 내놓는다. 체험 자료의 날짜는 `tx.today()`에서 센다.
 - **사람이 복사한 문서는 원래 주문의 것이 아니다.** 주문과 잇는 필드에는 `.carried()`를 붙인다. 그런 필드는 나머지, 반품, 환불처럼 하던 일을 이어 가는 복사(`tx.carry_on`)에만 따라가고, 사람이 누르는 "복사"(`tx.copy`)에는 따라가지 않는다. 그러지 않으면 복사한 송장과 출고가 주문의 청구와 출고로 두 번 세어진다.
@@ -24,12 +24,13 @@ app_base ← app_hr, app_crm, app_stock, app_account ← app_sale, app_purchase,
 | app_stock | `stock.user` 창고 ⊂ `stock.manager` 창고 관리 |
 | app_account | `account.reader` 장부 조회 ⊂ `account.user` 회계 ⊂ `account.manager` 회계 관리 |
 | app_purchase | `purchase.user` 구매 ⊂ `purchase.manager` 구매 관리 |
+| app_job | `job.user` 수주 프로젝트 ⊂ `job.owner` 수주 프로젝트 책임 ⊂ `job.manager` 수주 프로젝트 관리 |
 
 `sales.own`은 담당자가 자신이거나 비어 있는 문서만 본다. 다른 모듈의 문서를 만들어야 하는 행동(주문 확정 → 출고, 주문 → 송장)은 그 행동 안에서만 `sudo`로 하고, 만들어진 문서를 볼 권리는 따로 따진다.
 
 - **원가와 매입 단가는 `base.cost`가 있는 사람만 본다**: `product.product.cost`와 공급처 가격. 구매, 상품 관리, 장부 조회, 영업 관리에 들어 있고(창고 관리와 구매 관리는 상품 관리를 거쳐) 본인 영업, 전체 영업, 창고에는 없다. 원가로 계산한 값은 더 좁다: 주문의 원가와 매출총이익은 `sales.manager`만, 입출고 품목의 원가는 `stock.manager`만, 재고 금액 내역(`stock.value`)은 `stock.manager`와 `account.reader`만 본다. 새 화면이 원가로 계산한 값을 보이면 그 값에도 그룹을 붙인다.
 - **회사의 경계는 언제나 `restrict`이고 `permit`이 아니다**: `.restrict("crud", in_my_companies())`, 회사가 비면 모두의 것인 모델은 `in_my_companies_or_shared()`. `permit`은 서로 더해지므로, 회사 조건을 `permit`에 적으면 다른 그룹의 더 넓은 허가가 경계를 지운다.
-- 이름도 감출 모델은 `private_names()`이다. 지금은 `crm.lead`뿐이고, 남의 기회는 문서에서 "비공개"로 보인다. 코드에서 이름이 필요하면 `tx.name_of(..)`를 쓴다.
+- 이름도 감출 모델은 `private_names()`이다. 지금은 `crm.lead`와 프로젝트의 셋(`job.job`, `job.element`, `job.cost`)이고, 남의 기회는 문서에서 "비공개"로 보인다. 코드에서 이름이 필요하면 `tx.name_of(..)`를 쓴다.
 
 ## 3. 모델
 
@@ -42,6 +43,7 @@ app_base ← app_hr, app_crm, app_stock, app_account ← app_sale, app_purchase,
 | app_sale | `sale.order`, `sale.order.line`, `sale.deposit` | `Sale` |
 | app_purchase | `purchase.order`, `purchase.order.line` | `Purchase` |
 | app_valuation | 없음(분류와 `stock.value`에 더한다) | |
+| app_job | `job.job`, `job.element`, `job.kind`, `job.cost` | 없음(`open`, `done`) |
 
 ### 모두에게 같은 것
 

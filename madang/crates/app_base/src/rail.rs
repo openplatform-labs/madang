@@ -14,6 +14,7 @@ pub(crate) const USERS: &str = "base.users";
 /// The whole rail stands here, since the first module would otherwise put its own stage on top. A stage without lists
 /// doesn't show, so a program without some of the modules has no empty entries.
 pub(crate) fn screens(s: &mut Screens) {
+    s.stage("job", "수주 프로젝트", StageIcon::Company);
     s.stage("crm", "기회", StageIcon::Lead);
     s.stage("sale", "판매", StageIcon::Sale);
     s.stage("purchase", "구매", StageIcon::Purchase);

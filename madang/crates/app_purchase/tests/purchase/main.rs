@@ -21,6 +21,8 @@ mod needs;
 #[cfg(test)]
 mod orders;
 #[cfg(test)]
+mod promises;
+#[cfg(test)]
 mod rights;
 #[cfg(test)]
 mod screens;

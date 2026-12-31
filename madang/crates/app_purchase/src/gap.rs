@@ -17,6 +17,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// On the line of an entry that cleared a difference: the line of the order.
 const LINK: &str = "gap_line_id";
+/// On the other line of such an entry, which has the difference itself. It is a field of its own, since the sum of what
+/// is cleared must not count it.
+pub const COST: &str = "gap_cost_line_id";
 
 pub(crate) fn register(b: &mut Builder) -> Res<()> {
     b.extend(LINE)
@@ -26,6 +29,14 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
                 .on_delete_restrict()
                 .readonly()
                 .no_copy(),
+        )
+        .field(
+            COST,
+            many2one("차이가 난 발주 품목", line::MODEL)
+                .on_delete_restrict()
+                .readonly()
+                .no_copy()
+                .help("매입 가격 차이의 비용이 어느 발주 품목에서 났는지입니다."),
         )
         // Noted together with the account, since that of a category may change later. For the same reason, `transit_id`
         // is one that a user could edit.
@@ -320,7 +331,7 @@ fn book(tx: &mut Tx, company: i64, lines: &[i64], date: Date, why: Vals) -> Res<
         for (account, amount) in missing {
             let own = side(account, amount, &name)?.set(LINK, *line);
             entries.push(own.set("partner_id", vendor));
-            let other = side(gap, amount.neg()?, &name)?;
+            let other = side(gap, amount.neg()?, &name)?.set(COST, *line);
             entries.push(other.set("partner_id", vendor));
         }
         names.push(tx.text(order::MODEL, order, "name")?);

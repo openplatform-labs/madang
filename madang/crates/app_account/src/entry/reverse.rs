@@ -125,6 +125,7 @@ pub(crate) fn mirror(tx: &mut Tx, id: i64, date: Date) -> Res<i64> {
             "debit" => tx.dec(LINE, line, "credit")?,
             "credit" => tx.dec(LINE, line, "debit")?,
             "amount_currency" => foreign.neg()?,
+            "mirror_of_id" => line,
         };
         for name in [
             "sequence",

@@ -28,6 +28,8 @@ use app_valuation::{COUNTER, MODULE, OWN, balances, demo};
 - 다른 모듈이 더한 종류인데 `COUNTER`가 없으면 완료가 거절된다. 말없이 매출원가가 되지 않는다. 이 모듈을 켜기 전의 것만 매출원가로 적는다.
 - 날짜는 `stock.value.date`다. 마감된 기간이면 열린 첫날이다.
 - 줄의 거래처는 입출고의 거래처다. 미착 정산을 거래처별로 볼 수 있다.
+- 전표에 무엇을 더 적을 모듈은 전표 줄의 `on_create`가 아니라 **`stock.value`의 `.on_change(&["entry_id"], f)`**에 건다. `on_create`는 전표가
+  `stock.value`에 이어지기 전에 돌아서 어느 입출고의 것인지 아직 모른다. [app_job](../app_job/API.md)이 그렇게 한다.
 - 0원이면 전표가 없다. `is_stocked`가 꺼진 물품은 `stock.value`가 없으므로 전표도 없다.
 - 반품의 전표는 `takes_back`이라서 그 사이에 보관한 계정에도 적는다. 새 입고와 출고는 보관한 계정이면 거절된다.
 - 저절로 생긴 전표는 초안으로 되돌리거나 역분개할 수 없다. 반품이나 실사로 재고를 고친다.

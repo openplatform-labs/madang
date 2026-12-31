@@ -24,7 +24,7 @@ pub(super) fn screens(s: &mut Screens) {
                         Param::number("amount", "이번 금액(세금 제외)", 6),
                     ],
                 )
-                .when(field("line_ids.open_amount").ne(0)),
+                .when(field("line_ids").any(field("open_amount").ne(0))),
             )
             .prefill(bill::prefill)
             .run("bill", "초안 만들기"),

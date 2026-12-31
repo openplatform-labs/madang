@@ -51,6 +51,13 @@ fn item(model: ModelBuilder<'_>) -> ModelBuilder<'_> {
             many2one("송장", MODEL).on_delete_cascade().no_copy(),
         )
         .field(
+            "mirror_of_id",
+            many2one("되돌리는 줄", LINE)
+                .readonly()
+                .no_copy()
+                .help("전표를 되돌린 전표의 줄이 어느 줄을 되돌리는지입니다. 송장의 환불에는 '환불하는 품목'이 있습니다."),
+        )
+        .field(
             "refund_of",
             many2one("환불하는 품목", LINE)
                 .readonly()

@@ -49,7 +49,7 @@ pub(crate) fn said(tx: &mut Tx, item: i64) -> Res<Dec> {
 }
 
 /// What the record says before taxes: a line of an order or an item of a bill.
-fn price(tx: &mut Tx, model: &str, id: i64) -> Res<Dec> {
+pub(super) fn price(tx: &mut Tx, model: &str, id: i64) -> Res<Dec> {
     let line = Line {
         unit_price: tx.dec(model, id, "unit_price")?,
         quantity: tx.dec(model, id, "quantity")?,

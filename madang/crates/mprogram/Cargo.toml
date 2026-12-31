@@ -23,3 +23,4 @@ app_crm = { path = "../app_crm" }
 app_sale = { path = "../app_sale" }
 app_purchase = { path = "../app_purchase" }
 app_valuation = { path = "../app_valuation" }
+app_job = { path = "../app_job" }

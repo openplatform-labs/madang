@@ -5,11 +5,13 @@ mod guards;
 mod parts;
 mod price;
 mod progress;
+mod promise;
 
 pub(crate) use amounts::{TO_BILL, still_to_bill};
 pub(crate) use parts::{BY_AMOUNT, check_currency, is_by_amount, said, share};
 pub(crate) use price::what;
 pub(crate) use progress::{billed, exact, progress};
+pub use promise::promised;
 
 use crate::{MANAGER, USER, order};
 use app_account::{READER, settings, tax};

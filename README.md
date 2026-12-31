@@ -24,6 +24,7 @@ cat ~/madang-demo/admin-password
 | `purchase` | 구매. 발주와 공급처 청구서 |
 | `stock` | 창고. 입고와 출고, 실사 |
 | `account` | 회계. 전기, 수금과 지급, 보고서 |
+| `project` | 수주 프로젝트. 작업 나누기, 작업마다의 약정과 실적 |
 | `admin` | 8901에서 회사, 사용자, 권한, 사원 동기화. 8900에서는 업무만 |
 
 `sales`로 견적을 확정하고, `stock`으로 출고하고, `account`로 전기하면 한 바퀴가 돈다. `manager`와 `sales2`도 있다.

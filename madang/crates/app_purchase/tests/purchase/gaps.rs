@@ -69,6 +69,26 @@ fn a_dearer_bill_costs_the_difference() -> Res<()> {
     })
 }
 
+/// Whoever adds up what an order has cost finds the difference by its line. It isn't among what is cleared.
+#[test]
+fn the_difference_names_the_line_of_the_order() -> Res<()> {
+    run(|tx| {
+        let order = bought(tx, "100")?;
+        receive(tx, order, &["10"])?;
+        let made = bill(tx, order, What::Owed, "103")?;
+        let line = lines(tx, order)?[0];
+        let gap = tx.links(MOVE, made, "gap_entry_ids")?[0];
+        for own in tx.links(MOVE, gap, "line_ids")? {
+            let is_cost = tx.text(ITEM, own, "account_id.code")? == "5040";
+            let of = tx.link(ITEM, own, app_purchase::gap::COST)?;
+            let clears = tx.link(ITEM, own, "gap_line_id")?;
+            assert_eq!(of, is_cost.then_some(line));
+            assert_eq!(clears, (!is_cost).then_some(line));
+        }
+        holds(tx)
+    })
+}
+
 /// When a program does both in one go, the bill must not take the goods for missing.
 #[test]
 fn a_receipt_and_its_bill_at_once_make_one_entry() -> Res<()> {

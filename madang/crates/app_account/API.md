@@ -199,7 +199,7 @@ s.change_list("account.sale", |list| list.after("ref").column(Column::new("sale_
 줄(`due`)은 전기할 때 생기고 초안으로 돌리면 사라진다.
 
 - `what`은 상품 이름과 내용을 함께 보여 준다. 저장되지 않는다.
-- 환불의 품목은 `refund_of`가 원래 송장의 품목이다. 반대쪽은 `refund_item_ids`다. `reverse`와 주문에서 만든 환불(`invoice::sources`)이 적는다.
+- 환불의 품목은 `refund_of`가 원래 송장의 품목이다. 반대쪽은 `refund_item_ids`다. 송장이 아닌 전표를 되돌린 전표의 줄은 `mirror_of_id`가 되돌리는 줄이다. `reverse`와 주문에서 만든 환불(`invoice::sources`)이 적는다.
 - 품목: `item_of`, `sequence`, `kind`(`item`, `section`, `note`), `product_id`, `name`, `quantity`, `unit_id`, `unit_price`, `discount`,
   `tax_ids`, `untaxed`, `tax`, `total`
 - 장부: `move_id`, `account_id`, `partner_id`, `debit`, `credit`, `balance`(차변 − 대변), `currency_id`, `amount_currency`, `due`, `tax_id`,

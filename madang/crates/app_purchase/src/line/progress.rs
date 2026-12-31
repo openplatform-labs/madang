@@ -59,7 +59,7 @@ pub(super) fn warehouse(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     Ok(())
 }
 
-fn own_unit(tx: &mut Tx, id: i64) -> Res<Option<i64>> {
+pub(super) fn own_unit(tx: &mut Tx, id: i64) -> Res<Option<i64>> {
     match tx.link(MODEL, id, "product_id")? {
         Some(product) => tx.link(product::MODEL, product, "unit_id"),
         None => Ok(None),
