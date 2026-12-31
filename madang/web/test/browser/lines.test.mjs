@@ -77,6 +77,8 @@ scenario('lines: add with Enter, pick a product, reorder and remove with the key
   await page.js(`document.querySelector('[data-row="${id}"] [data-remove]').focus()`);
   await page.key('Enter');
   await page.wait("document.querySelectorAll('.editable-lines [data-row]').length === 4");
+  // The row goes before the server is asked.
+  for (let tries = 0; tries < 50 && actions('form.change').length < 4; tries++) await page.sleep(20);
   assert.deepEqual(actions('form.change').map(action=>action.context.op),['add','set','move','remove']);
 });
 

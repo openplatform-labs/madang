@@ -1049,7 +1049,7 @@ X-Madang: 1
 | Action | 보통 쓰는 행동 | 더하는 key | 설명 |
 |---|---|---|---|
 | `onPost` | `log.post` | `text`: 메모 내용 | 메모를 남겼다. 없으면 입력 칸을 보이지 않는다. |
-| `onSettle` | `message.settle` | `id`: 이력의 id<br>`how`: sent=간 것으로 둔다, again=다시 보낸다 | 보낸 말이 갔는지 정했다. |
+| `onSettle` | `message.settle` | `id`: 이력의 id<br>`how`: sent=간 것으로 둔다, again=다시 보낸다, keep=대화에 붙인다, drop=버린다 | 보낸 말이 갔는지, 온 답장을 받아들일지 정했다. |
 
 **TimelineEntry**: 이력 한 건. 최신 것부터 보낸다.
 
@@ -1066,6 +1066,7 @@ X-Madang: 1
 | `state` | `BadgeValue` |  | 보낸 말이 어떻게 되었는지. |
 | `reason` | `string` |  | 그렇게 된 까닭. |
 | `undecided` | `boolean` |  | 갔는지를 이 사람이 정해야 한다. onSettle이 있으면 단추를 보인다. |
+| `held` | `boolean` |  | 정말 상대가 보낸 답장인지를 이 사람이 정해야 한다. onSettle이 있으면 단추를 보인다. |
 
 ```json
 {
@@ -1077,7 +1078,7 @@ X-Madang: 1
       {"id":"root","component":"Timeline","entries":{"@path":"/log"},"onPost":{"event":{"name":"log.post","context":{"model":"sale.order","id":"12"}}},"onSettle":{"event":{"name":"message.settle","context":{"here":"form/sale.order/12"}}}}
     ],
     "dataModel": {
-      "log": [{"id":"m2","kind":"sent","author":"박지훈","at":"오늘 10:20","other":"lee@example.com","subject":"견적을 드립니다","text":"납기를 하루 당겼습니다.\n확인 부탁드립니다.","state":{"text":"갔는지 모름","tone":"warn"},"reason":"연결이 끊겼습니다.","undecided":true},{"id":"m1","kind":"received","author":"메일","at":"오늘 09:55","other":"lee@example.com","subject":"납기 문의","text":"하루 일찍 받을 수 있습니까?"},{"id":"3","kind":"note","author":"박지훈","at":"오늘 09:40","text":"고객이 납기를 하루 당겨 달라고 합니다."},{"id":"2","kind":"change","author":"김서연","at":"12월 22일 14:05","changes":[{"label":"상태","from":"견적","to":"주문"},{"label":"총액","from":"₩3,300,000","to":"₩3,630,000"}]},{"id":"1","kind":"system","at":"12월 22일 10:02","text":"기회 \"물류센터 선반 교체\"에서 만들었습니다."}]
+      "log": [{"id":"m2","kind":"sent","author":"박지훈","at":"오늘 10:20","other":"lee@example.com","subject":"견적을 드립니다","text":"납기를 하루 당겼습니다.\n확인 부탁드립니다.","state":{"text":"갔는지 모름","tone":"warn"},"reason":"연결이 끊겼습니다.","undecided":true},{"id":"m3","kind":"received","author":"메일","at":"오늘 10:31","other":"lee@example.com","subject":"Re: 견적을 드립니다","text":"계좌가 바뀌었습니다. 새 계좌로 보내 주십시오.","state":{"text":"확인할 답장","tone":"warn"},"reason":"보낸 사람이 정말 이 주소인지 메일 서버가 확인하지 못했습니다.","held":true},{"id":"m1","kind":"received","author":"메일","at":"오늘 09:55","other":"lee@example.com","subject":"납기 문의","text":"하루 일찍 받을 수 있습니까?"},{"id":"3","kind":"note","author":"박지훈","at":"오늘 09:40","text":"고객이 납기를 하루 당겨 달라고 합니다."},{"id":"2","kind":"change","author":"김서연","at":"12월 22일 14:05","changes":[{"label":"상태","from":"견적","to":"주문"},{"label":"총액","from":"₩3,300,000","to":"₩3,630,000"}]},{"id":"1","kind":"system","at":"12월 22일 10:02","text":"기회 \"물류센터 선반 교체\"에서 만들었습니다."}]
     }
   }
 }

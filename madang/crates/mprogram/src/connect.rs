@@ -163,6 +163,7 @@ fn told(parcel: &Parcel) -> Res<Json> {
         ("to", Json::from(parcel.letter.other.as_str())),
         ("subject", Json::from(parcel.letter.subject.as_str())),
         ("body", Json::from(parcel.letter.body.as_str())),
+        ("reply", Json::from(parcel.reply.as_str())),
         ("until", Json::from(until.as_str())),
     ]))
 }

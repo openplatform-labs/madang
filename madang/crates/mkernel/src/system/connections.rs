@@ -2,8 +2,9 @@
 
 use crate::def::builder::Builder;
 use crate::def::field::{boolean, choice, datetime, integer, many2many, many2one, one2many, text};
+use crate::def::receiver::{PartKind, Receiver};
 use crate::domain::{Domain, field, my_company};
-use crate::tx::Tx;
+use crate::tx::{Tx, take_reply};
 use crate::vals;
 use mbase::{Error, Res};
 use std::collections::BTreeMap;
@@ -80,6 +81,15 @@ pub(super) fn register(b: &mut Builder) {
         .constraint(&["password", "connection_ids"], refuse_passwords)
         .end();
     register_boxes(b);
+    b.receive(
+        Receiver::new("mail.reply", "보낸 편지의 답장", take_reply)
+            .required("reply", PartKind::Line)
+            .required("sender", PartKind::Line)
+            .part("subject", PartKind::Line)
+            .part("body", PartKind::Text)
+            .required("is_verified", PartKind::YesNo)
+            .required("is_automatic", PartKind::YesNo),
+    );
 }
 
 fn register_boxes(b: &mut Builder) {

@@ -252,6 +252,24 @@ test('a letter that may have gone is decided by its buttons',{timeout:65000},asy
   await screen.clean();
 });
 
+test('an answer that may be forged is kept or thrown away by its buttons',{timeout:65000},async t => {
+  const screen = await openEditor(t,{edit:false,setup(app) {
+    const answer = id => ({id,kind:'received',at:'오늘 10:20',author:'메일',other:'lee@example.com',subject:`답장 ${id}`,
+      text:'계좌가 바뀌었습니다.',state:{text:'확인할 답장',tone:'warn'},reason:'확인하지 못했습니다.',held:true});
+    app.data.log = [answer('m2'),answer('m1'),...app.data.log];
+  }});
+  const {page} = screen;
+  await page.wait("document.querySelectorAll('.timeline li[data-held] .entry-settle').length === 2");
+  assert.equal(await page.js("document.querySelector('.entry-settle').getAttribute('aria-label')"),'온 답장 정하기: 답장 m2');
+  await page.click('.entry-settle button:first-child');
+  await page.wait("document.querySelectorAll('.timeline li[data-held]').length === 1");
+  await page.click('.entry-settle button:last-child');
+  await page.wait("!document.querySelector('.entry-settle')");
+  assert.equal(await page.js("document.querySelector('.timeline').textContent.includes('답장 m2')"),true);
+  assert.equal(await page.js("document.querySelector('.timeline').textContent.includes('답장 m1')"),false);
+  await screen.clean();
+});
+
 scenario('a dangerous action asks first',{edit:false},async ({page,actions}) => {
   await page.wait("document.querySelector('.more-actions > button')");
   const trigger = '.more-actions > button';

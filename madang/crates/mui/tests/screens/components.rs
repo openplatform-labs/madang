@@ -199,6 +199,7 @@ fn document(ui: &mut Ui, here: &Place) -> Vec<Id> {
         }),
         reason: text("선이 끊겼습니다."),
         undecided: true,
+        held: false,
         changes: Vec::new(),
     };
     let log = Timeline::new(ui.put(At::new("/log"), vec![entry, letter]))

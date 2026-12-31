@@ -571,7 +571,7 @@ export class Todos extends MadangComponent {
 
 interface Entry {
   id:string; kind:string; at:string; author?:string; text?:string; changes?:{label:string;from:string;to:string}[];
-  other?:string; subject?:string; state?:{text:string;tone:string}; reason?:string; undecided?:boolean;
+  other?:string; subject?:string; state?:{text:string;tone:string}; reason?:string; undecided?:boolean; held?:boolean;
 }
 
 @Component({
@@ -588,7 +588,7 @@ interface Entry {
     }
     <ol>
       @for (entry of entries(); track entry.id) {
-        <li [attr.data-kind]="entry.kind">
+        <li [attr.data-kind]="entry.kind" [attr.data-held]="entry.held ? '' : null">
           <div class="entry-head"><strong>{{entry.author}}</strong><span>{{entry.at}}</span></div>
           @if (entry.kind === 'received' || entry.kind === 'sent') {
             <div class="entry-way"><span>{{entry.kind === 'sent' ? '바깥으로 보냄' : '바깥에서 받음'}}</span><span class="entry-other">{{entry.other}}</span>
@@ -601,6 +601,13 @@ interface Entry {
               <div class="entry-settle" role="group" [attr.aria-label]="'보낸 말 정하기: ' + (entry.subject || entry.other)">
                 <button type="button" class="madang-button" [attr.aria-disabled]="pending()" (click)="settle(entry.id,'sent',$event.isTrusted)">간 것으로 두기</button>
                 <button type="button" class="madang-button" [attr.aria-disabled]="pending()" (click)="settle(entry.id,'again',$event.isTrusted)">다시 보내기</button>
+              </div>
+            }
+            @if (entry.held && has('onSettle')) {
+              <p class="entry-reason">상대에게 다른 길로 확인하기 전에는 이 글을 믿지 마십시오.</p>
+              <div class="entry-settle" role="group" [attr.aria-label]="'온 답장 정하기: ' + (entry.subject || entry.other)">
+                <button type="button" class="madang-button" [attr.aria-disabled]="pending()" (click)="settle(entry.id,'keep',$event.isTrusted)">대화에 붙이기</button>
+                <button type="button" class="madang-button" [attr.aria-disabled]="pending()" (click)="settle(entry.id,'drop',$event.isTrusted)">버리기</button>
               </div>
             }
           } @else if (entry.text) {<p>{{words(entry.text)}}</p>}

@@ -8,9 +8,14 @@ const ACCOUNT = {goods: '1210', receivable: '1110', payable: '2010', vatOwed: '2
 /** `logins` are demo users, and `root` is the user `admin` at the administration. Gives the office with `team`, one person for each. */
 export async function openTeam(name, logins) {
   const office = await openOffice(`flow/${name}`);
+  return {office, team: await openTeamOf(office, logins)};
+}
+
+/** The same in an office that is open. */
+export async function openTeamOf(office, logins) {
   const team = {};
   for (const login of logins) team[login] = withWork(await office.person(login, login === 'root' ? office.administration : office.address), office);
-  return {office, team};
+  return team;
 }
 
 const queue = title => `[...document.querySelectorAll('.work-queue')].find(q => readable(q.querySelector('h2')) === ${JSON.stringify(title)})`;

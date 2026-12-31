@@ -1742,7 +1742,7 @@
     },
     "onSettle": {
      "$ref": "common_types.json#/$defs/Action",
-     "description": "보낸 말이 갔는지 정했다. [adds to context: id (이력의 id), how (sent=간 것으로 둔다, again=다시 보낸다)]"
+     "description": "보낸 말이 갔는지, 온 답장을 받아들일지 정했다. [adds to context: id (이력의 id), how (sent=간 것으로 둔다, again=다시 보낸다, keep=대화에 붙인다, drop=버린다)]"
     }
    },
    "required": [
@@ -3733,6 +3733,10 @@
     "undecided": {
      "type": "boolean",
      "description": "갔는지를 이 사람이 정해야 한다. onSettle이 있으면 단추를 보인다."
+    },
+    "held": {
+     "type": "boolean",
+     "description": "정말 상대가 보낸 답장인지를 이 사람이 정해야 한다. onSettle이 있으면 단추를 보인다."
     }
    },
    "required": [

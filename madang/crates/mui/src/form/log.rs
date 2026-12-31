@@ -8,7 +8,7 @@ use crate::reply::Reply;
 use crate::screen::must_see;
 use crate::typed;
 use mbase::{Error, Res, Zone, text};
-use mkernel::{LogEntry, Message, Settle, State, Tx, Way};
+use mkernel::{Decide, Doubt, Held, LogEntry, Message, Settle, State, Tx, Way};
 
 /// Older entries stay in the database.
 const MAX_ENTRIES: usize = 200;
@@ -83,14 +83,40 @@ fn noted(entry: LogEntry, zone: Zone) -> TimelineEntry {
 
 /// Nobody but a person can say what is to become of it.
 fn is_undecided(message: &Message) -> bool {
+    if is_held(message) {
+        return true;
+    }
     let state = message.sending.as_ref().map(|sending| sending.state);
     matches!(state, Some(State::Unsure | State::Failed | State::Refused))
 }
 
+fn is_held(message: &Message) -> bool {
+    let held = message.held.as_ref();
+    held.is_some_and(|held| held.kept_by.is_empty())
+}
+
+/// Says it also after somebody has kept it: whoever reads it later should know.
+fn doubt(held: &Held) -> String {
+    let why = match held.doubt {
+        Doubt::Unverified => "보낸 사람이 정말 이 주소인지 메일 서버가 확인하지 못했습니다.",
+        Doubt::Stranger => "편지를 받은 사람과 다른 주소에서 왔습니다.",
+        Doubt::Automatic => "사람이 쓴 답장이 아닙니다. 부재중 안내이거나 편지가 돌아온 것입니다.",
+        Doubt::Late => "답장을 받는 기한이 지난 뒤에 왔습니다.",
+    };
+    if held.kept_by.is_empty() {
+        return why.to_string();
+    }
+    format!("{why} {} 님이 대화에 붙였습니다.", held.kept_by)
+}
+
 fn said(message: Message, may_send: bool, zone: Zone) -> TimelineEntry {
-    let undecided = may_send && is_undecided(&message);
+    let held = may_send && is_held(&message);
+    let undecided = may_send && !held && is_undecided(&message);
     let (kind, state, reason) = match message.sending {
-        _ if message.letter.way == Way::In => (EntryKind::Received, None, String::new()),
+        _ if message.letter.way == Way::In => {
+            let reason = message.held.as_ref().map(doubt).unwrap_or_default();
+            (EntryKind::Received, None, reason)
+        }
         Some(sending) => (EntryKind::Sent, Some(sending.state), sending.reason),
         None => (EntryKind::Sent, None, String::new()),
     };
@@ -102,9 +128,17 @@ fn said(message: Message, may_send: bool, zone: Zone) -> TimelineEntry {
         text: shortened(message.letter.body),
         other: message.letter.other,
         subject: message.letter.subject,
-        state: state.map(badge),
+        state: if held {
+            Some(BadgeValue {
+                text: "확인할 답장".to_string(),
+                tone: Tone::Warn,
+            })
+        } else {
+            state.map(badge)
+        },
         reason,
         undecided,
+        held,
         changes: Vec::new(),
     }
 }
@@ -162,6 +196,31 @@ pub fn post(_ask: &Ask, tx: &mut Tx, reply: &mut Reply, place: &FormPlace, text:
     Ok(())
 }
 
+/// What a person says about an answer that may not be from whom it says.
+pub fn decide(
+    tx: &mut Tx,
+    reply: &mut Reply,
+    place: &FormPlace,
+    entry: &str,
+    how: Decide,
+) -> Res<()> {
+    let (id, message) = numbers(place, entry)?;
+    must_see(tx, &place.model, id)?;
+    tx.decide_reply(&place.model, id, message, how)?;
+    let entries = entries(tx, &place.model, id)?;
+    reply.set(&self::place(), &entries);
+    Ok(())
+}
+
+/// The ids of the document and of the message.
+fn numbers(place: &FormPlace, entry: &str) -> Res<(i64, i64)> {
+    let message = entry.strip_prefix(MESSAGE).and_then(|it| it.parse().ok());
+    place
+        .id
+        .zip(message)
+        .ok_or_else(|| Error::Invalid("없는 메시지입니다.".to_string()))
+}
+
 /// What a person says about a letter of which nobody knows whether it went.
 pub fn settle(
     tx: &mut Tx,
@@ -170,10 +229,7 @@ pub fn settle(
     entry: &str,
     how: Settle,
 ) -> Res<()> {
-    let message = entry.strip_prefix(MESSAGE).and_then(|it| it.parse().ok());
-    let (Some(id), Some(message)) = (place.id, message) else {
-        return Err(Error::Invalid("없는 메시지입니다.".to_string()));
-    };
+    let (id, message) = numbers(place, entry)?;
     must_see(tx, &place.model, id)?;
     tx.settle_message(&place.model, id, message, how)?;
     let entries = entries(tx, &place.model, id)?;

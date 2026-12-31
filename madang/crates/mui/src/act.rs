@@ -6,7 +6,7 @@ use crate::a2ui::{ActionName, Event, Mode};
 use crate::paths;
 use crate::place::{ListQuery, Place, read_pairs, record_id};
 use mbase::{Error, Json, Res};
-use mkernel::{Close, Settle};
+use mkernel::{Close, Decide, Settle};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Act {
@@ -55,6 +55,11 @@ pub enum What {
     /// A note for the history of the record.
     Post(String),
     /// Whether a letter that may have gone is to go again. The id is that of the entry.
+    /// About an answer that may not be from whom it says.
+    Decide {
+        entry: String,
+        how: Decide,
+    },
     Settle {
         entry: String,
         how: Settle,
@@ -82,6 +87,7 @@ impl What {
                 | What::Submit { .. }
                 | What::Post(_)
                 | What::Settle { .. }
+                | What::Decide { .. }
                 | What::CloseTodo { .. }
                 | What::Follow(_)
                 | What::SeeNews(_)
@@ -371,14 +377,7 @@ impl Act {
             },
             ActionName::DialogClose => What::CloseDialog,
             ActionName::LogPost => What::Post(text(context, "text")),
-            ActionName::MessageSettle => What::Settle {
-                entry: text(context, "id"),
-                how: match context.str("how")? {
-                    "sent" => Settle::Sent,
-                    "again" => Settle::Again,
-                    _ => return Err(Error::Invalid("모르는 결정입니다.".to_string())),
-                },
-            },
+            ActionName::MessageSettle => decision(context)?,
             ActionName::TodoNew => What::NewTodo,
             ActionName::TodoClose => What::CloseTodo {
                 id: record_id(context.str("id")?)?,
@@ -511,4 +510,28 @@ fn texts(from: &Json, key: &str) -> Vec<String> {
 
 fn malformed() -> Error {
     Error::Invalid("요청의 모양이 맞지 않습니다.".to_string())
+}
+
+/// What is said about a letter or an answer in the history.
+fn decision(context: &Json) -> Res<What> {
+    let entry = text(context, "id");
+    Ok(match context.str("how")? {
+        "sent" => What::Settle {
+            entry,
+            how: Settle::Sent,
+        },
+        "again" => What::Settle {
+            entry,
+            how: Settle::Again,
+        },
+        "keep" => What::Decide {
+            entry,
+            how: Decide::Keep,
+        },
+        "drop" => What::Decide {
+            entry,
+            how: Decide::Drop,
+        },
+        _ => return Err(Error::Invalid("모르는 결정입니다.".to_string())),
+    })
 }

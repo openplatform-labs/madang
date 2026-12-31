@@ -52,6 +52,8 @@ pub struct Parcel {
     pub model: String,
     pub id: i64,
     pub letter: Letter,
+    /// The part of the address to answer to that tells this letter from others. It can be read this once.
+    pub reply: String,
     /// The connector says what happened before this.
     pub until: DateTime,
 }
@@ -310,6 +312,7 @@ impl Tx<'_> {
                     "taken" => now,
                 };
                 tx.write(MODEL, &[no], vals)?;
+                let reply = tx.new_address(message)?;
                 Ok(Some(Parcel {
                     no,
                     mark: tx.text(MODEL, no, "mark")?,
@@ -322,6 +325,7 @@ impl Tx<'_> {
                         subject: tx.text("mail.message", message, "subject")?,
                         body: tx.text("mail.message", message, "body")?,
                     },
+                    reply,
                     until: now.add_secs(LEASE_SECS)?,
                 }))
             })

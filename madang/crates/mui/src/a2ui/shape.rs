@@ -137,7 +137,9 @@ shapes! {
         other: String = "other", subject: String = "subject", state: Option<BadgeValue> = "state",
         reason: String = "reason",
         /// Whether the user has to say if it went.
-        undecided: bool = "undecided"
+        undecided: bool = "undecided",
+        /// Whether the user has to say if an answer belongs here.
+        held: bool = "held"
     }
     Change { label: String = "label", from: String = "from", to: String = "to"; }
     /// Something that somebody has to do about the document.

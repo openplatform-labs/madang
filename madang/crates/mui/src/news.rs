@@ -176,7 +176,18 @@ fn words(what: &Told) -> String {
             })
             .collect::<Vec<_>>()
             .join(", "),
-        Told::Letter { other, subject } => format!("바깥 대화 {} ({})", line(subject), line(other)),
+        Told::Letter {
+            other,
+            subject,
+            is_held,
+        } => {
+            let what = if *is_held {
+                "확인할 답장"
+            } else {
+                "바깥 대화"
+            };
+            format!("{what} {} ({})", line(subject), line(other))
+        }
         Told::Given(what) => format!("할 일을 맡김 \"{what}\""),
         Told::Closed(what, Close::Done) => format!("할 일을 끝냄 \"{what}\""),
         Told::Closed(what, Close::Dropped) => format!("할 일을 그만둠 \"{what}\""),

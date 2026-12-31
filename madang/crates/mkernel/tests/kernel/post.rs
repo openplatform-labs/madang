@@ -546,14 +546,15 @@ fn tasks_follow_the_modules() {
         })
         .unwrap()
     };
-    let send = [
+    let kept = [
+        "receive/mail.reply".to_string(),
         "send/shop.order".to_string(),
         "send/shop.partner".to_string(),
     ];
     let (all, count) = tasks(builder());
-    assert_eq!((all.len(), count), (3, 3));
-    assert_eq!(tasks(declared()), (send.to_vec(), 2));
-    assert_eq!(tasks(builder()), (send.to_vec(), 3));
+    assert_eq!((all.len(), count), (4, 4));
+    assert_eq!(tasks(declared()), (kept.to_vec(), 3));
+    assert_eq!(tasks(builder()), (kept.to_vec(), 4));
 }
 
 /// The same with the way to PostgreSQL, and what the caller wasn't told is asked for again.

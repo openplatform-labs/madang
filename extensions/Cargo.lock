@@ -142,6 +142,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "inquiry_file"
+version = "0.1.0"
+dependencies = [
+ "mbase",
+ "mkernel",
+ "mpackage",
+ "mprogram",
+ "mui",
+]
+
+[[package]]
 name = "ledger_core"
 version = "0.0.0"
 
@@ -209,6 +220,7 @@ name = "mkernel"
 version = "0.1.0"
 dependencies = [
  "mbase",
+ "mpg",
 ]
 
 [[package]]
@@ -218,6 +230,13 @@ dependencies = [
  "mbase",
  "mkernel",
  "mui",
+]
+
+[[package]]
+name = "mpg"
+version = "0.1.0"
+dependencies = [
+ "mbase",
 ]
 
 [[package]]

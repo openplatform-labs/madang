@@ -162,6 +162,7 @@ export const SHAPES = {
     other: text('received, sent일 때 바깥의 상대.'), subject: text('바깥과 나눈 말의 제목.'),
     state: {...ref('BadgeValue'), description: '보낸 말이 어떻게 되었는지.'}, reason: text('그렇게 된 까닭.'),
     undecided: {...bool, description: '갔는지를 이 사람이 정해야 한다. onSettle이 있으면 단추를 보인다.'},
+    held: {...bool, description: '정말 상대가 보낸 답장인지를 이 사람이 정해야 한다. onSettle이 있으면 단추를 보인다.'},
   }, ['id', 'kind', 'at']),
   TodoEntry: obj('문서에 붙은 할 일 한 건. 급한 것부터, 끝난 것은 뒤에 온다.', {
     id: str, text: text('할 일.'), who: text('맡은 사람과 맡긴 사람.'),

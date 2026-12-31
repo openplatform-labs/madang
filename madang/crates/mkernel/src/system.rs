@@ -193,6 +193,12 @@ fn register_history(b: &mut Builder) {
 /// What is said with people outside. A model of its own, so that a note can't become a letter by one wrong value.
 fn register_messages(b: &mut Builder) {
     let ways = [("in", "받음"), ("out", "보냄")];
+    let doubts = [
+        ("unverified", "보낸 사람이 확인되지 않음"),
+        ("stranger", "다른 주소에서 옴"),
+        ("automatic", "저절로 보낸 것"),
+        ("late", "기한이 지남"),
+    ];
     b.model("mail.message", "바깥 대화")
         .field("model", text("모델").required())
         .field("res_id", integer("번호").required().indexed())
@@ -204,7 +210,28 @@ fn register_messages(b: &mut Builder) {
         .field("body", multiline("내용"))
         .field("user_id", many2one("사용자", "res.users"))
         .field("date", datetime("때").required())
+        .field(
+            "answers_id",
+            many2one("답한 편지", "mail.message")
+                .indexed()
+                .on_delete_cascade(),
+        )
+        .field("held", choice("의심스러운 까닭", &doubts))
+        .field("kept_by_id", many2one("붙인 사람", "res.users"))
         .order("id desc")
+        .private_names()
+        .closed()
+        .end();
+    b.model("mail.address", "답장 주소")
+        .field(
+            "message_id",
+            many2one("편지", "mail.message")
+                .required()
+                .on_delete_cascade(),
+        )
+        .field("hash", text("해시").required().indexed())
+        .field("until", datetime("이때까지").required())
+        .unique(&["hash"], "이미 있는 답장 주소입니다.")
         .private_names()
         .closed()
         .end();

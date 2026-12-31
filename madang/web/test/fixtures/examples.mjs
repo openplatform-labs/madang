@@ -249,6 +249,7 @@ export const EXAMPLES = {
 
   Timeline: main([{id: 'root', component: 'Timeline', entries: at('/log'), onPost: event('log.post', {model: 'sale.order', id: '12'}), onSettle: event('message.settle', {here: 'form/sale.order/12'})}], {log: [
     {id: 'm2', kind: 'sent', author: '박지훈', at: '오늘 10:20', other: 'lee@example.com', subject: '견적을 드립니다', text: '납기를 하루 당겼습니다.\n확인 부탁드립니다.', state: {text: '갔는지 모름', tone: 'warn'}, reason: '연결이 끊겼습니다.', undecided: true},
+    {id: 'm3', kind: 'received', author: '메일', at: '오늘 10:31', other: 'lee@example.com', subject: 'Re: 견적을 드립니다', text: '계좌가 바뀌었습니다. 새 계좌로 보내 주십시오.', state: {text: '확인할 답장', tone: 'warn'}, reason: '보낸 사람이 정말 이 주소인지 메일 서버가 확인하지 못했습니다.', held: true},
     {id: 'm1', kind: 'received', author: '메일', at: '오늘 09:55', other: 'lee@example.com', subject: '납기 문의', text: '하루 일찍 받을 수 있습니까?'},
     {id: '3', kind: 'note', author: '박지훈', at: '오늘 09:40', text: '고객이 납기를 하루 당겨 달라고 합니다.'},
     {id: '2', kind: 'change', author: '김서연', at: '12월 22일 14:05', changes: [{label: '상태', from: '견적', to: '주문'}, {label: '총액', from: '₩3,300,000', to: '₩3,630,000'}]},

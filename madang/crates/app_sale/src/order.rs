@@ -4,6 +4,7 @@ mod actions;
 mod dialogs;
 mod fill;
 mod guard;
+mod mail;
 mod screens;
 mod state;
 mod sums;
@@ -80,7 +81,8 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
 pub(crate) fn register_sums(b: &mut Builder) -> Res<()> {
     sums::register(b)?;
     guard::register(b)?;
-    actions::register(b)
+    actions::register(b)?;
+    mail::register(b)
 }
 
 fn with_whom(b: &mut Builder) -> Res<()> {

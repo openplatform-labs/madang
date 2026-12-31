@@ -180,7 +180,9 @@ export class MockApp {
   }
 
   message_settle({id, how}) {
-    this.data.log = this.data.log.map(entry => entry.id !== id ? entry
+    if (how === 'drop') this.data.log = this.data.log.filter(entry => entry.id !== id);
+    else if (how === 'keep') this.data.log = this.data.log.map(({state, held, ...entry}) => entry.id !== id ? {state, held, ...entry} : entry);
+    else this.data.log = this.data.log.map(entry => entry.id !== id ? entry
       : {...entry, undecided: false, reason: '', state: how === 'sent' ? {text: '보냄', tone: 'good'} : {text: '보낼 차례를 기다림', tone: 'neutral'}});
     return [put('main', '/log', this.data.log)];
   }

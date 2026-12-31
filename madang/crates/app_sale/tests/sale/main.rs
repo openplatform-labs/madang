@@ -17,6 +17,8 @@ mod hands;
 #[cfg(test)]
 mod large;
 #[cfg(test)]
+mod mail;
+#[cfg(test)]
 mod prices;
 #[cfg(test)]
 mod rights;

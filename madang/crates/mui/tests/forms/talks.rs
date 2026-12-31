@@ -252,3 +252,57 @@ fn what_is_to_be_decided_is_not_pushed_out() -> Res<()> {
     assert_eq!(sent(&page), 50);
     Ok(())
 }
+
+/// An answer whose sender nobody vouches for.
+#[test]
+fn a_person_decides_about_a_doubtful_answer() -> Res<()> {
+    let desk = desk()?;
+    let connection = desk.connection;
+    let account = desk.app.run(&Ctx::system(), |tx| {
+        tx.link("ir.connection", connection, "user_id")
+    })?;
+    let ctx = Ctx::user(account.unwrap()).company(desk.company);
+    let reply = desk.app.run(&ctx, |tx| {
+        Ok(tx.take_messages(connection, 1)?[0].reply.clone())
+    })?;
+    for key in ["1", "2"] {
+        let parts = Json::obj(vec![
+            ("reply", Json::from(reply.as_str())),
+            ("sender", Json::from("kim@example.com")),
+            ("body", Json::from(format!("계좌가 바뀌었습니다. {key}"))),
+            ("is_verified", Json::from(false)),
+            ("is_automatic", Json::from(false)),
+        ]);
+        desk.app
+            .run(&ctx, |tx| tx.receive(connection, "mail.reply", key, &parts))?;
+    }
+    let reader = user(&desk.app, "reader", &["talks.reader"])?;
+    assert_eq!(kinds(&desk.page(reader)?), ["sent", "received"]);
+    let mut page = Browser::of(&desk.app, desk.writer)?;
+    page.visit("home")?;
+    assert!(
+        page.data("main", "").to_string().contains("확인할 답장"),
+        "whoever has written is told"
+    );
+    page.visit(HERE)?;
+    assert_eq!(page.text("/log/0/state/text"), "확인할 답장");
+    assert_eq!(page.data("main", "/log/0/held"), Json::from(true));
+    assert!(page.text("/log/0/reason").contains("확인하지 못했습니다"));
+    let decide = |page: &mut Browser<'_>, how: &str| {
+        let id = page.text("/log/0/id");
+        page.press("main", "timeline", "onSettle", &[("id", &id), ("how", how)])
+    };
+    decide(&mut page, "drop")?;
+    assert_eq!(page.text("/log/0/text"), "계좌가 바뀌었습니다. 1");
+    decide(&mut page, "keep")?;
+    assert!(page.data("main", "/log/0/held").is_null());
+    assert!(page.text("/log/0/reason").contains("writer 님이 대화에"));
+    decide(&mut page, "drop")?;
+    assert!(
+        page.notice().contains("정할 것이 없는"),
+        "{}",
+        page.notice()
+    );
+    assert_eq!(kinds(&desk.page(reader)?), ["received", "sent", "received"]);
+    Ok(())
+}

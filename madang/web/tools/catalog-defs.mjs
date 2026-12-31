@@ -273,7 +273,7 @@ export const COMPONENTS = {
       title: S('제목. 기본 "이력".'),
       entries: V('TimelineEntry[]', '최신 것부터.', must),
       onPost: action('log.post', '메모를 남겼다. 없으면 입력 칸을 보이지 않는다.', {text: '메모 내용'}),
-      onSettle: action('message.settle', '보낸 말이 갔는지 정했다.', {id: '이력의 id', how: 'sent=간 것으로 둔다, again=다시 보낸다'}),
+      onSettle: action('message.settle', '보낸 말이 갔는지, 온 답장을 받아들일지 정했다.', {id: '이력의 id', how: 'sent=간 것으로 둔다, again=다시 보낸다, keep=대화에 붙인다, drop=버린다'}),
     },
   },
   Followers: {

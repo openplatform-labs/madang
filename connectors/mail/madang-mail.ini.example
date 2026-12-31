@@ -1,0 +1,34 @@
+# 비밀번호와 토큰은 아래에 적은 파일에만 둡니다.
+# 파일의 위치는 이 설정 파일을 둔 폴더부터 셉니다.
+
+[madang]
+url = http://127.0.0.1:8780/
+token_file = token
+#ca_file = company-ca.pem
+
+[imap]
+url = imaps://imap.example.com
+user = sales@example.com
+password_file = imap-password
+#ca_file = company-ca.pem
+inbox = INBOX
+processed = Processed
+review = Review
+
+[smtp]
+# smtp://는 STARTTLS에 성공한 뒤에만 쓸 수 있습니다.
+url = smtps://smtp.example.com
+user = sales@example.com
+password_file = smtp-password
+#ca_file = company-ca.pem
+
+[mail]
+mailbox = sales@example.com
+inquiry = sales@example.com
+#own_addresses = returns@example.com
+authserv_id = mx.example.com
+journal = mail.journal
+max_bytes = 2097152
+max_messages = 50
+per_hour = 10
+timeout = 30

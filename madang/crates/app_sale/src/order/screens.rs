@@ -3,7 +3,7 @@ mod lists;
 
 pub(crate) use form::{delivered, invoiced, paid};
 
-use super::{CONFIRMED, DRAFT, MODEL, SENT, dialogs};
+use super::{CONFIRMED, DRAFT, MODEL, SENT, dialogs, mail};
 use mui::*;
 
 /// The names of the lists.
@@ -45,4 +45,5 @@ pub(crate) fn screens(s: &mut Screens) {
     lists::screens(s);
     form::screens(s);
     dialogs::screens(s);
+    mail::screens(s);
 }

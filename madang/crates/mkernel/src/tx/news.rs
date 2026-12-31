@@ -35,6 +35,8 @@ pub enum Told {
     Letter {
         other: String,
         subject: String,
+        /// It isn't certain who has sent it, and the user may decide about it.
+        is_held: bool,
     },
     /// The user has to do this.
     Given(String),
@@ -176,6 +178,13 @@ impl Tx<'_> {
         if !self.sudo && !company.is_some_and(|it| self.companies.contains(&it)) {
             return Ok(None);
         }
+        let is_held = self.held(message)?.is_some_and(|it| it.kept_by.is_empty());
+        if let Some(talks) = &model.talks
+            && is_held
+            && !self.is_in_one(&talks.senders)?
+        {
+            return Ok(None);
+        }
         self.sudo(|tx| {
             let end = match tx.text(name, message, "way")?.as_str() {
                 "in" => "sender",
@@ -184,6 +193,7 @@ impl Tx<'_> {
             Ok(Some(Told::Letter {
                 other: tx.text(name, message, end)?,
                 subject: tx.text(name, message, "subject")?,
+                is_held,
             }))
         })
     }
@@ -219,6 +229,11 @@ impl Tx<'_> {
             }
             Ok(users)
         })
+    }
+
+    pub(super) fn is_following(&mut self, model: &str, id: i64, user: i64) -> Res<bool> {
+        let known = self.reg.model(model)?;
+        Ok(self.following(known, id)?.contains(&user))
     }
 
     /// Tells those who follow the record. `source` is an entry of its history or a message.

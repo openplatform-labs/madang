@@ -3,6 +3,7 @@
 use super::Tx;
 use super::history::of_record;
 use super::outbox::Sending;
+use super::replies::Held;
 use crate::def::registry::ModelDef;
 use crate::def::spec::Talks;
 use crate::domain::field;
@@ -10,6 +11,7 @@ use crate::vals;
 use mbase::{DateTime, Error, Res};
 use std::collections::BTreeSet;
 
+pub(super) const MESSAGE: &str = "mail.message";
 /// In characters, as in a mail.
 pub(super) const MAX_LINE: usize = 998;
 /// In bytes. All records are in the memory.
@@ -43,6 +45,8 @@ pub struct Message {
     pub letter: Letter,
     /// Nothing for what came from outside.
     pub sending: Option<Sending>,
+    /// An answer that was doubtful. As long as nobody has kept it, only those get it who may decide about it.
+    pub held: Option<Held>,
 }
 
 impl Tx<'_> {
@@ -64,14 +68,7 @@ impl Tx<'_> {
             }
             Way::Out => {
                 self.check_person()?;
-                let user = self.uid;
-                self.as_user(user, Some(company), |tx| tx.check_sender(model, id))?;
-                if !self.has_carrier(company, model)? {
-                    return Err(Error::Invalid(format!(
-                        "'{}'의 말을 바깥으로 보낼 연결이 없습니다. 관리자가 연결을 만들어야 합니다.",
-                        known.label
-                    )));
-                }
+                self.check_way_out(known, id, company)?;
             }
         }
         let (way, end) = match letter.way {
@@ -90,13 +87,33 @@ impl Tx<'_> {
             "date" => self.now,
         };
         self.op(|tx| {
-            let message = tx.sudo(|tx| tx.create("mail.message", vals))?;
+            let message = tx.sudo(|tx| tx.create(MESSAGE, vals))?;
             if letter.way == Way::Out {
                 tx.queue(message, company)?;
             }
             tx.tell_followers(model, id, "letter", message)?;
             Ok(message)
         })
+    }
+
+    /// Whether the user could send something from this record now. To ask before they write it.
+    pub fn check_sending(&mut self, model: &str, id: i64) -> Res<()> {
+        let known = self.reg.model(model)?;
+        self.check_present(known, id)?;
+        let company = self.company_of(known, id)?;
+        self.check_way_out(known, id, company)
+    }
+
+    fn check_way_out(&mut self, known: &ModelDef, id: i64, company: i64) -> Res<()> {
+        let user = self.uid;
+        self.as_user(user, Some(company), |tx| tx.check_sender(&known.name, id))?;
+        if self.has_carrier(company, &known.name)? {
+            return Ok(());
+        }
+        Err(Error::Invalid(format!(
+            "'{}'의 말을 바깥으로 보낼 연결이 없습니다. 관리자가 연결을 만들어야 합니다.",
+            known.label
+        )))
     }
 
     /// The last messages about a record, the newest first. What was said for a company that isn't one of the user's is
@@ -115,9 +132,12 @@ impl Tx<'_> {
         if !self.sudo {
             wanted = wanted.and(field("company_id").is_in(self.companies.clone()));
         }
+        if !self.is_in_one(&talks.senders)? {
+            wanted = wanted.and(field("held").is_empty().or(field("kept_by_id").is_set()));
+        }
         self.sudo(|tx| {
             let mut found = Vec::new();
-            for id in tx.search("mail.message", wanted)?.into_iter().take(limit) {
+            for id in tx.search(MESSAGE, wanted)?.into_iter().take(limit) {
                 found.push(tx.message(id)?);
             }
             Ok(found)
@@ -155,7 +175,7 @@ impl Tx<'_> {
     }
 
     fn message(&mut self, id: i64) -> Res<Message> {
-        let model = "mail.message";
+        let model = MESSAGE;
         let (way, end) = match self.text(model, id, "way")?.as_str() {
             "in" => (Way::In, "sender"),
             _ => (Way::Out, "receiver"),
@@ -171,6 +191,7 @@ impl Tx<'_> {
                 body: self.text(model, id, "body")?,
             },
             sending: self.sending_of(id)?,
+            held: self.held(id)?,
         })
     }
 
@@ -178,7 +199,7 @@ impl Tx<'_> {
         self.is_in_one(&talks.readers)
     }
 
-    fn is_in_one(&mut self, groups: &[String]) -> Res<bool> {
+    pub(super) fn is_in_one(&mut self, groups: &[String]) -> Res<bool> {
         if self.sudo {
             return Ok(true);
         }
@@ -213,8 +234,8 @@ impl Tx<'_> {
     pub(super) fn drop_messages(&mut self, model: &ModelDef, ids: &BTreeSet<i64>) -> Res<()> {
         self.sudo(|tx| {
             for id in ids {
-                let messages = tx.search("mail.message", of_record(model, *id))?;
-                tx.delete("mail.message", &messages)?;
+                let messages = tx.search(MESSAGE, of_record(model, *id))?;
+                tx.delete(MESSAGE, &messages)?;
             }
             Ok(())
         })
@@ -231,7 +252,7 @@ fn talks_of(model: &ModelDef) -> Res<&Talks> {
 }
 
 /// A line that ends early would become another header of a mail.
-fn check(letter: &Letter) -> Res<()> {
+pub(super) fn check(letter: &Letter) -> Res<()> {
     let refuse = |text: &str| Err(Error::Invalid(text.to_string()));
     if letter.other.trim().is_empty() {
         return refuse("바깥의 상대를 적으십시오.");

@@ -58,7 +58,7 @@ use app_sale::{MODULE, billing, check, demo, deposit, line, order};
 
 함수는 주문에 대해서는 부른 사람의 권한으로, 그 뒤의 출고와 송장에 대해서는 `sudo`로 돈다.
 
-행동의 이름: `send`, `confirm`, `reprice` 가격 다시 계산, `invoice` 송장 만들기(여러 주문을 한 번에. 돌려줄 것뿐이면 버튼이 "환불
+행동의 이름: `send` 보냄으로 표시, `mail` 메일로 보내기(창에서 글을 확인한 뒤 발신함에 적는다. 견적 작성이면 견적 보냄이 된다. 바깥 대화는 `OWN` 그룹이 읽고 쓴다), `confirm`, `reprice` 가격 다시 계산, `invoice` 송장 만들기(여러 주문을 한 번에. 돌려줄 것뿐이면 버튼이 "환불
 만들기"가 된다), `invoice_some`, `deposit`,
 `replan` 출고 다시 계획, `serve` 마친 수량 적기, `lock`, `unlock`, `finish` 청구 마감, `reopen`, `cancel`, `reset`.
 

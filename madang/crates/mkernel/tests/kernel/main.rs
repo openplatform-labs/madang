@@ -55,6 +55,8 @@ mod random;
 #[cfg(test)]
 mod relations;
 #[cfg(test)]
+mod replies;
+#[cfg(test)]
 mod shop;
 #[cfg(test)]
 mod snapshots;
