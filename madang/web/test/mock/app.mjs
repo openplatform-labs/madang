@@ -169,6 +169,12 @@ export class MockApp {
     return [put('main', '/log', this.data.log)];
   }
 
+  todo_close({id, action}) {
+    this.data.todos = this.data.todos.map(todo => todo.id !== id ? todo
+      : {id, text: todo.text, who: todo.who, over: `방금 김서연 ${action === 'done' ? '끝냄' : '그만둠'}`});
+    return [put('main', '/todos', this.data.todos)];
+  }
+
   message_settle({id, how}) {
     this.data.log = this.data.log.map(entry => entry.id !== id ? entry
       : {...entry, undecided: false, reason: '', state: how === 'sent' ? {text: '보냄', tone: 'good'} : {text: '보낼 차례를 기다림', tone: 'neutral'}});

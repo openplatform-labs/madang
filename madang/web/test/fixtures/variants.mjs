@@ -82,6 +82,8 @@ export const VARIANTS = {
   WorkQueueLong: vary('WorkQueue', {quotes: {count: 1204, items: [
     {id: '1', title: 'S00011', sub: LONG, amount: '₩1,234,567,890', due: {text: '유효기간 41일 지남', tone: 'bad'}, location: 'form/sale.order/11', action: {id: 'confirm', label: '주문 확정'}},
   ]}}),
+  TodosEmpty: vary('Todos', {todos: []}),
+  TodosLong: vary('Todos', {todos: [{id: '1', text: '가'.repeat(200), who: `${LONG} · 맡긴 사람 ${LONG}`, due: {text: '1,204일 지남', tone: 'bad'}, mayFinish: true, mayDrop: true}]}),
   TimelineEmpty: vary('Timeline', {log: []}),
   TimelineLong: vary('Timeline', {log: [
     {id: 'm1', kind: 'received', author: LONG, at: '오늘 09:55', other: `${'a'.repeat(120)}@example.com`, subject: LONG.repeat(3), text: `${'가나다라'.repeat(80)}\n`.repeat(20)},

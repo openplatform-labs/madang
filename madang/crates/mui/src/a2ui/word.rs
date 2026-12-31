@@ -59,6 +59,8 @@ words! {
         CommandRun = "command.run",
         LogPost = "log.post",
         MessageSettle = "message.settle",
+        TodoNew = "todo.new",
+        TodoClose = "todo.close",
         AuthLogin = "auth.login",
         AuthLogout = "auth.logout",
     }

@@ -11,7 +11,7 @@ use crate::ask::Ask;
 use crate::place::Place;
 use crate::reply::{Page, Reply};
 use crate::views::{Queue, Stat, StatValue};
-use crate::{act, paths};
+use crate::{act, paths, todo};
 use mbase::{Error, Res};
 use mkernel::Tx;
 
@@ -40,7 +40,15 @@ pub fn show(ask: &Ask, tx: &mut Tx, reply: &mut Reply) -> Res<()> {
         };
         part.extend(waiting(&mut ui, queue, found));
     }
-    let queues: Vec<Id> = decisions.into_iter().chain(others).collect();
+    let own = match card(tx, |tx| todo::own(ask, tx, &mut ui))? {
+        Card::Shown(part) => Some(part),
+        Card::Hidden => None,
+        Card::Failed => Some(ui.add(
+            "queue",
+            Notice::new(format!("맡은 할 일: {FAILED}").as_str()),
+        )),
+    };
+    let queues: Vec<Id> = own.into_iter().chain(decisions).chain(others).collect();
     if tiles.is_empty() && queues.is_empty() && idle.is_empty() {
         let hint = "메뉴에서 업무를 고르거나 위의 찾기에서 문서를 찾으십시오.";
         parts.push(ui.add("hint", Notice::new(hint)));

@@ -206,6 +206,22 @@ test('a note is posted and the box is emptied only then',{timeout:65000},async t
   await screen.clean(/Failed to load resource.*400/);
 });
 
+test('something to do is finished beside the document',{timeout:65000},async t => {
+  const screen = await openEditor(t,{edit:false,setup(app) {
+    app.data.todos = [{id:'7',text:'납기 묻기',who:'김서연',due:{text:'오늘',tone:'warn'},mayFinish:true,mayDrop:true},
+      {id:'8',text:'남의 일',who:'박지훈',due:{text:'내일',tone:'neutral'}}];
+  }});
+  const {page} = screen;
+  await page.wait("document.querySelector('.todos li')");
+  assert.equal(await page.js("document.querySelectorAll('.todos li[data-id=\"8\"] button').length"),0);
+  await typeText(page,'.timeline textarea','쓰던 메모');
+  await page.click('.todos li[data-id="7"] [data-action=done]');
+  await page.wait("document.querySelector('.todos li[data-id=\"7\"][data-over]')");
+  assert.equal(await page.js("document.querySelector('.todos li[data-id=\"7\"]').textContent.includes('김서연 끝냄')"),true);
+  assert.equal(await value(page,'.timeline textarea'),'쓰던 메모');
+  await screen.clean();
+});
+
 test('a letter that may have gone is decided by its buttons',{timeout:65000},async t => {
   const screen = await openEditor(t,{edit:false,setup(app) {
     const letter = (id,state,undecided) => ({id,kind:'sent',at:'오늘 10:20',author:'박지훈',other:'lee@example.com',subject:`견적 ${id}`,

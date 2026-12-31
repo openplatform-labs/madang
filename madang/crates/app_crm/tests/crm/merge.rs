@@ -39,6 +39,13 @@ fn what_one_lacks_comes_from_the_others() -> Res<()> {
         let second = tx.create(MODEL, second)?;
         let third = tx.create(MODEL, third)?;
         tx.post(MODEL, second, "통화함")?;
+        let what = "견본 보내기".to_string();
+        let task = Task {
+            user: office.ann,
+            what,
+            due: today,
+        };
+        tx.add_activity(MODEL, second, &task)?;
         Ok((first, second, third))
     })?;
     merge(&office, office.ann, stays, vec![second, third])?;
@@ -56,6 +63,9 @@ fn what_one_lacks_comes_from_the_others() -> Res<()> {
         assert_eq!(tx.links(MODEL, stays, "tag_ids")?.len(), 2);
         assert!(tx.flag(MODEL, stays, "is_important")?);
         assert_eq!(tx.text(MODEL, stays, "note")?, "첫 메모\n\n셋째 메모");
+        // What somebody still has to do is about the one that stays.
+        let todos = tx.own_activities()?;
+        assert_eq!((todos.len(), todos[0].record), (1, stays));
         let history = tx.history(MODEL, stays)?;
         let notes: Vec<&str> = history
             .iter()

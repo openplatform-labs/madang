@@ -6,7 +6,7 @@ use crate::a2ui::{ActionName, Event, Mode};
 use crate::paths;
 use crate::place::{ListQuery, Place, read_pairs, record_id};
 use mbase::{Error, Json, Res};
-use mkernel::Settle;
+use mkernel::{Close, Settle};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Act {
@@ -59,6 +59,11 @@ pub enum What {
         entry: String,
         how: Settle,
     },
+    NewTodo,
+    CloseTodo {
+        id: i64,
+        how: Close,
+    },
     Login(Login),
     Logout,
 }
@@ -74,6 +79,7 @@ impl What {
                 | What::Submit { .. }
                 | What::Post(_)
                 | What::Settle { .. }
+                | What::CloseTodo { .. }
         )
     }
 }
@@ -259,6 +265,19 @@ pub fn post(here: &Place) -> Event {
     event(ActionName::LogPost, here)
 }
 
+/// Opens the questions for something to do about the document.
+pub fn new_todo(here: &Place) -> Event {
+    event(ActionName::TodoNew, here)
+}
+
+pub const DONE: &str = "done";
+const DROPPED: &str = "dropped";
+
+/// For `Todos` and `WorkQueue`, which add the id and `action`: `done` or `dropped`.
+pub fn close_todo(here: &Place) -> Event {
+    event(ActionName::TodoClose, here)
+}
+
 /// For `Timeline`, which adds the id of the entry and `how`: `sent` or `again`.
 pub fn settle(here: &Place) -> Event {
     event(ActionName::MessageSettle, here)
@@ -341,6 +360,15 @@ impl Act {
                     "sent" => Settle::Sent,
                     "again" => Settle::Again,
                     _ => return Err(Error::Invalid("모르는 결정입니다.".to_string())),
+                },
+            },
+            ActionName::TodoNew => What::NewTodo,
+            ActionName::TodoClose => What::CloseTodo {
+                id: record_id(context.str("id")?)?,
+                how: match context.str("action")? {
+                    DONE => Close::Done,
+                    DROPPED => Close::Dropped,
+                    _ => return Err(malformed()),
                 },
             },
             ActionName::AuthLogin => What::Login(Login {

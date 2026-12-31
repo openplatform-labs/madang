@@ -2,6 +2,7 @@
 
 mod access;
 mod actions;
+mod activities;
 mod change;
 mod check;
 mod compile;
@@ -44,6 +45,7 @@ use crate::value::Value;
 use mbase::{Date, DateTime, Error, Res, Zone};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub use activities::{Activity, Close, Closed, Task};
 pub use connection::claimed_connection;
 pub use draft::{Draft, DraftLine};
 pub use groups::Group;

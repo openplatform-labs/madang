@@ -163,6 +163,12 @@ export const SHAPES = {
     state: {...ref('BadgeValue'), description: '보낸 말이 어떻게 되었는지.'}, reason: text('그렇게 된 까닭.'),
     undecided: {...bool, description: '갔는지를 이 사람이 정해야 한다. onSettle이 있으면 단추를 보인다.'},
   }, ['id', 'kind', 'at']),
+  TodoEntry: obj('문서에 붙은 할 일 한 건. 급한 것부터, 끝난 것은 뒤에 온다.', {
+    id: str, text: text('할 일.'), who: text('맡은 사람과 맡긴 사람.'),
+    due: {...ref('BadgeValue'), description: '기한. 열린 것에만 있다.'},
+    over: text('끝난 때와 사람. 비어 있으면 아직 열려 있다.'),
+    mayFinish: {...bool, description: '이 사람이 끝낼 수 있다.'}, mayDrop: {...bool, description: '이 사람이 그만둘 수 있다.'},
+  }, ['id', 'text', 'who']),
   RecordHit: obj('recordSearch 결과. detail은 이름만으로 모자랄 때 옆에 보일 말이다.', {id: str, label: str, detail: str}, ['id', 'label']),
   CommandHit: obj('commandSearch 결과.', {
     id: text('command.run에 그대로 돌아올 id.'), label: str, detail: str,

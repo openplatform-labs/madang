@@ -1,7 +1,7 @@
 // The second press of a double click must not decide anything, even when the first one already replaced the screen
 // and another button now sits under the pointer. Held-down Enter counts as the same press.
 const DECISIONS = new Set([
-  'form.save', 'form.new', 'form.discard', 'form.edit', 'record.action', 'dialog.submit', 'log.post', 'message.settle', 'auth.login', 'auth.logout',
+  'form.save', 'form.new', 'form.discard', 'form.edit', 'record.action', 'dialog.submit', 'log.post', 'message.settle', 'todo.new', 'todo.close', 'auth.login', 'auth.logout',
 ]);
 let last = {repeat: false, at: 0};
 

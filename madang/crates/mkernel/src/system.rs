@@ -5,7 +5,7 @@ mod rights;
 
 use crate::def::builder::Builder;
 use crate::def::field::{
-    boolean, choice, datetime, integer, many2many, many2one, multiline, one2many, text,
+    boolean, choice, date, datetime, integer, many2many, many2one, multiline, one2many, text,
 };
 use crate::def::rules::{Access, numbered};
 use crate::domain::{Domain, field, my_companies, my_company};
@@ -29,6 +29,7 @@ pub(crate) fn register(b: &mut Builder) {
     register_records(b);
     register_history(b);
     register_messages(b);
+    register_activities(b);
     connections::register(b);
 }
 
@@ -208,6 +209,28 @@ fn register_messages(b: &mut Builder) {
         .end();
 }
 
+/// What people have to do about records. Who may read the record may read it, so it has no rights of its own.
+fn register_activities(b: &mut Builder) {
+    let states = [("open", "할 일"), ("done", "끝냄"), ("dropped", "그만둠")];
+    b.model("mail.activity", "할 일")
+        .field("model", text("모델").required())
+        .field("res_id", integer("번호").required().indexed())
+        .field("what", text("할 일").required())
+        .field("due", date("기한").required())
+        .field(
+            "user_id",
+            many2one("맡은 사람", "res.users").required().indexed(),
+        )
+        .field("author_id", many2one("맡긴 사람", "res.users").required())
+        .field("state", choice("상태", &states).required().default("open"))
+        .field("closed_at", datetime("끝난 때"))
+        .field("closed_by_id", many2one("끝낸 사람", "res.users"))
+        .order("due, id")
+        .private_names()
+        .closed()
+        .end();
+}
+
 fn check_zone(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     for id in ids {
         Zone::parse(&tx.text("res.company", *id, "zone")?)?;
@@ -236,7 +259,7 @@ fn check_model(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         }
         if tx.registry().is_closed(&model) {
             return Err(Error::Invalid(
-                "바깥 대화의 권한은 문서마다 정해져 있어 여기서 줄 수 없습니다.".to_string(),
+                "이 모델의 권한은 문서마다 정해져 있어 여기서 줄 수 없습니다.".to_string(),
             ));
         }
     }

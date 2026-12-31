@@ -3,6 +3,8 @@ mod access;
 #[cfg(test)]
 mod actions;
 #[cfg(test)]
+mod activities;
+#[cfg(test)]
 mod alike;
 #[cfg(test)]
 mod asking;

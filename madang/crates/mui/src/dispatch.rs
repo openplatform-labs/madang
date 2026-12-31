@@ -6,7 +6,7 @@ use crate::act::{Target, What};
 use crate::ask::Ask;
 use crate::place::Place;
 use crate::reply::Reply;
-use crate::{dialog, form, list, report, screen, shell};
+use crate::{dialog, form, list, report, screen, shell, todo};
 use mbase::{Error, Res};
 use mkernel::Tx;
 
@@ -50,6 +50,11 @@ pub fn act(ask: &Ask, tx: &mut Tx, reply: &mut Reply, what: &What) -> Res<()> {
         (What::Post(text), Place::Form(place)) => form::log::post(ask, tx, reply, place, text)?,
         (What::Settle { entry, how }, Place::Form(place)) => {
             form::log::settle(tx, reply, place, entry, *how)?;
+        }
+
+        (What::NewTodo, Place::Form(place)) => todo::open(ask, tx, reply, place)?,
+        (What::CloseTodo { id, how }, Place::Form(_) | Place::Home) => {
+            todo::close(ask, tx, reply, *id, *how)?;
         }
 
         (What::Run(run), here) => match (&run.on, here) {

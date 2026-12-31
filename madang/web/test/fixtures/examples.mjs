@@ -255,6 +255,13 @@ export const EXAMPLES = {
     {id: '1', kind: 'system', at: '12월 22일 10:02', text: '기회 "물류센터 선반 교체"에서 만들었습니다.'},
   ]}),
 
+  Todos: main([{id: 'root', component: 'Todos', entries: at('/todos'), onNew: event('todo.new', {here: 'form/sale.order/12'}), onClose: event('todo.close', {here: 'form/sale.order/12'})}], {todos: [
+    {id: '4', text: '납기를 하루 당길 수 있는지 창고에 묻기', who: '박지훈 · 맡긴 사람 김서연', due: {text: '1일 지남', tone: 'bad'}, mayFinish: true, mayDrop: true},
+    {id: '5', text: '계약서 원본 받기', who: '김서연', due: {text: '3일 남음', tone: 'neutral'}, mayFinish: true},
+    {id: '6', text: '신용 한도 확인', who: '이도윤 · 맡긴 사람 김서연', due: {text: '내일', tone: 'neutral'}},
+    {id: '2', text: '견적 조건 정리', who: '김서연', over: '2026년 12월 22일 14:05 김서연 끝냄'},
+  ]}),
+
   Badge: main([
     {id: 'root', component: 'Row', align: 'center', children: ['b1', 'b2', 'b3', 'b4', 'b5']},
     {id: 'b1', component: 'Badge', text: '견적', tone: 'neutral'}, {id: 'b2', component: 'Badge', text: '진행 중', tone: 'info'},

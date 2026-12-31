@@ -153,7 +153,7 @@ export const COMPONENTS = {
     },
   },
   Split: {
-    doc: '본문과 옆 칸. 넓으면 옆 칸이 오른쪽에 붙고 좁으면 본문 아래로 내려간다. 문서 화면에서 옆 칸에 Timeline을 둔다.',
+    doc: '본문과 옆 칸. 넓으면 옆 칸이 오른쪽에 붙고 좁으면 본문 아래로 내려간다. 문서 화면에서 옆 칸에 Todos와 Timeline을 둔다.',
     props: {main: child('본문.', must), side: child('옆 칸.', must)},
   },
   Field: {
@@ -253,7 +253,7 @@ export const COMPONENTS = {
       items: V('WorkItem[]', '먼저 처리할 것부터 몇 건.', must),
       location: S('전체 목록의 location.'),
       emptyText: S('할 일이 없을 때의 문구. 그때는 이 글이 목록으로 가는 한 줄로만 보인다.'),
-      onAction: action('record.action', '줄의 버튼을 눌렀다. 끝나면 items와 count를 다시 보낸다.', {id: '항목 id', action: '행동 id'}),
+      onAction: action('record.action', '줄의 버튼을 눌렀다. 끝나면 items와 count를 다시 보낸다. 맡은 할 일의 묶음은 todo.close를 쓴다.', {id: '항목 id', action: '행동 id'}),
     },
   },
   StatTile: {
@@ -274,6 +274,14 @@ export const COMPONENTS = {
       entries: V('TimelineEntry[]', '최신 것부터.', must),
       onPost: action('log.post', '메모를 남겼다. 없으면 입력 칸을 보이지 않는다.', {text: '메모 내용'}),
       onSettle: action('message.settle', '보낸 말이 갔는지 정했다.', {id: '이력의 id', how: 'sent=간 것으로 둔다, again=다시 보낸다'}),
+    },
+  },
+  Todos: {
+    doc: '문서에 붙은 할 일. 맡기고, 끝내고, 그만둔다.',
+    props: {
+      entries: V('TodoEntry[]', '급한 것부터, 끝난 것은 뒤에.', must),
+      onNew: action('todo.new', '할 일을 맡기려 한다. 대화상자로 답한다.', {}),
+      onClose: action('todo.close', '할 일을 끝내거나 그만두었다.', {id: '할 일의 id', action: 'done=끝냄, dropped=그만둠'}),
     },
   },
   Badge: {

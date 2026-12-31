@@ -9,7 +9,7 @@ import { ActionButton, Badge, Dialog, Layout, Login, Notice, PageHeader, Shell, 
 import { DataTable } from './table';
 import { FilterBar } from './filter';
 import { ActionBar, BasicButton, BasicIcon, BasicList, Card, Divider, Field, FlowStrip, LineItems,
-  Section, Split, StageTrack, Timeline, Totals } from './read-views';
+  Section, Split, StageTrack, Timeline, Todos, Totals } from './read-views';
 import { Chart } from './chart';
 import { addIcons } from './icons';
 import { Board } from './board';
@@ -21,7 +21,7 @@ const implementations = {
   ActionButton, AppShell: Shell, Badge, Board, Column: Layout, Row: Layout, DataTable, Dialog,
   FilterBar, LoginCard: Login, Notice, PageHeader, Text, ActionBar, Button: BasicButton,
   Card, Chart, Divider, Field, FlowStrip, Icon: BasicIcon, InputField, LineItems, List: BasicList,
-  PeriodBar, RecordPicker, Section, Split, StageTrack, StatTile, Timeline, Totals, WorkQueue,
+  PeriodBar, RecordPicker, Section, Split, StageTrack, StatTile, Timeline, Todos, Totals, WorkQueue,
 };
 const entries = [...schema.components.values()].filter(api=>Object.hasOwn(implementations,api.name)).map(api => {
   const view = implementations[api.name as keyof typeof implementations];

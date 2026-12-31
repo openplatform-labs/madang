@@ -9,7 +9,7 @@ const WIRE = 'https://a2ui.org/specification/v1_0/';
 
 export const ACTIONS = [
   'nav.open', 'list.query', 'list.open', 'list.view', 'form.edit', 'form.change', 'form.save', 'form.discard', 'form.new',
-  'record.action', 'board.move', 'dialog.submit', 'dialog.close', 'command.run', 'log.post', 'message.settle', 'auth.login', 'auth.logout',
+  'record.action', 'board.move', 'dialog.submit', 'dialog.close', 'command.run', 'log.post', 'message.settle', 'todo.new', 'todo.close', 'auth.login', 'auth.logout',
 ];
 
 /** Composes the catalog onto the wire schemas the way the specification's own test runner does. */

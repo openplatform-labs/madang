@@ -187,6 +187,7 @@ impl<'a> Tx<'a> {
             if model.logged {
                 self.drop_history(model, ids)?;
             }
+            self.drop_activities(model, ids)?;
             if model.talks.is_some() {
                 self.drop_messages(model, ids)?;
             }

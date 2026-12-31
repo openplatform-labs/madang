@@ -3,7 +3,7 @@
 use super::event::Event;
 use super::props::components;
 use super::shape::{
-    BadgeValue, Crumb, Fact, FlowStep, RailItem, ShellNotice, Stage, TimelineEntry,
+    BadgeValue, Crumb, Fact, FlowStep, RailItem, ShellNotice, Stage, TimelineEntry, TodoEntry,
 };
 use super::ui::Id;
 use super::value::{At, Text};
@@ -88,5 +88,9 @@ components! {
         title: Text = "title",
         on_post: Event = "onPost",
         on_settle: Event = "onSettle",
+    }
+    Todos = "Todos" (E entries: At<Vec<TodoEntry>> = "entries") {
+        on_new: Event = "onNew",
+        on_close: Event = "onClose",
     }
 }

@@ -55,6 +55,7 @@ pub(super) fn merge(tx: &mut Tx, _: &[i64], args: &Vals) -> Res<Outcome> {
     tx.sudo(|tx| {
         tx.attempt(|tx| tx.write(MODEL, &others, vals))?;
         move_notes(tx, stays, &others)?;
+        move_activities(tx, stays, &others)?;
         tx.delete(MODEL, &others)
     })?;
     Ok(Outcome::open(MODEL, stays))
@@ -126,6 +127,13 @@ fn move_notes(tx: &mut Tx, stays: i64, others: &[i64]) -> Res<()> {
         .and(field("kind").eq("note"));
     let entries = tx.search("mail.log", theirs)?;
     tx.write("mail.log", &entries, vals! { "res_id" => stays })
+}
+
+/// Somebody still has to do it.
+fn move_activities(tx: &mut Tx, stays: i64, others: &[i64]) -> Res<()> {
+    let theirs = field("model").eq(MODEL).and(field("res_id").is_in(others));
+    let found = tx.search("mail.activity", theirs)?;
+    tx.write("mail.activity", &found, vals! { "res_id" => stays })
 }
 
 /// The one that has come furthest first: with a partner, in a late stage, likely, and the older one of two equals.

@@ -26,7 +26,7 @@ pub use list::{Board, Chart, DataTable, FilterBar, PeriodBar, StatTile, WorkQueu
 pub use message::{CATALOG, Message};
 pub use page::{
     AppShell, Badge, Field, FlowStrip, LoginCard, Notice, PageHeader, Section, Split, StageTrack,
-    Timeline,
+    Timeline, Todos,
 };
 pub use pointer::{assign, token};
 pub use props::{Component, Props};
@@ -34,7 +34,7 @@ pub use shape::{
     BadgeValue, BoardCard, BoardColumn, Cell, Change, ChartCategory, ChartData, ChartSeries,
     CommandHit, Crumb, Facet, Fact, FlowDoc, FlowStep, Line, LineCell, LineColumn, RailEntry,
     RailGroup, RailItem, RailLeaf, RecordHit, Ref, SelectOption, ShellNotice, Stage, TableColumn,
-    TableGroup, TableRow, TimelineEntry, TotalRow, WorkAction, WorkItem,
+    TableGroup, TableRow, TimelineEntry, TodoEntry, TotalRow, WorkAction, WorkItem,
 };
 pub use ui::{Id, Surface, Ui};
 pub use value::{At, Flag, Named, Number, Text, Wire};

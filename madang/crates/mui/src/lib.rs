@@ -25,6 +25,7 @@ pub mod shell;
 pub mod source;
 pub mod spot;
 pub mod testing;
+pub mod todo;
 pub mod typed;
 pub mod views;
 

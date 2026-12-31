@@ -140,6 +140,14 @@ shapes! {
         undecided: bool = "undecided"
     }
     Change { label: String = "label", from: String = "from", to: String = "to"; }
+    /// Something that somebody has to do about the document.
+    TodoEntry {
+        id: String = "id", text: String = "text", who: String = "who";
+        due: Option<BadgeValue> = "due",
+        /// When it was closed, by whom and how. Empty while it is open.
+        over: String = "over",
+        may_finish: bool = "mayFinish", may_drop: bool = "mayDrop"
+    }
     RecordHit { id: String = "id", label: String = "label"; detail: String = "detail" }
     CommandHit { id: String = "id", label: String = "label", kind: CommandKind = "kind"; detail: String = "detail" }
 }

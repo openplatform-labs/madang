@@ -1,7 +1,7 @@
 //! What rules can say, and what they can't find out.
 use crate::common::{GIFT, SAMPLES, START, changed, faults, load, shop};
 use mbase::{Dec, Error, Json, Res};
-use mkernel::{Cmd, Ctx, Outcome, Tx, Vals, vals};
+use mkernel::{Cmd, Ctx, Outcome, Task, Tx, Vals, vals};
 use mui::App;
 use mui::testing::{Browser, open_with, user};
 
@@ -432,5 +432,45 @@ fn private_names_stand_once_and_only_with_an_own_model() {
     assert!(
         gains.join("\n").contains("secrets.plan의 이름은"),
         "{gains:?}"
+    );
+}
+
+/// A module file says nothing about activities, and its documents have them: with their own rights and names.
+#[test]
+fn a_document_of_a_file_has_something_to_do() {
+    let (registry, views) = crate::common::load(&[SECRETS]).unwrap();
+    let app = mui::testing::open_with(registry, views, None).unwrap();
+    let owner = mui::testing::user(&app, "owner", &["secrets.user"]).unwrap();
+    let other = mui::testing::user(&app, "other", &["secrets.user"]).unwrap();
+    let give = |model: &str, id: i64, user: i64| {
+        app.run(&Ctx::user(owner), |tx| {
+            let what = "물어보기".to_string();
+            let due = tx.today();
+            tx.add_activity(model, id, &Task { user, what, due })
+        })
+    };
+    let (plan, note) = app
+        .run(&Ctx::user(owner), |tx| {
+            let plan = vals! { "name" => "합병", "owner_id" => owner };
+            let plan = tx.create("secrets.plan", plan)?;
+            let note = tx.create("secrets.note", vals! { "name" => "할 일" })?;
+            Ok((plan, note))
+        })
+        .unwrap();
+    let mut page = Browser::of(&app, owner).unwrap();
+    page.visit(&format!("form/secrets.note/{note}")).unwrap();
+    assert!(page.component("main", "todos").is_some());
+    let refused = give("secrets.plan", plan, other).unwrap_err().to_string();
+    assert!(
+        refused.contains("맡길 수 없습니다") && !refused.contains("합병"),
+        "{refused}"
+    );
+    give("secrets.note", note, other).unwrap();
+    let mut today = Browser::of(&app, other).unwrap();
+    today.visit("home").unwrap();
+    let shown = today.data("main", "/queues/own_todos").to_string();
+    assert!(
+        shown.contains("물어보기") && shown.contains("쪽지 할 일"),
+        "{shown}"
     );
 }

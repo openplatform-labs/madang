@@ -3,7 +3,7 @@
 `web/tools/gen-docs.mjs`가 만든 문서다. 고칠 것은 `web/tools/catalog-defs.mjs`, `catalog-shapes.mjs`, `catalog-intro.md`에서 고친다. 예시는 모두 공식 A2UI v1.0 schema와 이 catalog로 검증했다(`node test/validate.mjs`).
 
 - catalog id: `urn:madang:catalog:1` (모든 `createSurface.catalogId`에 이 값을 쓴다)
-- schema: `web/src/catalog.json`. 기본 18종 + 우리 25종
+- schema: `web/src/catalog.json`. 기본 18종 + 우리 26종
 - 서버 메시지 검증: `node web/tools/check-messages.mjs 응답.json`. 파일 하나가 세션 하나다. schema뿐 아니라 빠진 child, 도달할 수 없는 component, 묶인 자료의 모양, 행동 이름까지 확인한다.
 
 ## 1. 요청과 응답
@@ -67,7 +67,7 @@ X-Madang: 1
 
 - 응답을 기다리는 동안 같은 component가 같은 context로 보내는 행동은 버린다.
 - `form.change`, `list.query`, 검색 함수는 기다리는 것 중 마지막만 보낸다.
-- 두 번 누르기의 두 번째 누름은 `form.save`, `form.new`, `form.discard`, `form.edit`, `record.action`, `dialog.submit`, `log.post`, `message.settle`, `auth.*`를 보내지 않는다.
+- 두 번 누르기의 두 번째 누름은 `form.save`, `form.new`, `form.discard`, `form.edit`, `record.action`, `dialog.submit`, `log.post`, `message.settle`, `todo.*`, `auth.*`를 보내지 않는다.
 - 응답 때문에 사라진 화면이 보내려던 행동은 버린다.
 
 ### 행동 결과를 화면으로
@@ -96,6 +96,8 @@ X-Madang: 1
 | `form.change` | InputField, RecordPicker, LineItems | `row`, `field`, `op` |
 | `log.post` | Timeline | `text` |
 | `message.settle` | Timeline | `id`, `how` |
+| `todo.new` | Todos | - |
+| `todo.close` | Todos | `id`, `action` |
 | `dialog.close` | Dialog | - |
 | `form.edit` | ActionButton | - |
 | `form.save` | ActionButton | - |
@@ -641,7 +643,7 @@ X-Madang: 1
 
 ### Split
 
-본문과 옆 칸. 넓으면 옆 칸이 오른쪽에 붙고 좁으면 본문 아래로 내려간다. 문서 화면에서 옆 칸에 Timeline을 둔다.
+본문과 옆 칸. 넓으면 옆 칸이 오른쪽에 붙고 좁으면 본문 아래로 내려간다. 문서 화면에서 옆 칸에 Todos와 Timeline을 둔다.
 
 | property | 값 | | 설명 |
 |---|---|---|---|
@@ -971,7 +973,7 @@ X-Madang: 1
 
 | Action | 보통 쓰는 행동 | 더하는 key | 설명 |
 |---|---|---|---|
-| `onAction` | `record.action` | `id`: 항목 id<br>`action`: 행동 id | 줄의 버튼을 눌렀다. 끝나면 items와 count를 다시 보낸다. |
+| `onAction` | `record.action` | `id`: 항목 id<br>`action`: 행동 id | 줄의 버튼을 눌렀다. 끝나면 items와 count를 다시 보낸다. 맡은 할 일의 묶음은 todo.close를 쓴다. |
 
 **WorkItem**: 할 일 한 건.
 
@@ -1075,6 +1077,47 @@ X-Madang: 1
     ],
     "dataModel": {
       "log": [{"id":"m2","kind":"sent","author":"박지훈","at":"오늘 10:20","other":"lee@example.com","subject":"견적을 드립니다","text":"납기를 하루 당겼습니다.\n확인 부탁드립니다.","state":{"text":"갔는지 모름","tone":"warn"},"reason":"연결이 끊겼습니다.","undecided":true},{"id":"m1","kind":"received","author":"메일","at":"오늘 09:55","other":"lee@example.com","subject":"납기 문의","text":"하루 일찍 받을 수 있습니까?"},{"id":"3","kind":"note","author":"박지훈","at":"오늘 09:40","text":"고객이 납기를 하루 당겨 달라고 합니다."},{"id":"2","kind":"change","author":"김서연","at":"12월 22일 14:05","changes":[{"label":"상태","from":"견적","to":"주문"},{"label":"총액","from":"₩3,300,000","to":"₩3,630,000"}]},{"id":"1","kind":"system","at":"12월 22일 10:02","text":"기회 \"물류센터 선반 교체\"에서 만들었습니다."}]
+    }
+  }
+}
+```
+
+### Todos
+
+문서에 붙은 할 일. 맡기고, 끝내고, 그만둔다.
+
+| property | 값 | | 설명 |
+|---|---|---|---|
+| `entries` | `TodoEntry[]` | 필수 | 급한 것부터, 끝난 것은 뒤에. |
+
+| Action | 보통 쓰는 행동 | 더하는 key | 설명 |
+|---|---|---|---|
+| `onNew` | `todo.new` | - | 할 일을 맡기려 한다. 대화상자로 답한다. |
+| `onClose` | `todo.close` | `id`: 할 일의 id<br>`action`: done=끝냄, dropped=그만둠 | 할 일을 끝내거나 그만두었다. |
+
+**TodoEntry**: 문서에 붙은 할 일 한 건. 급한 것부터, 끝난 것은 뒤에 온다.
+
+| key | 값 | | 설명 |
+|---|---|---|---|
+| `id` | `string` | 필수 |  |
+| `text` | `string` | 필수 | 할 일. |
+| `who` | `string` | 필수 | 맡은 사람과 맡긴 사람. |
+| `due` | `BadgeValue` |  | 기한. 열린 것에만 있다. |
+| `over` | `string` |  | 끝난 때와 사람. 비어 있으면 아직 열려 있다. |
+| `mayFinish` | `boolean` |  | 이 사람이 끝낼 수 있다. |
+| `mayDrop` | `boolean` |  | 이 사람이 그만둘 수 있다. |
+
+```json
+{
+  "version": "1.0",
+  "createSurface": {
+    "surfaceId": "main",
+    "catalogId": "urn:madang:catalog:1",
+    "components": [
+      {"id":"root","component":"Todos","entries":{"@path":"/todos"},"onNew":{"event":{"name":"todo.new","context":{"here":"form/sale.order/12"}}},"onClose":{"event":{"name":"todo.close","context":{"here":"form/sale.order/12"}}}}
+    ],
+    "dataModel": {
+      "todos": [{"id":"4","text":"납기를 하루 당길 수 있는지 창고에 묻기","who":"박지훈 · 맡긴 사람 김서연","due":{"text":"1일 지남","tone":"bad"},"mayFinish":true,"mayDrop":true},{"id":"5","text":"계약서 원본 받기","who":"김서연","due":{"text":"3일 남음","tone":"neutral"},"mayFinish":true},{"id":"6","text":"신용 한도 확인","who":"이도윤 · 맡긴 사람 김서연","due":{"text":"내일","tone":"neutral"}},{"id":"2","text":"견적 조건 정리","who":"김서연","over":"2026년 12월 22일 14:05 김서연 끝냄"}]
     }
   }
 }

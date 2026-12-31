@@ -12,7 +12,7 @@ use crate::password::{Gate, ROUNDS, Secrets, check_new, hash};
 use crate::place::Place;
 use crate::reply::Reply;
 use crate::views::{Screens, Views};
-use crate::{dispatch, form, screen, shell};
+use crate::{dispatch, form, screen, shell, todo};
 use mbase::platform::{lock, log};
 use mbase::{Clock, Error, Json, Res};
 use mhttp::{LoginGuard, Request, Response, Session, SessionRules, Sessions};
@@ -55,6 +55,7 @@ pub fn declare_models<F: FnOnce(&mut Builder) -> Res<()>>(
 ) -> Res<Registry> {
     let mut models = Builder::new();
     form::saved::register(&mut models)?;
+    todo::register(&mut models)?;
     for module in modules {
         (module.models)(&mut models)?;
     }
@@ -69,6 +70,7 @@ pub fn declare_screens<F: FnOnce(&mut Screens)>(
     more: F,
 ) -> Res<Channels> {
     let (mut office, mut admin) = (Screens::new(), Screens::new());
+    todo::screens(&mut office);
     for module in modules {
         (module.screens)(&mut office);
         (module.admin)(&mut admin);

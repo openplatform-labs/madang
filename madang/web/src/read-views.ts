@@ -528,6 +528,36 @@ export class LineItems extends MadangComponent {
 })
 export class Totals extends MadangComponent { readonly isMinus = isMinus; rows() { return this.value<{label:string;value:string;kind?:string}[]>('rows',[]); } }
 
+interface Todo {id:string; text:string; who:string; due?:BadgeValue; over?:string; mayFinish?:boolean; mayDrop?:boolean}
+
+@Component({
+  selector: 'madang-todos', imports: [ToneTag],
+  template: `<section class="todos" [attr.aria-labelledby]="id('-title')">
+    <header><h2 [id]="id('-title')">할 일</h2>
+      @if (has('onNew')) {<button type="button" class="madang-button" data-new [attr.aria-disabled]="pending()" (click)="add($event.isTrusted)">할 일 맡기기</button>}</header>
+    @if (entries().length) {<ul>
+      @for (entry of entries(); track entry.id) {
+        <li [attr.data-id]="entry.id" [attr.data-over]="entry.over ? '' : null">
+          <p>{{entry.text}}</p>
+          <div class="todo-who"><span>{{entry.who}}</span>@if (entry.due) {<madang-tag [badge]="entry.due"/>}</div>
+          @if (entry.over) {<p class="todo-over">{{entry.over}}</p>}
+          @if (has('onClose') && (entry.mayFinish || entry.mayDrop)) {<div class="todo-act">
+            @if (entry.mayFinish) {<button type="button" class="madang-button" data-action="done" [attr.aria-label]="entry.text + ' 끝냄'" [attr.aria-disabled]="pending()" (click)="close(entry.id,'done',$event.isTrusted)">끝냄</button>}
+            @if (entry.mayDrop) {<button type="button" class="madang-button" data-action="dropped" [attr.aria-label]="entry.text + ' 그만두기'" [attr.aria-disabled]="pending()" (click)="close(entry.id,'dropped',$event.isTrusted)">그만두기</button>}
+          </div>}
+        </li>
+      }
+    </ul>}
+  </section>`,
+})
+export class Todos extends MadangComponent {
+  entries() { return this.value<Todo[]>('entries',[]); }
+  add(trusted: boolean) { if (!this.pending()) void this.fire('onNew',{},trusted); }
+  close(id: string, action: string, trusted: boolean) {
+    if (!this.pending()) void this.fire('onClose',{id,action},trusted);
+  }
+}
+
 interface Entry {
   id:string; kind:string; at:string; author?:string; text?:string; changes?:{label:string;from:string;to:string}[];
   other?:string; subject?:string; state?:{text:string;tone:string}; reason?:string; undecided?:boolean;

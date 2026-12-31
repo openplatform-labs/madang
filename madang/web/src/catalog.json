@@ -1259,7 +1259,7 @@
   },
   "Split": {
    "type": "object",
-   "description": "본문과 옆 칸. 넓으면 옆 칸이 오른쪽에 붙고 좁으면 본문 아래로 내려간다. 문서 화면에서 옆 칸에 Timeline을 둔다.",
+   "description": "본문과 옆 칸. 넓으면 옆 칸이 오른쪽에 붙고 좁으면 본문 아래로 내려간다. 문서 화면에서 옆 칸에 Todos와 Timeline을 둔다.",
    "properties": {
     "component": {
      "const": "Split"
@@ -1673,7 +1673,7 @@
     },
     "onAction": {
      "$ref": "common_types.json#/$defs/Action",
-     "description": "줄의 버튼을 눌렀다. 끝나면 items와 count를 다시 보낸다. [adds to context: id (항목 id), action (행동 id)]"
+     "description": "줄의 버튼을 눌렀다. 끝나면 items와 count를 다시 보낸다. 맡은 할 일의 묶음은 todo.close를 쓴다. [adds to context: id (항목 id), action (행동 id)]"
     }
    },
    "required": [
@@ -1743,6 +1743,31 @@
     "onSettle": {
      "$ref": "common_types.json#/$defs/Action",
      "description": "보낸 말이 갔는지 정했다. [adds to context: id (이력의 id), how (sent=간 것으로 둔다, again=다시 보낸다)]"
+    }
+   },
+   "required": [
+    "component",
+    "entries"
+   ]
+  },
+  "Todos": {
+   "type": "object",
+   "description": "문서에 붙은 할 일. 맡기고, 끝내고, 그만둔다.",
+   "properties": {
+    "component": {
+     "const": "Todos"
+    },
+    "entries": {
+     "$ref": "common_types.json#/$defs/DynamicValue",
+     "description": "급한 것부터, 끝난 것은 뒤에. [shape: TodoEntry[]]"
+    },
+    "onNew": {
+     "$ref": "common_types.json#/$defs/Action",
+     "description": "할 일을 맡기려 한다. 대화상자로 답한다."
+    },
+    "onClose": {
+     "$ref": "common_types.json#/$defs/Action",
+     "description": "할 일을 끝내거나 그만두었다. [adds to context: id (할 일의 id), action (done=끝냄, dropped=그만둠)]"
     }
    },
    "required": [
@@ -2646,6 +2671,9 @@
     },
     {
      "$ref": "#/components/Timeline"
+    },
+    {
+     "$ref": "#/components/Todos"
     },
     {
      "$ref": "#/components/Badge"
@@ -3685,6 +3713,45 @@
    ],
    "additionalProperties": false
   },
+  "TodoEntry": {
+   "type": "object",
+   "description": "문서에 붙은 할 일 한 건. 급한 것부터, 끝난 것은 뒤에 온다.",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string",
+     "description": "할 일."
+    },
+    "who": {
+     "type": "string",
+     "description": "맡은 사람과 맡긴 사람."
+    },
+    "due": {
+     "$ref": "#/$defs/BadgeValue",
+     "description": "기한. 열린 것에만 있다."
+    },
+    "over": {
+     "type": "string",
+     "description": "끝난 때와 사람. 비어 있으면 아직 열려 있다."
+    },
+    "mayFinish": {
+     "type": "boolean",
+     "description": "이 사람이 끝낼 수 있다."
+    },
+    "mayDrop": {
+     "type": "boolean",
+     "description": "이 사람이 그만둘 수 있다."
+    }
+   },
+   "required": [
+    "id",
+    "text",
+    "who"
+   ],
+   "additionalProperties": false
+  },
   "RecordHit": {
    "type": "object",
    "description": "recordSearch 결과. detail은 이름만으로 모자랄 때 옆에 보일 말이다.",
@@ -3916,6 +3983,13 @@
    "type": "array",
    "items": {
     "$ref": "#/$defs/TimelineEntry"
+   }
+  },
+  "Todos_entries": {
+   "description": "Todos.entries에 묶인 값.",
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/TodoEntry"
    }
   },
   "recordSearch_result": {

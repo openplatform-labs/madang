@@ -13,7 +13,7 @@ use crate::place::{FormPlace, Place};
 use crate::reply::Page;
 use crate::spot::Spot;
 use crate::views::{FormView, TotalsRow};
-use crate::{act, format, views};
+use crate::{act, format, todo, views};
 use mbase::Res;
 use mkernel::{DraftLine, Kind, Tx};
 use std::collections::BTreeMap;
@@ -44,6 +44,9 @@ pub fn page(ask: &Ask, tx: &mut Tx, view: &FormView, place: &FormPlace, id: i64)
     let body = body(ask, tx, &mut ui, view, id)?;
     let has_history = tx.may_see_history(&view.model)?;
     let has_messages = tx.may_see_messages(&view.model)?;
+    let mut side: Vec<Id> = todo::beside(ask, tx, &mut ui, place, id)?
+        .into_iter()
+        .collect();
     if has_history || has_messages {
         let entries = log::entries(tx, &view.model, id)?;
         let entries = ui.put(log::place(), entries);
@@ -58,11 +61,14 @@ pub fn page(ask: &Ask, tx: &mut Tx, view: &FormView, place: &FormPlace, id: i64)
         if has_messages && tx.may_send_messages(&view.model)? {
             timeline = timeline.on_settle(act::settle(&here));
         }
-        let main = ui.add("body", Column::new(body));
-        let side = ui.add("timeline", timeline);
-        all.push(ui.add("split", Split::new(main, side)));
-    } else {
+        side.push(ui.add("timeline", timeline));
+    }
+    if side.is_empty() {
         all.extend(body);
+    } else {
+        let main = ui.add("body", Column::new(body));
+        let side = ui.add("side", Column::new(side));
+        all.push(ui.add("split", Split::new(main, side)));
     }
     let list = header::home_list(ask, tx, place)?;
     Ok(Page {
