@@ -41,11 +41,7 @@ impl Tx<'_> {
             if tx.text("res.users", user, "chat_id")?.is_empty() {
                 return Ok(());
             }
-            let own = match known.company {
-                Some(company) => tx.link(model, id, &tx.reg.def(company)?.name)?,
-                None => None,
-            };
-            let company = match own {
+            let company = match tx.own_company(known, id)? {
                 Some(company) => Some(company),
                 None => tx.link("res.users", user, "company_id")?,
             };
@@ -104,9 +100,14 @@ impl Tx<'_> {
             return Ok(None);
         }
         let known = self.reg.model(&model)?;
+        let company = self.sudo(|tx| tx.link(MODEL, no, "company_id"))?;
         // As in "오늘": in all companies that the user works in, whichever this one is.
         let about = self.as_user(user, None, |tx| {
-            if tx.has_news_of(known, id)? {
+            let is_here = match tx.own_company(known, id)? {
+                Some(own) => Some(own) == company,
+                None => true,
+            };
+            if is_here && tx.has_news_of(known, id)? {
                 Ok(Some(tx.numbered_label(known, id)?))
             } else {
                 Ok(None)

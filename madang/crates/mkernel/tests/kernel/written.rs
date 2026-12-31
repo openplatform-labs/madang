@@ -27,7 +27,10 @@ fn at(secs: i64) -> DateTime {
 
 /// Orders have a field that only the boss sees and one that nobody does.
 fn desk() -> Desk {
-    let mut b = declared();
+    furnish(declared())
+}
+
+fn furnish(mut b: Builder) -> Desk {
     b.group("shop.boss", "사장", &["shop.clerk"]);
     b.extend(ORDER)
         .field("margin", text("이익").groups(&["shop.boss"]))
@@ -243,6 +246,103 @@ fn what_was_lost_meanwhile_does_not_leave() {
             tx.text("mail.draft", no, "state")
         });
         assert_eq!(state.unwrap(), "failed", "{what}");
+    }
+}
+
+/// Whoever asks works in two companies, but the machine works for one of them.
+#[test]
+fn only_what_is_of_the_company_of_the_order_leaves() {
+    let mut desk = desk();
+    let (kim, order, partner) = (desk.kim, desk.order, desk.shop.kim);
+    let other = desk
+        .shop
+        .run(|tx| {
+            let own = tx.link("res.users", kim, "company_id")?.unwrap();
+            let other = tx.create("res.company", vals! { "name" => "다른 회사" })?;
+            tx.write(
+                "res.users",
+                &[kim],
+                vals! { "company_ids" => vec![own, other] },
+            )?;
+            tx.create(
+                "ir.outgoing",
+                vals! { "model" => "shop.partner", "what" => "letters", "field" => "" },
+            )?;
+            Ok(other)
+        })
+        .unwrap();
+    connect(&mut desk.shop, Some(other));
+    let there = Ctx::user(kim).company(other);
+    // All companies share the partner, but not what each of them says to it.
+    for (who, body) in [(&Ctx::user(kim), "우리 말"), (&there, "저쪽 말")] {
+        let told = Letter {
+            body: body.to_string(),
+            ..letter(Way::Out)
+        };
+        desk.shop
+            .db
+            .run(who, |tx| tx.add_message("shop.partner", partner, &told))
+            .unwrap();
+    }
+    desk.as_user(kim, |tx| tx.ask_draft("shop.partner", partner, "줄여 줘"))
+        .unwrap();
+    let given = desk.take().unwrap();
+    let bodies: Vec<&str> = given
+        .goods
+        .letters
+        .iter()
+        .map(|it| it.body.as_str())
+        .collect();
+    assert_eq!(bodies, ["우리 말"]);
+
+    // This one goes over to the other company after the asking.
+    desk.allow("field", "note").unwrap();
+    desk.ask(kim).unwrap();
+    desk.shop
+        .run(|tx| tx.set(ORDER, order, "company_id", other))
+        .unwrap();
+    assert_eq!(desk.take(), None);
+}
+
+/// As above, with a model whose rights say nothing about companies.
+#[test]
+fn a_record_that_everybody_reads_leaves_only_for_its_own_company() {
+    let mut b = declared();
+    b.model("shop.notice", "공지")
+        .field("company_id", many2one("회사", "res.company"))
+        .field("text", text("글"))
+        .permit("base.user", "r", Domain::All)
+        .done()
+        .unwrap();
+    let mut desk = furnish(b);
+    let kim = desk.kim;
+    let (notice, other) = desk
+        .shop
+        .run(|tx| {
+            let own = tx.link("res.users", kim, "company_id")?.unwrap();
+            let other = tx.create("res.company", vals! { "name" => "다른 회사" })?;
+            tx.write(
+                "res.users",
+                &[kim],
+                vals! { "company_ids" => vec![own, other] },
+            )?;
+            tx.create(
+                "ir.outgoing",
+                vals! { "model" => "shop.notice", "what" => "field", "field" => "text" },
+            )?;
+            let vals = vals! { "company_id" => own, "text" => "가격 인상" };
+            Ok((tx.create("shop.notice", vals)?, other))
+        })
+        .unwrap();
+    for is_moved in [false, true] {
+        desk.as_user(kim, |tx| tx.ask_draft("shop.notice", notice, "줄여 줘"))
+            .unwrap();
+        if is_moved {
+            desk.shop
+                .run(|tx| tx.set("shop.notice", notice, "company_id", other))
+                .unwrap();
+        }
+        assert_eq!(desk.take().is_none(), is_moved);
     }
 }
 

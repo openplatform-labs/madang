@@ -415,7 +415,13 @@ impl<'a> Tx<'a> {
             return Ok(None);
         };
         let known = self.reg.model(&model)?;
-        match self.as_user(user, Some(company), |tx| tx.goods(known, id)) {
+        let goods = self.as_user(user, Some(company), |tx| {
+            // Whoever asks may work in more companies, but the machine works for this one.
+            tx.companies = vec![company];
+            tx.forget();
+            tx.goods(known, id)
+        });
+        match goods {
             Err(Error::Access(_) | Error::NotFound(_)) => Ok(None),
             found => found,
         }
@@ -423,6 +429,8 @@ impl<'a> Tx<'a> {
 
     fn goods(&mut self, model: &'a ModelDef, id: i64) -> Res<Option<Goods>> {
         self.check_present(model, id)?;
+        // Not every model has rights that ask for the company.
+        self.company_of(model, id)?;
         let Some(allowed) = self.allowed(model)? else {
             return Ok(None);
         };

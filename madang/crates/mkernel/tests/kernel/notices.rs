@@ -224,6 +224,24 @@ fn whoever_lost_the_right_hears_nothing_any_more() {
 }
 
 /// A letter is only for those who may read letters.
+/// The chat belongs to a company too, so a record that has gone to another one isn't told of there.
+#[test]
+fn a_record_that_has_moved_is_not_told_of_in_the_chat_of_the_old_company() {
+    let mut desk = desk();
+    let (lee, order) = (desk.lee, desk.order);
+    desk.note("옮기기 전");
+    desk.shop
+        .run(|tx| {
+            let own = tx.link("res.users", lee, "company_id")?.unwrap();
+            let other = tx.create("res.company", vals! { "name" => "다른 회사" })?;
+            let vals = vals! { "company_ids" => vec![own, other] };
+            tx.write("res.users", &[lee], vals)?;
+            tx.set(ORDER, order, "company_id", other)
+        })
+        .unwrap();
+    assert!(desk.take().is_empty());
+}
+
 #[test]
 fn what_was_said_outside_is_told_to_readers_only() {
     let mut desk = desk();

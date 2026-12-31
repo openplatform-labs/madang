@@ -213,14 +213,8 @@ impl Tx<'_> {
 
     /// The company of the record, or the one that the user works in if all companies share it.
     pub(super) fn company_of(&mut self, model: &ModelDef, id: i64) -> Res<i64> {
-        let own = match model.company {
-            Some(company) => {
-                let name = &self.reg.def(company)?.name;
-                self.sudo(|tx| tx.link(&model.name, id, name))?
-            }
-            None => None,
-        };
-        let company = own
+        let company = self
+            .own_company(model, id)?
             .or(self.company)
             .ok_or_else(|| Error::Invalid("어느 회사의 대화인지 정해야 합니다.".to_string()))?;
         if !self.sudo && !self.companies.contains(&company) {
@@ -229,6 +223,15 @@ impl Tx<'_> {
             ));
         }
         Ok(company)
+    }
+
+    /// Nothing if all companies share the record.
+    pub(super) fn own_company(&mut self, model: &ModelDef, id: i64) -> Res<Option<i64>> {
+        let Some(company) = model.company else {
+            return Ok(None);
+        };
+        let name = &self.reg.def(company)?.name;
+        self.sudo(|tx| tx.link(&model.name, id, name))
     }
 
     pub(super) fn drop_messages(&mut self, model: &ModelDef, ids: &BTreeSet<i64>) -> Res<()> {
