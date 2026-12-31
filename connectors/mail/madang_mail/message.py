@@ -125,11 +125,22 @@ def auth_sections(text):
     return sections if end == len(text) and depth == 0 else []
 
 
-def verified(msg, sender, authserv):
+def own_result(msg, received_above):
+    """The first result, if our server can have put it there. Each server adds its Received on top, so what lies deeper than
+    our own ones was in the message when it came in and may be forged."""
+    received = 0
+    for name, raw in msg.raw_items():
+        name = name.lower()
+        if name == 'authentication-results':
+            return raw if received == received_above else ''
+        received += name == 'received'
+    return ''
+
+
+def verified(msg, sender, authserv, received_above=0):
     if not sender or not authserv:
         return False
-    first = next((raw for name, raw in msg.raw_items() if name.lower() == 'authentication-results'), '')
-    sections = auth_sections(first)
+    sections = auth_sections(own_result(msg, received_above))
     if not sections:
         return False
     source, *results = sections
@@ -341,7 +352,7 @@ def read(raw, settings):
             raise Review('자기 메일')
         subject = shorten(redact(clean(str(msg.get('Subject', '')))).strip(), 998, '…')
         parts = {'sender': sender, 'subject': subject, 'body': body_of(msg, bool(reply), redact),
-                 'is_verified': verified(msg, sender, settings.authserv_id)}
+                 'is_verified': verified(msg, sender, settings.authserv_id, settings.received_above)}
         if reply:
             parts.update(reply=reply, is_automatic=is_automatic)
         ids = [value.strip() for name, value in msg.raw_items() if name.lower() == 'message-id']
@@ -353,5 +364,6 @@ def read(raw, settings):
         return Incoming(task, key, parts)
     except Review:
         raise
-    except (ValueError, TypeError, AttributeError, IndexError, errors.MessageError, RecursionError, UnicodeError):
+    except Exception:
+        # The parsers of the library raise nearly anything, AssertionError too. One mail must not hold up all others.
         raise Review('메일을 읽을 수 없음') from None

@@ -34,7 +34,10 @@ const folder = name => readdirSync(join(work, 'in', name));
 /** A mail that has just come in. `from` null: the server couldn't say that it is from there. */
 function arrive({from = ADDRESS, to = 'sales@example.com', subject, body, id, isSure = true, more = []}) {
   const lines = [
+    // As a real server lays them: its result on top, what the sender has brought below.
     `Authentication-Results: mx.example.com; dmarc=${isSure ? 'pass' : 'fail'} header.from=${from.split('@')[1]}`,
+    `Received: from out.example by mx.example.com; Thu, 31 Dec 2026 09:00:00 +0900`,
+    ...isSure ? [] : [`Authentication-Results: mx.example.com; dmarc=pass header.from=${from.split("@")[1]}`],
     `From: ${from}`, `To: ${to}`, `Subject: =?utf-8?B?${Buffer.from(subject).toString('base64')}?=`, `Message-ID: <${id}@mail.example>`,
     ...more, 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64', '',
     Buffer.from(body).toString('base64').replace(/.{76}/g, '$&\r\n'), ''];

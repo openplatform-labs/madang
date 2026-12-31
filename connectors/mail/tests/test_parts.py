@@ -25,7 +25,7 @@ INQUIRY = 'ask@example.com'
 VALID = 'mx.example.com; dmarc=pass header.from=example.com'
 MAIL_SETTINGS = SimpleNamespace(
     mailbox=BOX, inquiry=INQUIRY, inbox='INBOX', processed='Processed', review='Review',
-    own_addresses={BOX, INQUIRY}, authserv_id='mx.example.com', max_messages=50,
+    own_addresses={BOX, INQUIRY}, authserv_id='mx.example.com', received_above=0, max_messages=50,
     max_bytes=4096, per_hour=2, timeout=10, smtp_ca=None, smtp_user='',
     smtp=settings.endpoint('smtps://relay.example.com', ('smtps',)),
 )
@@ -153,6 +153,26 @@ class Incoming(unittest.TestCase):
         msg = BytesParser(policy=policy.default).parsebytes(mail(lines=[f'Authentication-Results: {VALID}']))
         self.assertFalse(message.verified(msg, None, 'mx.example.com'))
         self.assertFalse(message.verified(msg, 'boram@example.com', ''))
+
+    def test_result_below_a_received_was_brought_by_the_sender(self):
+        hop, result = 'Received: from far.example by mx.example.com; today', f'Authentication-Results: {VALID}'
+        below = SimpleNamespace(**dict(vars(MAIL_SETTINGS), received_above=1))
+        for lines, at_top, at_one in [([result, hop], True, False), ([hop, result], False, True),
+                                      ([hop, hop, result], False, False), ([hop], False, False)]:
+            with self.subTest(lines=lines):
+                raw = '\r\n'.join(lines).encode() + b'\r\n' + mail()
+                self.assertIs(message.read(raw, MAIL_SETTINGS).parts['is_verified'], at_top)
+                self.assertIs(message.read(raw, below).parts['is_verified'], at_one)
+
+    def test_a_mail_that_no_parser_can_read_is_reviewed(self):
+        for body in ['<![foo[', '<![foo[x]]>', '<!DOCTYPE [<!foo', '<![if x', '&#xffffffffff;']:
+            with self.subTest(body=body):
+                try:
+                    message.read(mail(lines=['Content-Type: text/html'], body=body), MAIL_SETTINGS)
+                except message.Review:
+                    pass
+        with patch.object(message.Visible, 'feed', side_effect=AssertionError), self.assertRaises(message.Review):
+            message.read(mail(lines=['Content-Type: text/html'], body='<p>'), MAIL_SETTINGS)
 
 
 class JournalFile(unittest.TestCase):

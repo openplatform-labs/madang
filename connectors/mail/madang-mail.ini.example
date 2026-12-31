@@ -27,6 +27,8 @@ mailbox = sales@example.com
 inquiry = sales@example.com
 #own_addresses = returns@example.com
 authserv_id = mx.example.com
+# 받은 메일의 확인 결과 위에 우리 서버의 Received가 놓이면 그 수를 적습니다. README의 "안전"을 보십시오.
+#received_above = 0
 journal = mail.journal
 max_bytes = 2097152
 max_messages = 50

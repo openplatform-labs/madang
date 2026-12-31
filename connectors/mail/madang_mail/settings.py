@@ -44,6 +44,7 @@ class Settings:
     inquiry: str
     own_addresses: frozenset
     authserv_id: str
+    received_above: int
     inbox: str
     processed: str
     review: str
@@ -75,7 +76,7 @@ def read(path):
         'madang': {'url', 'token_file', 'ca_file'},
         'imap': {'url', 'user', 'password_file', 'ca_file', 'inbox', 'processed', 'review'},
         'smtp': {'url', 'user', 'password_file', 'ca_file'},
-        'mail': {'mailbox', 'inquiry', 'own_addresses', 'authserv_id', 'journal',
+        'mail': {'mailbox', 'inquiry', 'own_addresses', 'authserv_id', 'received_above', 'journal',
                  'max_bytes', 'max_messages', 'per_hour', 'timeout'},
     }
 
@@ -89,9 +90,9 @@ def read(path):
         value = get(section, key, default)
         return path.parent / value if value else None
 
-    def number(key, default, upper):
+    def number(key, default, upper, lower=1):
         value = int(get('mail', key, str(default)))
-        if not 1 <= value <= upper:
+        if not lower <= value <= upper:
             raise ValueError('limit')
         return value
 
@@ -130,7 +131,7 @@ def read(path):
             beside('imap', 'password_file'), beside('imap', 'ca_file', ''),
             endpoint(get('smtp', 'url'), ('smtps', 'smtp')), smtp_user,
             smtp_password, beside('smtp', 'ca_file', ''), mailbox, inquiry,
-            frozenset(own), authserv, *folders, beside('mail', 'journal', 'mail.journal'),
+            frozenset(own), authserv, number('received_above', 0, 20, lower=0), *folders, beside('mail', 'journal', 'mail.journal'),
             number('max_bytes', 2 * 1024 * 1024, 25 * 1024 * 1024),
             number('max_messages', 50, 10000), number('per_hour', 10, 10000),
             number('timeout', 30, 120))
