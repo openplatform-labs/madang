@@ -2,6 +2,7 @@
 
 mod automation;
 mod count;
+mod extras;
 mod head;
 mod model;
 mod outside;
@@ -69,6 +70,7 @@ pub struct Package {
     pub counts: Vec<CountDecl>,
     /// The rules are kept by a model of the module, which gets its fields from this.
     pub automations: Vec<AutomationDecl>,
+    pub extras: Vec<ExtrasDecl>,
     /// A2UI, as it stands in the file.
     pub about: String,
     /// The administrator has switched the module off. Its documents can be read, and what guards them goes on.
@@ -218,6 +220,15 @@ pub struct AutomationDecl {
     pub scope: String,
     pub watches: Vec<String>,
     pub people: Vec<String>,
+}
+
+/// `extras project.task in project_id.company_id`
+#[derive(Debug, Clone)]
+pub struct ExtrasDecl {
+    pub line: usize,
+    pub model: String,
+    /// The way from a document to its company.
+    pub company: String,
 }
 
 #[derive(Debug, Clone)]
@@ -420,6 +431,7 @@ pub fn read(text: &str, faults: &mut Faults) -> Package {
         declarations(lines, &mut package, &mut Names::default(), faults);
         count::fields(&mut package, faults);
         automation::fields(&mut package, faults);
+        extras::check(&package, faults);
         introduce(
             tree.about,
             "파일의 끝에 about이 없습니다.",
@@ -477,6 +489,7 @@ fn of_pieces(pieces: &[Piece], package: &mut Package, faults: &mut Faults) {
     }
     count::fields(package, faults);
     automation::fields(package, faults);
+    extras::check(package, faults);
     // What this program doesn't know may matter.
     for piece in pieces {
         if !package.head.files.contains(&piece.path) {
@@ -590,6 +603,7 @@ fn declaration(
         "automates" => package
             .automations
             .push(automation::automates(at, line, names)?),
+        "extras" => package.extras.push(extras::extras(at, line, names)?),
         "talks" => package.talks.push(outside::talks(at, line, names)?),
         "sends" => {
             let (send, button) = outside::sends(at, line, names)?;

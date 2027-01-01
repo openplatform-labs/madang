@@ -6,6 +6,7 @@ use crate::a2ui::{
     Icon, Id, Mode, PageHeader, SelectOption, SurfaceId, TableRow, Ui, Variant, Wire,
 };
 use crate::ask::Ask;
+use crate::extras;
 use crate::list::chosen::{Chosen, groupings, modes, offers};
 use crate::list::period::way_label;
 use crate::list::{board, calendar, chart, days, facets, gantt, paging, table};
@@ -233,9 +234,22 @@ fn filter(tx: &mut Tx, ui: &mut Ui, list: &Chosen, here: &Place) -> Res<Id> {
     if !places.is_empty() {
         bar = bar.placeholder(places.as_str());
     }
-    // Only a table has groups to open.
-    let options = grouping_options(tx, view)?;
-    if list.mode() == Mode::Table && !options.is_empty() {
+    let mut options = Vec::new();
+    match list.mode() {
+        Mode::Table => options = grouping_options(tx, view)?,
+        // The board of the list is there without any.
+        Mode::Board => {
+            for extra in extras::choices(tx, &view.model)? {
+                options.push(SelectOption {
+                    value: extras::key(&extra),
+                    label: extra.name,
+                    tone: None,
+                });
+            }
+        }
+        _ => {}
+    }
+    if !options.is_empty() {
         bar = bar
             .group_options(ui.put(At::new("/groupings"), options))
             .group_by(paths::list_group());
@@ -247,8 +261,8 @@ fn filter(tx: &mut Tx, ui: &mut Ui, list: &Chosen, here: &Place) -> Res<Id> {
 
 fn shown_facets(tx: &mut Tx, view: &ListView) -> Res<Vec<Facet>> {
     let mut shown = Vec::new();
-    for choice in facets::choices(tx.registry(), view)? {
-        if offers(tx, view, &choice.id)? {
+    for choice in facets::choices(tx, view)? {
+        if choice.is_open() || offers(tx, view, &choice.id)? {
             shown.push(Facet {
                 id: choice.id,
                 label: choice.label,
@@ -278,6 +292,9 @@ fn searched(tx: &mut Tx, view: &ListView) -> Res<String> {
             }
         }
     }
+    if !tx.extras(&view.model)?.is_empty() {
+        labels.push(extras::SECTION);
+    }
     let more = if labels.len() > SEARCH_WORDS {
         " 등"
     } else {
@@ -290,9 +307,13 @@ fn searched(tx: &mut Tx, view: &ListView) -> Res<String> {
 fn grouping_options(tx: &mut Tx, view: &ListView) -> Res<Vec<SelectOption>> {
     let mut options = Vec::new();
     for text in groupings(tx, view)? {
+        let label = match extras::grouped(tx, &view.model, &text)? {
+            Some(extra) => extra.name,
+            None => way_label(tx.registry(), &view.model, &text)?,
+        };
         options.push(SelectOption {
-            value: text.to_string(),
-            label: way_label(tx.registry(), &view.model, text)?,
+            value: text,
+            label,
             tone: None,
         });
     }

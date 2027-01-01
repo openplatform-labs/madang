@@ -291,6 +291,10 @@ impl Side<'_> {
             );
             found.put(text, "", &format!("정하는 곳 {}", decl.rules));
         }
+        for decl in &self.package.extras {
+            let text = format!("회사마다 항목을 더할 수 있음: {}", decl.model);
+            found.put(text, "", "");
+        }
         for (model, fields) in &head.reads {
             for field in fields {
                 found.put(format!("{model}을(를) 읽음: {field}"), "", "");
@@ -404,6 +408,10 @@ impl Side<'_> {
         }
         for decl in &self.package.automations {
             let name = format!("자동화 {}", decl.model);
+            found.insert(name, self.block(decl.line));
+        }
+        for decl in &self.package.extras {
+            let name = format!("더하는 항목 {}", decl.model);
             found.insert(name, self.block(decl.line));
         }
         for model in &self.package.models {

@@ -89,7 +89,7 @@ impl<'a> Tx<'a> {
         self.check_records(model.no, ids, Access::Update)
     }
 
-    fn stamp(&mut self, model: &ModelDef, ids: BTreeSet<i64>) -> Res<()> {
+    pub(super) fn stamp(&mut self, model: &ModelDef, ids: BTreeSet<i64>) -> Res<()> {
         let stamps = [
             ("write_seq", Value::Int(self.seq())),
             ("write_uid", Value::Ref(self.uid)),

@@ -1,3 +1,4 @@
+use mbase::platform::now_millis;
 use mbase::{Date, Dec, Error, Json, Res};
 use mkernel::*;
 use mpackage::declare::{self, Base};
@@ -1851,5 +1852,374 @@ fn case_12_rules_change_neither_money_nor_documents() -> Res<()> {
     for (one, other) in plain.iter().zip(ruled) {
         assert_eq!(one, other);
     }
+    Ok(())
+}
+
+const EXTRA: &str = "ir.extra";
+
+/// What the administrator adds to the tasks of a company.
+fn add_extra(f: &Fixture, company: i64, name: &str, kind: &str) -> Res<i64> {
+    f.app.run(&Ctx::system(), |tx| {
+        let mut vals = vals! {
+            "name" => name, "model" => TASK, "kind" => kind, "company_id" => company,
+        };
+        if kind == "choice" {
+            let all = ["입고 검사", "출하 검사"].into_iter();
+            let all: Vec<Cmd> = all
+                .map(|name| Cmd::Create(vals! { "name" => name }))
+                .collect();
+            vals = vals.set("option_ids", all);
+        }
+        tx.create(EXTRA, vals)
+    })
+}
+
+fn option(f: &Fixture, extra: i64, place: usize) -> Res<i64> {
+    let all = f
+        .app
+        .run(&Ctx::system(), |tx| tx.links(EXTRA, extra, "option_ids"))?;
+    need(all.get(place).copied(), "선택지")
+}
+
+fn fill_extra(f: &Fixture, person: i64, task: i64, extra: i64, value: Value) -> Res<()> {
+    f.app.run(&Ctx::user(person), |tx| {
+        tx.set_extras(TASK, task, vec![(extra, value)])
+    })
+}
+
+/// Everything but the definitions, their values and what was said about them.
+fn business(f: &Fixture) -> Res<Vec<String>> {
+    let text = dump(f)?;
+    let of = |it: &&str| {
+        let quiet = ["ir.extra", "mail.", "ui."];
+        !quiet.iter().any(|start| it.starts_with(start)) && !it.contains("mui.form_key")
+    };
+    // The second value is the number of the commit: a task counts as written when a value of it is.
+    let plain = |it: &str| match it.splitn(3, ", ").collect::<Vec<_>>().as_slice() {
+        [head, _, rest] => format!("{head}, {rest}"),
+        _ => it.to_string(),
+    };
+    Ok(text.lines().filter(of).map(plain).collect())
+}
+
+/// What stage 5-4 asks for: the whole invented company with its orders, budgets, claims and books stays as it is.
+#[test]
+fn case_13_what_a_company_adds_changes_no_money() -> Res<()> {
+    let f = fixture()?;
+    f.app.run(&Ctx::system(), standard::load_demo)?;
+    join(&f, f.ga, &["job.owner"])?;
+    let (job, [draw, _]) = make_job(&f, "포장 설비", f.ga, vec![])?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "설비 만들기", false)?;
+    edit(
+        &mut ga,
+        PROJECT,
+        project,
+        &[("job_id", pick(job, "포장 설비"))],
+    )?;
+    let task = make_task(&f, &mut ga, project, "도면")?;
+    link_field(&mut ga, TASK, task, "element_id", draw)?;
+    status(&mut ga, task, "complete")?;
+    let company = f.app.run(&Ctx::system(), |tx| tx.xid("base.company"))?;
+    let before = business(&f)?;
+    assert!(before.len() > 500, "{}", before.len());
+    let same = |what: &str| -> Res<()> {
+        let now = business(&f)?;
+        assert_eq!(now.len(), before.len(), "{what}");
+        for (one, other) in before.iter().zip(&now) {
+            assert_eq!(one, other, "{what}");
+        }
+        Ok(())
+    };
+    let sum = add_extra(&f, company, "견적 금액", "number")?;
+    let check = add_extra(&f, company, "검사 구분", "choice")?;
+    same("더함")?;
+    fill_extra(
+        &f,
+        f.ga,
+        task,
+        sum,
+        Value::Dec(Dec::parse("999999999.123456")?),
+    )?;
+    fill_extra(&f, f.ga, task, check, Value::Ref(option(&f, check, 0)?))?;
+    same("적음")?;
+    let all = [sum, check];
+    f.app
+        .run(&Ctx::system(), |tx| tx.set(EXTRA, sum, "name", "다른 이름"))?;
+    same("이름을 바꿈")?;
+    let root = user(&f.app, "관리", &["base.system"])?;
+    let press = |action: &str, args: Vals| {
+        f.app.run(&Ctx::at(Channel::Admin, root), |tx| {
+            for id in all {
+                tx.run_action(EXTRA, action, &[id], &args)?;
+            }
+            Ok(())
+        })
+    };
+    // The new account is no work of theirs.
+    let before = business(&f)?;
+    let same = |what: &str| -> Res<()> {
+        assert!(business(&f)? == before, "{what}");
+        Ok(())
+    };
+    press("hide", vals! {})?;
+    same("숨김")?;
+    press("show", vals! {})?;
+    same("되살림")?;
+    press("hide", vals! {})?;
+    press("erase", vals! { "count" => 1 })?;
+    same("지움")?;
+    let left = |model: &str| f.app.run(&Ctx::system(), |tx| tx.count(model, Domain::All));
+    assert_eq!([left(EXTRA)?, left("ir.extra.value")?], [0, 0]);
+    Ok(())
+}
+
+/// The name and the value of one company are nowhere for somebody of another: no screen, no search, no error.
+#[test]
+fn case_13_another_company_learns_nothing() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "우리 일", false)?;
+    let task = make_task(&f, &mut ga, project, "도면")?;
+    let company = f.app.run(&Ctx::system(), |tx| tx.xid("base.company"))?;
+    let extra = add_extra(&f, company, "비밀장비번호", "text")?;
+    let check = add_extra(&f, company, "비밀검사구분", "choice")?;
+    fill_extra(&f, f.ga, task, extra, Value::from("ZX-4711"))?;
+    fill_extra(&f, f.ga, task, check, Value::Ref(option(&f, check, 0)?))?;
+    let other = f.app.run(&Ctx::system(), |tx| {
+        let other = tx.create("res.company", vals! { "name" => "다른 회사" })?;
+        let vals = vals! { "company_ids" => Value::Refs(vec![other]), "company_id" => other };
+        tx.write("res.users", &[f.na], vals)?;
+        Ok(other)
+    })?;
+    let mut na = Browser::of(&f.app, f.na)?;
+    let own = make_project(&f, &mut na, "저쪽 일", false)?;
+    let theirs = make_task(&f, &mut na, own, "저쪽 도면")?;
+    // One of theirs with a value, so that the list of both is not only empty.
+    let of_other = add_extra(&f, other, "저쪽 항목", "text")?;
+    fill_extra(&f, f.na, theirs, of_other, Value::from("N-1"))?;
+    let mut seen = String::new();
+    let mut look = |page: &Browser<'_>| {
+        for path in ["", "/rows", "/facets", "/errors", "/notice", "/draft"] {
+            seen.push_str(&page.data("main", path).to_string());
+        }
+        seen.push_str(&format!("{:?}", page.components("main")));
+        seen.push_str(&page.notice());
+    };
+    let option = option(&f, check, 0)?;
+    for place in [
+        format!("list/{TASK}?view=table"),
+        format!("list/{TASK}?view=table&facets=extra.{extra}:filled"),
+        format!("list/{TASK}?view=table&facets=extra.{check}:{option}"),
+        format!("list/{TASK}?view=table&group=extra.{check}"),
+        format!("list/{TASK}?view=board&group=extra.{check}"),
+        format!("list/{TASK}?view=gantt"),
+        format!("list/{TASK}?view=calendar"),
+        format!("form/{TASK}/{task}"),
+        format!("form/{TASK}/{theirs}"),
+        "list/ir.extra".to_string(),
+        format!("form/ir.extra/{extra}"),
+        "home".to_string(),
+    ] {
+        na.visit(&place)?;
+        look(&na);
+        na.visit("home")?;
+    }
+    na.visit(&format!("list/{TASK}?view=table&q=ZX-4711"))?;
+    assert_eq!(na.data("main", "/count"), Json::from(0_i64));
+    for query in ["ZX-4711", "비밀장비번호"] {
+        let found = command(&mut na, query)?.to_string();
+        // Nothing but what was asked comes back.
+        assert!(!found.contains("도면"), "{found}");
+    }
+    // By hand, with the number of the other company's.
+    form(&mut na, TASK, theirs)?;
+    na.press("main", "edit", "action", &[])?;
+    na.put("main", &format!("/draft/extra.{extra}"), Json::from("x"));
+    na.press("main", "save", "action", &[])?;
+    look(&na);
+    for id in [extra, 999_999] {
+        let refused = fill_extra(&f, f.na, theirs, id, Value::from("x"));
+        seen.push_str(&need(refused.err(), "거절")?.user_message());
+    }
+    for word in ["비밀장비번호", "비밀검사구분", "ZX-4711", "입고 검사"] {
+        assert!(!seen.contains(word), "{word}");
+    }
+    assert!(seen.contains("저쪽 항목") && seen.contains("N-1"));
+    Ok(())
+}
+
+/// Who may change the task may change these, by the form and by the board, and nobody else.
+#[test]
+fn case_13_the_board_goes_by_what_was_added() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "우리 일", false)?;
+    let task = make_task(&f, &mut ga, project, "도면")?;
+    let company = f.app.run(&Ctx::system(), |tx| tx.xid("base.company"))?;
+    let check = add_extra(&f, company, "검사 구분", "choice")?;
+    let (first, second) = (option(&f, check, 0)?, option(&f, check, 1)?);
+    let board = format!("list/{TASK}?view=board&group=extra.{check}");
+    let columns = |page: &Browser<'_>| -> Vec<(String, usize)> {
+        let all = page.data("main", "/board");
+        let all = all.as_arr().unwrap_or(&[]).iter();
+        all.map(|it| {
+            let cards = it.arr("cards").map(|cards| cards.len()).unwrap_or(0);
+            (it.str("label").unwrap_or("").to_string(), cards)
+        })
+        .collect()
+    };
+    let of = |counts: [usize; 3]| -> Vec<(String, usize)> {
+        let names = ["없음", "입고 검사", "출하 검사"].into_iter();
+        names.map(str::to_string).zip(counts).collect()
+    };
+    ga.visit(&board)?;
+    assert_eq!(columns(&ga), of([1, 0, 0]));
+    let id = task.to_string();
+    let first = first.to_string();
+    let moved = [
+        ("id", id.as_str()),
+        ("from", ""),
+        ("to", first.as_str()),
+        ("after", ""),
+    ];
+    // 마 only reads, and sends what the browser of 가 would.
+    let before = dump(&f)?;
+    let event = need(ga.component("main", "board"), "board")?;
+    let event = need(event.path("/onMove/event"), "onMove")?.clone();
+    let mut all = Vec::new();
+    for (key, value) in need(event.get("context").and_then(|it| it.as_obj()), "context")? {
+        let bound = value.get("@path").and_then(|it| it.as_str());
+        let value = bound.map_or(value.clone(), |path| ga.data("main", path));
+        all.push((key.as_str(), value));
+    }
+    all.extend(moved.iter().map(|(key, value)| (*key, Json::from(*value))));
+    let mut ma = Browser::of(&f.app, f.ma)?;
+    ma.visit(&board)?;
+    ma.act(event.str("name")?, Json::obj(all))?;
+    assert!(ma.notice().contains("옮길 수 없습니다"), "{}", ma.notice());
+    assert_eq!(dump(&f)?, before);
+    ga.press("main", "board", "onMove", &moved)?;
+    assert_eq!(columns(&ga), of([0, 1, 0]), "{}", ga.notice());
+    // The same once more comes from a board that is out of date.
+    ga.press("main", "board", "onMove", &moved)?;
+    assert_eq!(columns(&ga), of([0, 1, 0]));
+    let key = format!("extra.{check}");
+    edit(
+        &mut ga,
+        TASK,
+        task,
+        &[(key.as_str(), Json::from(second.to_string()))],
+    )?;
+    ga.visit(&board)?;
+    assert_eq!(columns(&ga), of([0, 0, 1]));
+    ga.visit(&format!("list/{TASK}?view=table&group=extra.{check}"))?;
+    let groups = ga.data("main", "/groups").to_string();
+    assert!(groups.contains("출하 검사"), "{groups}");
+    assert!(!groups.contains("입고 검사"), "{groups}");
+    Ok(())
+}
+
+/// How long it takes with as many as a company may add on ten thousand tasks. It prints the times and is only of use in
+/// a release build: `cargo test --release -p project_file --test acceptance -- --ignored --nocapture ten_thousand`.
+#[test]
+#[ignore]
+fn ten_thousand_tasks_with_all_that_may_be_added() -> Res<()> {
+    const TASKS: usize = 10_000;
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    // A project has room for 32 parts of 32 tasks.
+    let mut projects = Vec::new();
+    for place in 0..13 {
+        projects.push(make_project(&f, &mut ga, &format!("큰 일 {place}"), false)?);
+    }
+    let company = f.app.run(&Ctx::system(), |tx| tx.xid("base.company"))?;
+    let mut tasks = Vec::new();
+    for part in 0..TASKS.div_ceil(25) {
+        let project = projects[part / 32];
+        tasks.extend(f.app.run(&Ctx::system(), |tx| {
+            let mut made = Vec::new();
+            let mut bucket = 0;
+            for place in 0..25 {
+                if place == 0 {
+                    bucket = tx.create("project.bucket", vals! { "project_id" => project })?;
+                }
+                let vals = vals! {
+                    "name" => format!("작업 {part}-{place}"), "project_id" => project,
+                    "bucket_id" => bucket, "assignee_id" => f.ga,
+                };
+                made.push(tx.create(TASK, vals)?);
+            }
+            Ok(made)
+        })?);
+    }
+    let took = |what: &str, page: &mut Browser<'_>, place: &str| -> Res<()> {
+        page.visit("home")?;
+        let begun = now_millis();
+        page.visit(place)?;
+        let count = page.data("main", "/count").to_string();
+        println!(
+            "{what}: {} ms, {count}건",
+            now_millis().saturating_sub(begun)
+        );
+        Ok(())
+    };
+    let table = format!("list/{TASK}?view=table");
+    took("더하기 전 목록", &mut ga, &table)?;
+    let mut extras = Vec::new();
+    for place in 0..20 {
+        let kind = ["choice", "text", "number", "date"][place % 4];
+        extras.push(add_extra(&f, company, &format!("항목 {place}"), kind)?);
+    }
+    let options = [option(&f, extras[0], 0)?, option(&f, extras[0], 1)?];
+    let begun = now_millis();
+    for (part, tasks) in tasks.chunks(25).enumerate() {
+        f.app.run(&Ctx::user(f.ga), |tx| {
+            let all = tx.extras(TASK)?;
+            for (place, task) in tasks.iter().enumerate() {
+                let mut values = Vec::new();
+                for extra in &all {
+                    let value = match &extra.kind {
+                        ExtraKind::Choice(options) => Value::Ref(options[place % 2].0),
+                        ExtraKind::Number => Value::Dec(Dec::from_int(i64::from(extra.id > 0))?),
+                        ExtraKind::Date => Value::Date(tx.today()),
+                        ExtraKind::Text => Value::from(format!("EQ-{part}-{place}")),
+                    };
+                    values.push((extra.id, value));
+                }
+                tx.set_extras(TASK, *task, values)?;
+            }
+            Ok(())
+        })?;
+    }
+    println!("값 20만 건 적기: {} ms", now_millis().saturating_sub(begun));
+    let first = extras[0];
+    took("목록(열 20개)", &mut ga, &table)?;
+    for (what, more) in [
+        (
+            "고르기 하나로 거름",
+            format!("&facets=extra.{first}:{}", options[0]),
+        ),
+        ("없음으로 거름", format!("&facets=extra.{first}:empty")),
+        (
+            "세 항목으로 거름",
+            format!(
+                "&facets=extra.{first}:{},extra.{}:filled,extra.{}:filled",
+                options[0], extras[1], extras[2]
+            ),
+        ),
+        ("낱말로 찾음", "&q=EQ-7-7".to_string()),
+        ("묶음", format!("&group=extra.{first}")),
+    ] {
+        took(what, &mut ga, &format!("{table}{more}"))?;
+    }
+    took(
+        "보드",
+        &mut ga,
+        &format!("list/{TASK}?view=board&group=extra.{first}"),
+    )?;
+    let begun = now_millis();
+    fill_extra(&f, f.ga, tasks[0], first, Value::Ref(options[1]))?;
+    println!("값 하나 고치기: {} ms", now_millis().saturating_sub(begun));
     Ok(())
 }

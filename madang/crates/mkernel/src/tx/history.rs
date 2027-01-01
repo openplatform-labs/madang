@@ -154,6 +154,13 @@ impl Tx<'_> {
             let name = self.sudo(|tx| tx.text("mail.log.change", change, "field"))?;
             // A field may be gone after an update of the program.
             let Some(field) = model.names.get(&name) else {
+                // Which of those that the company has added it was, without what was in it.
+                let label = self.extra_named(&name)?;
+                visible.extend(label.map(|label| LogChange {
+                    label,
+                    old: String::new(),
+                    new: String::new(),
+                }));
                 continue;
             };
             let def = self.reg.def(*field)?;

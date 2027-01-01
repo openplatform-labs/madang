@@ -221,6 +221,9 @@ pub fn declare(package: &Package, reg: &Registry, b: &mut Builder, faults: &mut 
             is_on: !package.is_off,
         })?;
     }
+    for decl in &package.extras {
+        b.take_extras(&decl.model, &decl.company)?;
+    }
     for send in &package.sends {
         faults.rule = format!("sends {}", send.model);
         faults.keep(maker.receiver_of(send));

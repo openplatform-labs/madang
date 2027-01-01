@@ -301,6 +301,8 @@ pub struct Asks {
     pub counts: Vec<String>,
     /// As `project.task: project.automation`.
     pub automates: Vec<String>,
+    /// The documents to which companies may add something.
+    pub extras: Vec<String>,
     /// As `group: group, group`. Whoever gets the first gets the rights of the others too.
     pub groups: Vec<String>,
 }
@@ -335,6 +337,8 @@ impl Asks {
             asks.automates
                 .push(format!("{}: {}", decl.model, decl.rules));
         }
+        asks.extras
+            .extend(package.extras.iter().map(|it| it.model.clone()));
         for (model, fields) in &head.reads {
             asks.reads.push(format!("{model}: {}", fields.join(", ")));
         }
@@ -351,7 +355,7 @@ impl Asks {
     }
 
     /// With the names that they have in the list of a store.
-    pub fn parts(&self) -> [(&'static str, &[String]); 11] {
+    pub fn parts(&self) -> [(&'static str, &[String]); 12] {
         [
             ("uses", self.uses.as_slice()),
             ("reads", self.reads.as_slice()),
@@ -363,11 +367,12 @@ impl Asks {
             ("talks", self.talks.as_slice()),
             ("counts", self.counts.as_slice()),
             ("automates", self.automates.as_slice()),
+            ("extras", self.extras.as_slice()),
             ("groups", self.groups.as_slice()),
         ]
     }
 
-    pub fn places(&mut self) -> [(&'static str, &mut Vec<String>); 11] {
+    pub fn places(&mut self) -> [(&'static str, &mut Vec<String>); 12] {
         [
             ("uses", &mut self.uses),
             ("reads", &mut self.reads),
@@ -379,6 +384,7 @@ impl Asks {
             ("talks", &mut self.talks),
             ("counts", &mut self.counts),
             ("automates", &mut self.automates),
+            ("extras", &mut self.extras),
             ("groups", &mut self.groups),
         ]
     }
@@ -402,6 +408,7 @@ impl Asks {
             ("필드, 규칙, 화면을 더함", &self.extends),
             ("처음 자료를 넣음", &self.seeds),
             ("이 모듈의 그룹에게 보임", &self.opens),
+            ("회사마다 항목을 더할 수 있음", &self.extras),
         ] {
             if !models.is_empty() {
                 found.push(format!("{what}: {}", models.join(", ")));

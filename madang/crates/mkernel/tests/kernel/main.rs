@@ -29,6 +29,8 @@ mod domains;
 #[cfg(test)]
 mod drafts;
 #[cfg(test)]
+mod extras;
+#[cfg(test)]
 mod grouping;
 #[cfg(test)]
 mod history;

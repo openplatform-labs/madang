@@ -33,9 +33,9 @@ pub use mpg::Place as PostgresPlace;
 pub use mpg::testing::Base as PostgresForTests;
 pub use tx::{
     Activity, Channel, Close, Closed, Ctx, Decide, Doubt, Draft, DraftLine, DraftState, DraftText,
-    End, Goods, Group, Held, Letter, LogChange, LogEntry, Message, News, Note, Order, Parcel,
-    ParcelKind, Query, Received, Record, Savepoint, Sending, Sent, Settle, State, Task, Told,
-    ToldLetter, Tx, Way, Written, claimed_connection,
+    End, Extra, ExtraKind, ExtraTest, Goods, Group, Held, Letter, LogChange, LogEntry, Message,
+    News, Note, Order, Parcel, ParcelKind, Query, Received, Record, Savepoint, Sending, Sent,
+    Settle, State, Task, Told, ToldLetter, Tx, Way, Written, claimed_connection,
 };
 pub use vals::{Cmd, Input, Vals};
 pub use value::Value;

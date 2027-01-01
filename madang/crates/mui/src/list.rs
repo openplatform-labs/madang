@@ -13,7 +13,7 @@ pub mod chosen;
 pub mod days;
 pub mod facets;
 mod gantt;
-mod key;
+pub mod key;
 mod page;
 pub mod paging;
 mod period;

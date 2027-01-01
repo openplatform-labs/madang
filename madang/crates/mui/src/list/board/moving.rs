@@ -1,10 +1,11 @@
 //! What happens when a card is moved.
 
-use super::{order, rights};
+use super::{extra, order, rights};
 use crate::a2ui::Tone;
 use crate::act::{self, Move};
 use crate::ask::Ask;
 use crate::dialog;
+use crate::extras;
 use crate::list::chosen::{Chosen, here};
 use crate::list::days::may_write;
 use crate::list::key::key_of;
@@ -34,7 +35,14 @@ pub fn move_card(ask: &Ask, tx: &mut Tx, reply: &mut Reply, moved: &Move) -> Res
     if moved.is_confirmed {
         reply.close_dialog();
     }
-    let step = match tx.attempt(|tx| carry_out(ask, tx, &list, board, moved)) {
+    let by = extras::grouped(tx, &list.view.model, &list.query.group)?;
+    let step = tx.attempt(|tx| match &by {
+        Some(extra) => {
+            extra::carry_out(ask, tx, &list, extra, moved).map(|()| Step::Taken(Outcome::Done))
+        }
+        None => carry_out(ask, tx, &list, board, moved),
+    });
+    let step = match step {
         Ok(step) => step,
         Err(
             error
@@ -224,6 +232,6 @@ fn put_in_place(tx: &mut Tx, list: &Chosen, board: &BoardView, moved: &Move) -> 
     })
 }
 
-fn refusal(text: &str) -> Error {
+pub(super) fn refusal(text: &str) -> Error {
     Error::Invalid(text.to_string())
 }

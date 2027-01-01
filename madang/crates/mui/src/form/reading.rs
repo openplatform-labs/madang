@@ -3,7 +3,7 @@
 use super::cells::Names;
 use super::look::{Look, is_internal, of_record};
 use super::sheet::{Block, Entry, Sheet, Table};
-use super::{flow, header, lines, log};
+use super::{extras, flow, header, lines, log};
 use crate::a2ui::{
     At, Column, Crumb, Field, FieldKind, FlowStrip, Id, Line, LineColumn, LineItems, Section,
     Split, StageTrack, SurfaceId, TextLine, TextVariant, Timeline, TotalRow, Totals, Ui, token,
@@ -93,6 +93,8 @@ fn body(ask: &Ask, tx: &mut Tx, ui: &mut Ui, view: &FormView, id: i64) -> Res<Ve
     let mut names = Names::default();
     let mut found = Vec::new();
     let mut empty = Vec::new();
+    // Behind the first section, as while it is edited.
+    let mut added = extras::reading(tx, ui, &view.model, id, &mut empty)?;
     for block in &sheet.blocks {
         match block {
             Block::Section(section, entries) => {
@@ -109,13 +111,14 @@ fn body(ask: &Ask, tx: &mut Tx, ui: &mut Ui, view: &FormView, id: i64) -> Res<Ve
                     }
                     match field(ask, tx, ui, view, entry, id)? {
                         Some(field) => fields.push(field),
-                        None => empty.push(entry.label()),
+                        None => empty.push(entry.label().to_string()),
                     }
                 }
                 is_first = false;
                 if !fields.is_empty() {
                     found.push(framed(ui, section, fields, &look));
                 }
+                found.extend(added.take());
             }
             Block::Table(lines) if look.closed_tables.contains(&lines.view.field) => {}
             Block::Table(lines) => {
@@ -132,6 +135,7 @@ fn body(ask: &Ask, tx: &mut Tx, ui: &mut Ui, view: &FormView, id: i64) -> Res<Ve
             }
         }
     }
+    found.extend(added);
     if !empty.is_empty() {
         let text = format!("비어 있는 항목: {}", empty.join(", "));
         let line = TextLine::new(text.as_str()).variant(TextVariant::Caption);

@@ -57,7 +57,12 @@ pub fn entries(tx: &mut Tx, model: &str, id: i64) -> Res<Vec<TimelineEntry>> {
     Ok(all)
 }
 
-fn noted(entry: LogEntry, zone: Zone) -> TimelineEntry {
+fn noted(mut entry: LogEntry, zone: Zone) -> TimelineEntry {
+    let text = words(&entry);
+    if entry.kind == "extra" {
+        // They say only which it was, and the text has that.
+        entry.changes.clear();
+    }
     TimelineEntry {
         id: entry.id.to_string(),
         at: entry.at.map(|at| at.korean_in(zone)).unwrap_or_default(),
@@ -66,7 +71,7 @@ fn noted(entry: LogEntry, zone: Zone) -> TimelineEntry {
             "changed" => EntryKind::Change,
             _ => EntryKind::System,
         },
-        text: words(&entry),
+        text,
         author: entry.user,
         changes: entry
             .changes
@@ -175,6 +180,13 @@ fn words(entry: &LogEntry) -> String {
     if entry.kind == "rule" {
         let (name, did) = entry.body.split_once('\n').unwrap_or((&entry.body, ""));
         return format!("자동화 '{name}': {did}");
+    }
+    if entry.kind == "extra" {
+        let names: Vec<&str> = entry.changes.iter().map(|it| it.label.as_str()).collect();
+        return match names.is_empty() {
+            true => "지금은 없는 항목을 바꿨습니다.".to_string(),
+            false => format!("더한 항목을 바꿨습니다: {}", names.join(", ")),
+        };
     }
     entry.body.clone()
 }

@@ -7,6 +7,8 @@ use std::collections::BTreeMap;
 
 /// Every record has these, in this order at the start of its row.
 const ID: &str = "id";
+/// Has the models that take something, see `Builder::take_extras`. There may be none.
+const FILLED_LATER: &str = "ir.extra.model";
 const WRITE_SEQ: &str = "write_seq";
 const CREATE_USER: &str = "create_uid";
 const CREATE_DATE: &str = "create_date";
@@ -157,7 +159,7 @@ impl Linker {
             let mut keys: Vec<&String> = options.iter().map(|(key, _)| key).collect();
             keys.sort();
             keys.dedup();
-            if keys.len() != options.len() || options.is_empty() {
+            if keys.len() != options.len() || (options.is_empty() && whole != FILLED_LATER) {
                 self.problem(whole, "고를 값이 없거나 같은 값이 두 번 있습니다.");
             }
         }

@@ -2,6 +2,7 @@
 
 mod access;
 mod connections;
+mod extras;
 mod numbers;
 mod outgoing;
 
@@ -21,4 +22,5 @@ pub(crate) fn admin(s: &mut Screens) {
     access::admin(s);
     connections::admin(s);
     outgoing::admin(s);
+    extras::admin(s);
 }

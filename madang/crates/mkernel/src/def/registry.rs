@@ -2,6 +2,7 @@
 
 use super::action::Action;
 use super::automation::Automation;
+use super::extras::ExtraPlace;
 use super::field::{DefaultSpec, OnDelete};
 use super::kind::Kind;
 use super::offer::Offer;
@@ -43,6 +44,8 @@ pub struct Registry {
     pub(crate) tallies: BTreeMap<String, TallyPlace>,
     pub(crate) joints: Vec<Joint>,
     pub(crate) automations: Vec<Automation>,
+    /// By the model.
+    pub(crate) extras: BTreeMap<String, ExtraPlace>,
     pub(crate) receivers: BTreeMap<String, Receiver>,
     /// See `Builder::secret`. By model and field.
     pub(crate) secrets: BTreeSet<(String, String)>,
@@ -244,6 +247,11 @@ impl Registry {
     /// What a module offers to scripts under this name.
     pub fn offer(&self, name: &str) -> Option<&Offer> {
         self.offers.get(name)
+    }
+
+    /// Whether companies may add something to the documents of this model, see `Builder::take_extras`.
+    pub fn takes_extras(&self, model: &str) -> bool {
+        self.extras.contains_key(model)
     }
 
     /// Whether other modules may count for records of this model, see `Builder::take_tallies`.

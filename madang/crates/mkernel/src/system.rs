@@ -2,6 +2,7 @@
 
 mod connections;
 mod drafts;
+mod extras;
 mod rights;
 
 use crate::def::builder::Builder;
@@ -33,6 +34,7 @@ pub(crate) fn register(b: &mut Builder) {
     register_activities(b);
     register_news(b);
     drafts::register(b);
+    extras::register(b);
     connections::register(b);
 }
 
@@ -179,6 +181,7 @@ fn register_history(b: &mut Builder) {
         ("changed", "변경"),
         ("note", "메모"),
         ("rule", "자동화"),
+        ("extra", "더한 항목"),
     ];
     b.model("mail.log", "이력")
         .field("model", text("모델").required())

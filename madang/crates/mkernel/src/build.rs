@@ -5,6 +5,7 @@ mod automations;
 mod checks;
 mod computes;
 mod domains;
+mod extras;
 mod fields;
 mod inherit;
 mod models;
@@ -43,6 +44,7 @@ pub(crate) fn build(builder: Builder) -> Res<Registry> {
             tallies: builder.tallies,
             joints: builder.joints,
             automations: builder.automations,
+            extras: builder.extras,
             receivers: builder.receivers,
             secrets: builder.secrets,
             court: builder.court,
@@ -64,6 +66,7 @@ pub(crate) fn build(builder: Builder) -> Res<Registry> {
     linker.link_checks();
     linker.check_rules();
     linker.check_automations();
+    linker.check_extras();
     linker.report()?;
     Ok(linker.reg)
 }

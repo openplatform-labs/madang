@@ -1,6 +1,7 @@
 //! A list as cards in columns.
 
 pub mod cards;
+mod extra;
 mod moving;
 mod rights;
 
@@ -9,6 +10,7 @@ pub use rights::can_move;
 
 use crate::a2ui::{BoardColumn, Mode};
 use crate::ask::Ask;
+use crate::extras;
 use crate::list::chosen::Chosen;
 use crate::list::key::{EMPTY, key_of};
 use crate::list::paging;
@@ -49,6 +51,9 @@ struct Wanted {
 /// Every option of the field is a column, also an empty one.
 pub fn shown(ask: &Ask, tx: &mut Tx, list: &Chosen, board: &BoardView) -> Res<Shown> {
     let view = list.view;
+    if let Some(extra) = extras::grouped(tx, &view.model, &list.query.group)? {
+        return extra::shown(ask, tx, list, board, &extra);
+    }
     let has_amount = !board.amount.is_empty() && tx.may_see(&view.model, &board.amount)?;
     let sums = [board.amount.as_str()];
     let sums = if has_amount { &sums[..] } else { &[] };

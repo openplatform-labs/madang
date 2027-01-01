@@ -2,6 +2,7 @@
 
 use crate::a2ui::{CellKind, Named, TableColumn, TableGroup, TableRow, Tone};
 use crate::ask::Ask;
+use crate::extras;
 use crate::format;
 use crate::list::cells::{Wanted, cells};
 use crate::list::key::key_of;
@@ -27,7 +28,7 @@ pub struct Groups {
     pub is_cut: bool,
 }
 
-/// The columns that the user may see.
+/// The columns that the user may see, and behind them what the company has added.
 pub fn columns(views: &Views, tx: &mut Tx, view: &ListView) -> Res<Vec<TableColumn>> {
     let mut columns = Vec::new();
     for column in visible(tx, view)? {
@@ -48,6 +49,16 @@ pub fn columns(views: &Views, tx: &mut Tx, view: &ListView) -> Res<Vec<TableColu
             sortable: is_sortable(tx, view, at, &column.path),
             hide_narrow: column.hides_narrow,
             unit_of: column.unit_of.clone(),
+        });
+    }
+    for extra in extras::in_lists(tx, &view.model)? {
+        columns.push(TableColumn {
+            field: extras::key(&extra),
+            kind: extras::cell_kind(&extra),
+            label: extra.name,
+            sortable: false,
+            hide_narrow: true,
+            unit_of: String::new(),
         });
     }
     Ok(columns)
@@ -95,12 +106,15 @@ pub fn rows(ask: &Ask, tx: &mut Tx, view: &ListView, ids: &[i64]) -> Res<Vec<Tab
         .collect();
     let cells = cells(ask.views, tx, &view.model, ids, &wanted)?;
     let marks = marks(tx, view, ids)?;
+    let added = extras::in_lists(tx, &view.model)?;
+    let more = extras::cells(tx, &view.model, &added, ids)?;
     let mut rows = Vec::new();
-    for (id, cells) in ids.iter().zip(cells) {
+    for ((id, cells), more) in ids.iter().zip(cells).zip(more) {
         let fields = columns.iter().map(|column| column.path.clone());
+        let fields = fields.chain(added.iter().map(extras::key));
         rows.push(TableRow {
             id: id.to_string(),
-            cells: Named(fields.zip(cells).collect()),
+            cells: Named(fields.zip(cells.into_iter().chain(more)).collect()),
             tone: marks.get(id).copied(),
         });
     }
@@ -135,7 +149,10 @@ pub fn groups(
     matches: &Domain,
 ) -> Res<Groups> {
     let paths = summed(tx, view)?;
-    let mut found = sums::bunches(tx, &view.model, matches, Some(&query.group), &paths)?;
+    let mut found = match extras::grouped(tx, &view.model, &query.group)? {
+        Some(extra) => sums::bunches_of_extra(tx, &view.model, matches, &extra, &paths)?,
+        None => sums::bunches(tx, &view.model, matches, Some(&query.group), &paths)?,
+    };
     let order = paging::order(tx, view, &query.sort)?;
     let (by, _) = split_period(&query.group);
     if paging::path_of(&order) == by && paging::is_descending(&order) {

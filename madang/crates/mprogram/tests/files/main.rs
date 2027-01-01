@@ -19,6 +19,8 @@ mod counts;
 #[cfg(test)]
 mod exchange;
 #[cfg(test)]
+mod extras;
+#[cfg(test)]
 mod load;
 #[cfg(test)]
 mod manage;

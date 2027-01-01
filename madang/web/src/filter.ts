@@ -20,7 +20,7 @@ interface Group { value: string; label: string }
         <div class="view-options">
           @if (options().length) {
             <label class="group-select"><span>묶기</span><select data-group (change)="query({groupBy: $any($event.target).value})">
-              <option value="" [selected]="!value('groupBy','')">안 함</option>
+              <option value="" [selected]="!value('groupBy','')">{{value('view','table') === 'board' ? '기본' : '안 함'}}</option>
               @for (option of options(); track option.value) {<option [value]="option.value" [selected]="option.value === value('groupBy','')">{{option.label}}</option>}
             </select></label>
           }
@@ -61,6 +61,7 @@ export class FilterBar extends MadangComponent {
   groups() { return [...Map.groupBy(this.facets(), facet => facet.group || facet).values()]; }
   groupName(group?: string) {
     const labels: Record<string,string> = {invoice: '청구 상태', delivery: '출고 상태', who: '담당자', state: '상태'};
+    if (group?.startsWith('extra.')) return this.facets().find(f => f.group === group)?.label.split(': ')[0] ?? '조건 묶음';
     return group ? labels[group] ?? '조건 묶음' : '조건';
   }
   options() { return this.value<Group[]>('groupOptions',[]); }

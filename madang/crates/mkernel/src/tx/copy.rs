@@ -28,7 +28,9 @@ impl Tx<'_> {
         for (name, input) in vals.into_entries() {
             copy.put(&name, input);
         }
-        self.create(model, copy)
+        let made = self.create(model, copy)?;
+        self.copy_extras(model, id, made)?;
+        Ok(made)
     }
 
     fn copied(

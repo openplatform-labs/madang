@@ -1,5 +1,6 @@
 use super::action::Action;
 use super::automation::Automation;
+use super::extras::ExtraPlace;
 use super::field::Field;
 use super::offer::{Arg, Offer};
 use super::receiver::Receiver;
@@ -28,6 +29,7 @@ pub struct Builder {
     pub(crate) tallies: BTreeMap<String, TallyPlace>,
     pub(crate) joints: Vec<Joint>,
     pub(crate) automations: Vec<Automation>,
+    pub(crate) extras: BTreeMap<String, ExtraPlace>,
     pub(crate) secrets: BTreeSet<(String, String)>,
     pub(crate) receivers: BTreeMap<String, Receiver>,
     pub(crate) court: Court,
@@ -221,6 +223,32 @@ impl Builder {
         rules.done()?;
         self.automations.push(automation);
         Ok(())
+    }
+
+    /// Lets each company add up to twenty things to the documents of this model: texts, numbers, days and choices. People
+    /// read, write, filter and group by them, and nothing else in the program can name one. `company` is the way from a
+    /// document to its company.
+    pub fn take_extras(&mut self, model: &str, company: &str) -> Res<()> {
+        let Some(label) = self.models.iter().find(|it| it.name == model) else {
+            self.problems
+                .push(format!("{model}: 항목을 더할 모델이 없습니다."));
+            return Ok(());
+        };
+        let label = label.label.clone();
+        let place = ExtraPlace {
+            model: model.to_string(),
+            company: company.to_string(),
+        };
+        if self.extras.insert(model.to_string(), place).is_some() {
+            self.problems
+                .push(format!("{model}: 항목을 더하는 자리를 두 번 선언했습니다."));
+            return Ok(());
+        }
+        self.extend("ir.extra")
+            .change("model", |field| {
+                field.add_options(&[(model, label.as_str())])
+            })
+            .done()
     }
 
     /// Values that a script must never read where it reads more than the user may, since what it does would tell them. The

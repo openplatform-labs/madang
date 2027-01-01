@@ -45,6 +45,8 @@ pub fn left(tx: &mut Tx, package: &Package) -> Res<Vec<String>> {
             if model.is_new {
                 let ids = count(tx, &model.name, Domain::All, &seeds)?;
                 say(&mut found, &label, ids);
+                let added = tx.count("ir.extra", field("model").eq(model.name.as_str()))?;
+                say(&mut found, &format!("{label}에 더한 항목"), added);
                 continue;
             }
             for one in &model.fields {

@@ -4,6 +4,7 @@
 use crate::a2ui::Mode;
 use crate::ask::Ask;
 use crate::desk::KeptList;
+use crate::extras;
 use crate::list::{facets, may_see, table};
 use crate::place::{ListPlace, ListQuery, Place};
 use crate::spot::split_period;
@@ -70,7 +71,7 @@ pub fn chosen<'a>(ask: &Ask<'a>, tx: &mut Tx, place: &ListPlace) -> Res<Chosen<'
         kept: given.kept.clone(),
         open: Vec::new(),
     };
-    if !query.group.is_empty() && !groupings(tx, view)?.contains(&query.group.as_str()) {
+    if !query.group.is_empty() && !groupings(tx, view)?.contains(&query.group) {
         return Err(unknown());
     }
     if !query.sort.is_empty() {
@@ -113,7 +114,7 @@ fn chosen_facets(
     let Some(given) = given else {
         return Ok(None);
     };
-    let known = facets::choices(tx.registry(), view)?;
+    let known = facets::choices(tx, view)?;
     if !given
         .iter()
         .all(|id| known.iter().any(|choice| choice.id == *id))
@@ -123,7 +124,7 @@ fn chosen_facets(
     let mut ids = Vec::new();
     for choice in known {
         if given.contains(&choice.id) {
-            if !offers(tx, view, &choice.id)? {
+            if !choice.is_open() && !offers(tx, view, &choice.id)? {
                 return Err(unknown());
             }
             ids.push(choice.id);
@@ -167,14 +168,16 @@ pub fn offers_all(tx: &mut Tx, view: &ListView, facets: &[String]) -> Res<bool> 
     Ok(true)
 }
 
-/// The ways of `ListView::group_by` that the user may use.
-pub fn groupings<'v>(tx: &mut Tx, view: &'v ListView) -> Res<Vec<&'v str>> {
+/// The ways of `ListView::group_by` that the user may use, and the choices that the company has added.
+pub fn groupings(tx: &mut Tx, view: &ListView) -> Res<Vec<String>> {
     let mut found = Vec::new();
     for text in &view.group_by {
         if tx.may_see(&view.model, split_period(text).0)? {
-            found.push(text.as_str());
+            found.push(text.clone());
         }
     }
+    let added = extras::choices(tx, &view.model)?;
+    found.extend(added.iter().map(extras::key));
     Ok(found)
 }
 

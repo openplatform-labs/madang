@@ -1,6 +1,7 @@
 //! Who may move which card where. The browser only uses it to show what is possible; a move is checked again.
 
 use crate::ask::Ask;
+use crate::extras;
 use crate::list::days::may_write;
 use crate::list::key::key_of;
 use crate::spot::spot;
@@ -11,6 +12,10 @@ use mkernel::{Access, Tx, Value};
 /// Whether the user can move any card at all.
 pub fn can_move(tx: &mut Tx, view: &ListView, board: &BoardView) -> Res<bool> {
     if can_reorder(tx, view, board)? {
+        return Ok(true);
+    }
+    // By what the company has added, if somebody puts the board in columns by that.
+    if tx.may(&view.model, Access::Update)? && !extras::choices(tx, &view.model)?.is_empty() {
         return Ok(true);
     }
     match &board.moves {

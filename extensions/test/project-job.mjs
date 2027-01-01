@@ -188,7 +188,7 @@ const checks = {
     await again();
     await as('admin', async person => {
       await person.visit(docs.module);
-      await person.reads({state: '사용 중', version: '1.4.0'});
+      await person.reads({state: '사용 중', version: '1.5.0'});
     });
     assert.deepEqual(await look(), before);
   },

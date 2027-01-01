@@ -3,6 +3,7 @@
 use super::cells::{self, Names};
 use super::change::{self, Changes, Did, Step, Where, Wrong};
 use super::condition::Values;
+use super::extras::Extras;
 use super::kept::Kept;
 use super::sheet::{Paths, Sheet, Table};
 use super::wire::malformed;
@@ -26,6 +27,8 @@ pub struct Filled<'r> {
     pub values: Values,
     /// The lines by the field, in the order in which the user has them.
     pub lines: BTreeMap<String, Vec<DraftLine>>,
+    /// What the company has added to such documents.
+    pub extras: Extras,
     /// Inputs that can't be used, such as "12a" for a number.
     pub wrong: Vec<Wrong>,
     /// The labels of what the browser has changed but the user can't. It is put back.
@@ -53,7 +56,9 @@ pub fn opened<'r, 'a: 'r>(
     let paths = sheet.paths(tx)?;
     let want: Vec<&str> = paths.seen.iter().map(|path| path.as_str()).collect();
     let draft = tx.draft(&view.model, place.id, Vals::new(), defaults, &want)?;
-    finish(tx, sheet, kept, paths, draft, Changes::default())
+    let mut form = finish(tx, sheet, kept, paths, draft, Changes::default())?;
+    form.extras = Extras::saved(tx, &view.model, place.id)?;
+    Ok(form)
 }
 
 /// The form of this request, from `ask.main`. The kernel computes everything again. `also` are further fields of the
@@ -81,7 +86,10 @@ pub fn filled<'r, 'a: 'r>(
         }
     }
     let draft = computed(tx, &kept, &paths, &mut changes)?;
-    finish(tx, sheet, kept, paths, draft, changes)
+    let extras = Extras::sent(tx, &view.model, kept.id, sent, &mut changes)?;
+    let mut form = finish(tx, sheet, kept, paths, draft, changes)?;
+    form.extras = extras;
+    Ok(form)
 }
 
 /// Nobody edits a record that `FormView::locked_when` locks.
@@ -249,6 +257,7 @@ fn finish<'r>(
         kept,
         values,
         lines,
+        extras: Extras::default(),
         wrong: changes.wrong,
         refused: changes.refused,
         notices: draft.notices,

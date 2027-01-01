@@ -59,7 +59,12 @@ pub fn store(
     }
     let vals = without_untouched(&form);
     let seen = form.kept.seen;
-    match tx.attempt(|tx| tx.save(&view.model, place.id, seen, vals)) {
+    let written = tx.attempt(|tx| {
+        let id = tx.save(&view.model, place.id, seen, vals)?;
+        form.extras.save(tx, &view.model, id)?;
+        Ok(id)
+    });
+    match written {
         Ok(id) => {
             saved::keep(tx, &name, SavedForm { id, digest })?;
             Ok(Some(Stored {

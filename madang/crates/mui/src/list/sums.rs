@@ -1,10 +1,11 @@
 //! Matches that are counted and added up, each currency on its own.
 
 use crate::a2ui::Named;
+use crate::extras;
 use crate::format::{self, Sum};
 use crate::list::key::label_or_empty;
 use mbase::{Dec, Error, Res};
-use mkernel::{Domain, Group, Tx, Value};
+use mkernel::{Domain, Extra, Group, Tx, Value};
 use std::collections::BTreeMap;
 
 /// Stands for a sum that no number has room for. An amount with some digits too many must not close the list for everybody.
@@ -74,6 +75,31 @@ pub fn bunches(
         bunches.push(counted.finish(tx, model, paths)?);
     }
     Ok(bunches)
+}
+
+/// The same by something that the company has added. Who works in two companies sees only the documents of the one that
+/// it belongs to.
+pub fn bunches_of_extra(
+    tx: &mut Tx,
+    model: &str,
+    matches: &Domain,
+    extra: &Extra,
+    paths: &[&str],
+) -> Res<Vec<Bunch>> {
+    let mut found = Vec::new();
+    for (key, label, test) in extras::parts(extra) {
+        let domain = matches.clone().and(tx.extra_domain(model, extra, test)?);
+        let all = bunches(tx, model, &domain, None, paths)?.into_iter().next();
+        if let Some(all) = all.filter(|all| all.count > 0) {
+            found.push(Bunch {
+                key,
+                label,
+                domain,
+                ..all
+            });
+        }
+    }
+    Ok(found)
 }
 
 /// The groups with the sum for each path, `None` if it is too large.

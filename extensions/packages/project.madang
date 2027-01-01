@@ -1,11 +1,11 @@
 madang bundle 1
-file module.mod 809
+file module.mod 867
 module project "프로젝트와 작업"
   maker madang
-  version 1.4.0
+  version 1.5.0
   language 1
   platform 1
-  summary "프로젝트의 작업과 마일스톤을 관리하고 투입 시간을 기록합니다. 작업을 표, 보드, 간트, 달력으로 보고, 바뀌면 알리거나 할 일을 맡기게 정합니다. 수주 프로젝트에 이으면 끝낸 작업이 진척이 됩니다."
+  summary "프로젝트의 작업과 마일스톤을 관리하고 투입 시간을 기록합니다. 작업을 표, 보드, 간트, 달력으로 보고, 바뀌면 알리거나 할 일을 맡기게 정합니다. 회사마다 작업에 항목을 더할 수 있습니다. 수주 프로젝트에 이으면 끝낸 작업이 진척이 됩니다."
   needs app_base
   needs app_job
   reads res.users: name
@@ -149,7 +149,7 @@ model project.seat "작업 담당 자리"
   allow project.user read with project_id
 
 
-file models/task.mod 2602
+file models/task.mod 2751
 model project.task "작업"
   field name text "작업 이름" required
   field project_id link project.project "프로젝트" required readonly on_delete refuse
@@ -198,6 +198,8 @@ model project.dependency "선행 관계"
   allow project.user read with task_id
   allow project.owner create, write, delete where task_id.project_id.owner_id == me and task_id.project_id.company_id in my_companies
 
+# 장비 번호, 검사 구분처럼 회사마다 다른 것은 관리자가 화면에서 더합니다.
+extras project.task in project_id.company_id
 
 file models/time.mod 616
 model project.time "시간 기록"

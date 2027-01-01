@@ -170,6 +170,8 @@ fn words(what: &Told) -> String {
         Told::Changed(changes) => changes
             .iter()
             .map(|it| match (it.old.is_empty(), it.new.is_empty()) {
+                // What a company has added is never told.
+                (true, true) => format!("{} 바꿈", it.label),
                 (true, _) => format!("{} {}", it.label, line(&it.new)),
                 (_, true) => format!("{} 비움", it.label),
                 _ => format!("{} {} → {}", it.label, line(&it.old), line(&it.new)),

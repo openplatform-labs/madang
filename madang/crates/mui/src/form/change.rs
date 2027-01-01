@@ -7,6 +7,7 @@ use super::order;
 use super::sheet::{Entry, Sheet, Table};
 use super::wire::malformed;
 use crate::a2ui::{InputKind, LineKind};
+use crate::extras::is_key;
 use mbase::{Error, Json, Res};
 use mkernel::{Cmd, Kind, Tx, Vals, Value};
 use std::collections::{BTreeMap, BTreeSet};
@@ -79,7 +80,7 @@ pub fn read(tx: &mut Tx, sheet: &Sheet, kept: &mut Kept, sent: &Json) -> Res<Cha
             field(tx, entry, kept, value, &mut changes)?;
         } else if let Some(table) = sheet.table(name) {
             lines(tx, table, kept, value, &mut changes)?;
-        } else if kept.shown.get(name).is_none() {
+        } else if kept.shown.get(name).is_none() && !is_key(name) {
             return Err(foreign(name));
         }
     }
@@ -373,7 +374,7 @@ impl Changes {
         Ok(())
     }
 
-    fn refuse(&mut self, label: &str) {
+    pub fn refuse(&mut self, label: &str) {
         if !self.refused.iter().any(|known| known == label) {
             self.refused.push(label.to_string());
         }

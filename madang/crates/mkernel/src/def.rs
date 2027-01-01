@@ -3,6 +3,7 @@
 pub(crate) mod action;
 pub(crate) mod automation;
 pub(crate) mod builder;
+pub(crate) mod extras;
 pub(crate) mod field;
 pub(crate) mod kind;
 pub(crate) mod offer;

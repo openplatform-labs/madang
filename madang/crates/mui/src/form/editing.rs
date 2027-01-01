@@ -48,6 +48,7 @@ pub fn page(
         names: Names::default(),
         shown: Vec::new(),
     };
+    let before = all.len();
     for block in &form.filled.sheet.blocks {
         all.push(match block {
             Block::Section(section, entries) => {
@@ -82,6 +83,14 @@ pub fn page(
                 ui.add(&totals.id, Totals::new(rows))
             }
         });
+    }
+    // Behind the first section, before what is long.
+    let extras = &form.filled.extras;
+    let extras = extras.inputs(&mut ui, &here, &form.filled.wrong, &mut form.shown);
+    let is_led = matches!(form.filled.sheet.blocks.first(), Some(Block::Section(..)));
+    let behind = before.saturating_add(usize::from(is_led));
+    if let Some(extras) = extras {
+        all.insert(behind.min(all.len()), extras);
     }
     let shown = Json::Obj(form.shown);
     all.push(bar(&mut ui, &here, place.id.is_none()));

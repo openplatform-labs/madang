@@ -46,3 +46,5 @@ model project.dependency "선행 관계"
   allow project.user read with task_id
   allow project.owner create, write, delete where task_id.project_id.owner_id == me and task_id.project_id.company_id in my_companies
 
+# 장비 번호, 검사 구분처럼 회사마다 다른 것은 관리자가 화면에서 더합니다.
+extras project.task in project_id.company_id
