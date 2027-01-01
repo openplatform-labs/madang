@@ -287,6 +287,8 @@ pub(crate) enum Batch {
     Joint(usize),
     /// Checks rules that people have written, see `Builder::automate`.
     Rules(usize),
+    /// Notes who answers for such rules from now on.
+    Signed(usize),
 }
 
 #[derive(Debug, Clone, Copy)]

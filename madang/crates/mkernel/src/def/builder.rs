@@ -204,9 +204,20 @@ impl Builder {
         covered.extend(own.filter(|it| it.starts_with("when_")).cloned());
         let people = automation.people.iter();
         covered.extend(people.map(|path| Automation::person_field(path)));
-        let check = Batch::Rules(self.automations.len());
+        let mut signed = covered.clone();
+        // What is missing is told where the rules are checked.
+        let model = self.models.iter().find(|it| it.name == automation.rules);
+        let has = |name: &String| {
+            model.is_some_and(|it| it.fields.iter().any(|(known, _)| known == name))
+        };
+        signed.retain(|name| name != "author_id" && has(name));
+        let (check, sign) = (
+            Batch::Rules(self.automations.len()),
+            Batch::Signed(self.automations.len()),
+        );
         let rules = self.extend(&automation.rules);
         rules.spec.constraints.push((covered, check));
+        rules.spec.on_change.push((signed, sign));
         rules.done()?;
         self.automations.push(automation);
         Ok(())

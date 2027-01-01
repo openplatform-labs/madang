@@ -260,6 +260,24 @@ impl Tx<'_> {
         self.write(rules, &[rule], vals)
     }
 
+    /// What a rule gives to do is given in the name of its author. So whoever changes it puts their own name there,
+    /// and can't have another say what they want.
+    pub(super) fn sign_rules_of(&mut self, no: usize, ids: &[i64]) -> Res<()> {
+        let Some(automation) = self.reg.automations.get(no) else {
+            return Err(Error::Bug(format!("there is no automation {no}")));
+        };
+        if self.is_program() || self.is_automatic {
+            return Ok(());
+        }
+        let user = self.uid;
+        for id in ids {
+            if self.sudo(|tx| tx.link(&automation.rules, *id, "author_id"))? != Some(user) {
+                self.sudo(|tx| tx.set(&automation.rules, *id, "author_id", user))?;
+            }
+        }
+        Ok(())
+    }
+
     /// Before a rule is kept.
     pub(super) fn check_rules_of(&mut self, no: usize, ids: &[i64]) -> Res<()> {
         let Some(automation) = self.reg.automations.get(no) else {

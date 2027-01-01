@@ -107,6 +107,9 @@ fn make(package: &Package, decl: &AutomationDecl) -> Got<Vec<FieldDecl>> {
         let watched = field_of(model, name)
             .filter(|it| it.marks.contains("tracked"))
             .ok_or_else(|| bad(format!("{name}: tracked인 필드만 살필 수 있습니다.")))?;
+        if !watched.only_for.is_empty() {
+            return Err(bad(for_some(name)));
+        }
         match &watched.kind {
             KindDecl::Choice(options) => {
                 causes.push((
@@ -152,6 +155,9 @@ fn make(package: &Package, decl: &AutomationDecl) -> Got<Vec<FieldDecl>> {
             .starting(word("tell")),
     );
     for path in &decl.people {
+        if let Some(name) = hidden_step(package, model, path) {
+            return Err(bad(for_some(&name)));
+        }
         let label = person(package, model, path)
             .ok_or_else(|| bad(format!("{path}: 사용자로 가는 link가 아닙니다.")))?;
         let name = Automation::person_field(path);
@@ -167,7 +173,7 @@ fn make(package: &Package, decl: &AutomationDecl) -> Got<Vec<FieldDecl>> {
             .field("days", "기한(며칠 뒤)", KindDecl::Integer)
             .starting(Some(maker.is(Value::Int(3)))),
         maker
-            .field("author_id", "만든 사람", user())
+            .field("author_id", "규칙을 정한 사람", user())
             .marked("readonly")
             .marked("no_copy")
             .gone("clear")
@@ -218,6 +224,27 @@ fn person(package: &Package, model: &ModelDecl, path: &str) -> Option<String> {
         last = Some((to, &field.label));
     }
     last.and_then(|(to, label)| (to == USERS).then(|| label.clone()))
+}
+
+/// What a rule does is told to everybody who reads the document, and would tell what is in a field for some.
+fn for_some(name: &str) -> String {
+    format!("{name}: only_for를 적은 필드는 자동화에 쓸 수 없습니다.")
+}
+
+/// The first field on the way that only some may see.
+fn hidden_step(package: &Package, model: &ModelDecl, path: &str) -> Option<String> {
+    let mut here = Some(model);
+    for name in path.split('.') {
+        let field = field_of(here?, name)?;
+        if !field.only_for.is_empty() {
+            return Some(name.to_string());
+        }
+        let KindDecl::Link(to) = &field.kind else {
+            return None;
+        };
+        here = own(package, to);
+    }
+    None
 }
 
 struct Maker {

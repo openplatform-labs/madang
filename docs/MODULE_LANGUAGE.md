@@ -308,6 +308,8 @@ automates project.task by project.automation in project_id
 - `automates` 뒤는 지켜볼 문서, `by` 뒤는 규칙을 담을 모델, `in` 뒤는 규칙이 듣는 범위다. 범위는 지켜볼 문서의 연결이다. 비어 있는 문서에는 규칙이 없다. 둘 다 이 모듈의 모델이어야 한다.
 - `watch`에는 `tracked`인 `choice`와 `link`를 적는다. `choice`는 정한 값이 될 때, `link`는 바뀔 때마다 돈다.
 - `people`에는 `res.users`에 닿는 연결을 적는다. 점으로 한 단계 더 갈 수 있다.
+- `only_for`를 적은 필드는 `watch`와 `people`에 쓸 수 없다. 규칙이 한 일은 문서를 읽는 모두의 이력에 남기 때문이다.
+- `author_id`는 규칙을 마지막에 정한 사람이다. 할 일은 그 사람의 이름으로 맡긴다.
 - **규칙의 필드와 양식은 마당이 만든다.** `name`, `scope_id`, `is_on`, `cause`, `when_…`, `does`, `to_…`, `to_followers`, `person_id`, `what`, `days`, `author_id`, `problem`, `problem_on`, `failed_id`. 모델에는 `allow` 줄을 적고, 목록(`list`)은 모듈이 적는다.
 - 규칙은 바뀐 것을 저장하는 맨 끝에 한 번 돈다. 규칙이 한 일에는 다른 규칙도, 모듈의 `react`도 돌지 않는다.
 - 그 문서를 볼 수 없는 사람에게는 가지 않는다. 규칙이 실패하면 `problem`에 적히고, 사람이 한 일은 저장된다.

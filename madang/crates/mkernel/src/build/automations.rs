@@ -36,6 +36,7 @@ impl Linker {
         }
         for name in &automation.watches {
             let field = self.reg.field(&watched.name, name)?;
+            seen_by_all(field)?;
             if !field.tracked {
                 return wrong(format!("{name}: 이력에 남는(tracked) 필드가 아닙니다."));
             }
@@ -49,7 +50,9 @@ impl Linker {
             let steps = self.reg.walk(watched.no, path)?;
             let users: Option<ModelNo> = self.reg.names.get(USERS).copied();
             for step in &steps {
-                if !is_link(self.reg.def(*step)?) {
+                let step = self.reg.def(*step)?;
+                seen_by_all(step)?;
+                if !is_link(step) {
                     return wrong(format!("{path}: 한 사람에게 가지 않습니다."));
                 }
             }
@@ -60,6 +63,17 @@ impl Linker {
             has(&Automation::person_field(path))?;
         }
         Ok(())
+    }
+}
+
+/// What a rule does is told to everybody who reads the record, and would tell what is in there.
+fn seen_by_all(field: &FieldDef) -> Res<()> {
+    match field.groups {
+        Some(_) => wrong(format!(
+            "{}: 볼 수 있는 그룹을 정한 필드라 자동화에 쓸 수 없습니다.",
+            field.name
+        )),
+        None => Ok(()),
     }
 }
 

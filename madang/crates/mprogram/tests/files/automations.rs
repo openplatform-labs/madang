@@ -319,6 +319,16 @@ fn what_rules_can_not_watch_does_not_start() {
         ("  people user_id", "  folks user_id", "folks"),
         ("watch state, user_id", "watch state, name", "tracked"),
         ("watch state, user_id", "watch until", "choice나 link만"),
+        (
+            "\"맡은 사람\" tracked",
+            "\"맡은 사람\" tracked only_for chores.user",
+            "only_for",
+        ),
+        (
+            "\"주인\" required",
+            "\"주인\" only_for chores.user required",
+            "only_for",
+        ),
         ("watch state, user_id", "watch nothing", "nothing"),
         (
             "people user_id, room_id.owner_id",

@@ -508,3 +508,50 @@ fn what_rules_need_has_to_be_there() {
         assert!(text.contains(wanted), "{value}: {text}");
     }
 }
+
+/// Or one could have somebody else say what they want.
+#[test]
+fn who_changes_a_rule_answers_for_it() {
+    let mut desk = desk();
+    let (manager, lee) = (desk.manager, desk.lee);
+    let other = desk.shop.user("other", &["shop.manager"]).unwrap();
+    let rule = desk
+        .rule(vals! {
+            "name" => "챙기기", "when_state" => "open", "does" => "todo", "person_id" => lee,
+            "what" => "출고 준비",
+        })
+        .unwrap();
+    let author = |desk: &mut Desk| {
+        desk.shop
+            .run(|tx| tx.link(RULE, rule, "author_id"))
+            .unwrap()
+    };
+    assert_eq!(author(&mut desk), Some(manager));
+    desk.as_user(other, |tx| tx.set(RULE, rule, "what", "모두 버리기"))
+        .unwrap();
+    assert_eq!(author(&mut desk), Some(other));
+    desk.confirm().unwrap();
+    assert_eq!(desk.todos(lee)[0].2, "other");
+    // Neither the program nor a rule at work is anybody who could answer.
+    desk.shop
+        .run(|tx| tx.set(RULE, rule, "what", "출고 준비"))
+        .unwrap();
+    assert_eq!(author(&mut desk), Some(other));
+}
+
+/// What a rule has done stands in the history, which everybody reads who reads the order.
+#[test]
+fn a_field_for_some_sets_no_rule_off() {
+    for (name, is_watched) in [("state", true), ("user_id", false)] {
+        let mut b = declared();
+        b.extend(ORDER)
+            .change(name, |field| field.groups(&["shop.manager"]))
+            .done()
+            .unwrap();
+        let error = open(b).err().map(|it| it.to_string()).unwrap_or_default();
+        assert!(
+            error.contains("볼 수 있는 그룹"),
+            "{name} {is_watched}: {error}"
+        );
+    }
+}
