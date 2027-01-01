@@ -1,5 +1,6 @@
 //! From the lines of a file to its declarations. Whether the names in it exist is for `check` to say.
 
+mod automation;
 mod count;
 mod head;
 mod model;
@@ -66,6 +67,8 @@ pub struct Package {
     pub sends: Vec<SendDecl>,
     /// Each of them has two fields among the models too.
     pub counts: Vec<CountDecl>,
+    /// The rules are kept by a model of the module, which gets its fields from this.
+    pub automations: Vec<AutomationDecl>,
     /// A2UI, as it stands in the file.
     pub about: String,
     /// The administrator has switched the module off. Its documents can be read, and what guards them goes on.
@@ -202,6 +205,19 @@ pub struct CountDecl {
     pub model: String,
     pub done: Ast,
     pub out: Option<Ast>,
+}
+
+/// `automates project.task by project.automation in project_id`
+#[derive(Debug, Clone)]
+pub struct AutomationDecl {
+    pub line: usize,
+    /// The documents that are watched.
+    pub model: String,
+    pub rules: String,
+    /// The link from a document to what its rules belong to.
+    pub scope: String,
+    pub watches: Vec<String>,
+    pub people: Vec<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -403,6 +419,7 @@ pub fn read(text: &str, faults: &mut Faults) -> Package {
         }
         declarations(lines, &mut package, &mut Names::default(), faults);
         count::fields(&mut package, faults);
+        automation::fields(&mut package, faults);
         introduce(
             tree.about,
             "파일의 끝에 about이 없습니다.",
@@ -459,6 +476,7 @@ fn of_pieces(pieces: &[Piece], package: &mut Package, faults: &mut Faults) {
         }
     }
     count::fields(package, faults);
+    automation::fields(package, faults);
     // What this program doesn't know may matter.
     for piece in pieces {
         if !package.head.files.contains(&piece.path) {
@@ -569,6 +587,9 @@ fn declaration(
             .rules
             .push(outside::receives(at, line, names, faults)?),
         "counts" => package.counts.push(count::counts(at, line, names)?),
+        "automates" => package
+            .automations
+            .push(automation::automates(at, line, names)?),
         "talks" => package.talks.push(outside::talks(at, line, names)?),
         "sends" => {
             let (send, button) = outside::sends(at, line, names)?;

@@ -14,6 +14,7 @@ mod vals;
 mod value;
 
 pub use db::Db;
+pub use def::automation::Automation;
 pub use def::offer::{Arg, ArgKind, Gives, Offer, OfferFn};
 pub use def::receiver::{Part, PartKind, ReceiveFn, Receiver};
 pub use def::script;

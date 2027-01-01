@@ -38,6 +38,7 @@ target/release/example --data /tmp/example --assets platform/assets --demo --por
 | `test/store-page.mjs` | 스토어를 더하고 목록을 읽어, 모듈과 그것이 기대는 모듈을 한 번 허락해 넣어 본다. GitHub 대신 시험이 답한다. 끝에 `live`를 붙이면 진짜 스토어에서 제조를 받아 생산까지 완료한다. 인터넷이 있어야 한다 |
 | `test/project-job.mjs` | 1.0.0으로 쓰던 프로젝트를 관리 창구에서 지금 버전으로 바꾸고, 팀이 끝낸 작업이 수주 프로젝트의 진척이 되는지 브라우저로 본다([기준](../docs/PROJECTS.md#15-5-1의-결과)) |
 | `test/project-views.mjs` | 작업 1,000개를 표, 보드, 간트, 달력으로 열어 견주고, 맡은 사람과 맡지 않은 사람이 끌어 보고, 휴대전화의 폭으로 본다([기준](../docs/PROJECTS.md#16-5-2의-결과)) |
+| `test/project-automation.mjs` | 책임자가 화면에서 규칙을 적고, 맡은 사람이 할 일을 받고, 끝내면 책임자가 알림을 받는다. 볼 수 없는 사람에게는 가지 않고 규칙에 문제가 남는다([기준](../docs/PROJECTS.md#17-5-3의-결과)) |
 | `updates/`, `test/update-page.mjs` | [제조와 프로젝트의 다음 버전](updates/ACCEPTANCE.md)과 일부러 틀린 버전 다섯. 시험에 쓰는 옛 판은 `updates/old/`에 있다. 시험은 쓰는 중인 1.0.0을 관리 창구에서 바꾸고, 바꾸는 도중에 40번 죽여 본다 |
 | `check.sh` | 이 컴퓨터에서 할 수 있는 검사 모두 |
 

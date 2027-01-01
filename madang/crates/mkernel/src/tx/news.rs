@@ -31,6 +31,8 @@ pub struct News {
 pub enum Told {
     Note(String),
     Changed(Vec<LogChange>),
+    /// A rule with this name wants the user to know of the change.
+    Rule(String),
     /// What was said with somebody outside.
     Letter {
         other: String,
@@ -161,9 +163,14 @@ impl Tx<'_> {
         if !model.logged || !self.is_told_history(model)? || !self.is_kept("mail.log", entry)? {
             return Ok(None);
         }
-        if self.sudo(|tx| tx.text("mail.log", entry, "kind"))? == "note" {
+        let kind = self.sudo(|tx| tx.text("mail.log", entry, "kind"))?;
+        if kind == "note" || kind == "rule" {
             let body = self.sudo(|tx| tx.text("mail.log", entry, "body"))?;
-            return Ok(Some(Told::Note(body)));
+            let name = || body.lines().next().unwrap_or_default().to_string();
+            return Ok(Some(match kind.as_str() {
+                "rule" => Told::Rule(name()),
+                _ => Told::Note(body),
+            }));
         }
         let changes = self.visible_changes(model, entry)?;
         Ok((!changes.is_empty()).then_some(Told::Changed(changes)))

@@ -1,5 +1,6 @@
 //! Menus, lists, forms and the dialogs of reviews.
 
+mod rules;
 mod ways;
 
 use super::parts::{confirmed, names};
@@ -32,6 +33,15 @@ pub fn declare(package: &Package, reg: &Registry, s: &mut Screens, faults: &mut 
     for form in &package.forms {
         faults.rule = format!("form {}", form.model);
         maker.form(form, s, faults);
+    }
+    for decl in &package.automations {
+        faults.rule = format!("automates {}", decl.model);
+        if package.forms.iter().any(|form| form.model == decl.rules) {
+            let text = format!("{}: form은 마당이 만듭니다. 지우십시오.", decl.rules);
+            faults.add(decl.line, &text);
+            continue;
+        }
+        rules::form(package, decl, s);
     }
     for rule in &package.rules {
         if let RuleKind::Button(button) = &rule.what

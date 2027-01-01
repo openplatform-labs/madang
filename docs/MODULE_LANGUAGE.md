@@ -291,6 +291,28 @@ counts project_task_ids of job.element
 - 세는 문서의 연결을 적는 사람이 그 작업의 프로젝트에 참여해야 한다. 버튼이 적어도 누른 사람을 보고, 아니면 거절한다. 볼 수 있는 것만으로는 되지 않는다.
 - 관리자에게 "진척에 넣을 것을 셈"이라는 권한으로 보인다. 볼 수 없는 문서도 수에는 든다.
 
+### 자동화
+
+```
+model project.automation "자동화"
+  allow project.user read with scope_id
+  allow project.owner create, write, delete where scope_id.owner_id == me
+
+automates project.task by project.automation in project_id
+  watch state, assignee_id
+  people assignee_id, project_id.owner_id
+```
+
+자기 문서가 바뀌면 **알리거나 할 일을 맡기는** 규칙을 사람이 화면에서 적게 한다. 무엇이 바뀌면, 누구에게, 무엇을의 한 장이고, 모듈은 그 칸에 고를 수 있는 것만 정한다.
+
+- `automates` 뒤는 지켜볼 문서, `by` 뒤는 규칙을 담을 모델, `in` 뒤는 규칙이 듣는 범위다. 범위는 지켜볼 문서의 연결이다. 비어 있는 문서에는 규칙이 없다. 둘 다 이 모듈의 모델이어야 한다.
+- `watch`에는 `tracked`인 `choice`와 `link`를 적는다. `choice`는 정한 값이 될 때, `link`는 바뀔 때마다 돈다.
+- `people`에는 `res.users`에 닿는 연결을 적는다. 점으로 한 단계 더 갈 수 있다.
+- **규칙의 필드와 양식은 마당이 만든다.** `name`, `scope_id`, `is_on`, `cause`, `when_…`, `does`, `to_…`, `to_followers`, `person_id`, `what`, `days`, `author_id`, `problem`, `problem_on`, `failed_id`. 모델에는 `allow` 줄을 적고, 목록(`list`)은 모듈이 적는다.
+- 규칙은 바뀐 것을 저장하는 맨 끝에 한 번 돈다. 규칙이 한 일에는 다른 규칙도, 모듈의 `react`도 돌지 않는다.
+- 그 문서를 볼 수 없는 사람에게는 가지 않는다. 규칙이 실패하면 `problem`에 적히고, 사람이 한 일은 저장된다.
+- 모듈을 중지하면 규칙도 멈춘다. 관리자에게 "바뀌면 사람이 정한 대로 알리거나 할 일을 맡김"이라는 권한으로 보인다.
+
 ### 바깥에서 받고 보내기
 
 ```

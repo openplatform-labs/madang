@@ -1,6 +1,7 @@
 //! What modules declare, and the checked result that the kernel runs on.
 
 pub(crate) mod action;
+pub(crate) mod automation;
 pub(crate) mod builder;
 pub(crate) mod field;
 pub(crate) mod kind;

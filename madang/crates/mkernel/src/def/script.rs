@@ -285,6 +285,8 @@ pub(crate) enum Batch {
     Script(usize),
     /// Asks whether the user may have these counted, see `Builder::tally`.
     Joint(usize),
+    /// Checks rules that people have written, see `Builder::automate`.
+    Rules(usize),
 }
 
 #[derive(Debug, Clone, Copy)]

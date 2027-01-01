@@ -9,6 +9,8 @@
 )]
 
 #[cfg(test)]
+mod automations;
+#[cfg(test)]
 mod bundle;
 #[cfg(test)]
 mod common;

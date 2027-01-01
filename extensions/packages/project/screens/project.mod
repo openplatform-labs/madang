@@ -26,6 +26,13 @@ list project.milestone "마일스톤" in project
   filter pending "미달성" where state == "planned"
   new "새 마일스톤"
 
+list project.automation "자동화" in project
+  columns name, scope_id, cause, when_state, does, is_on, problem
+  filter mine "내가 만든 자동화" where author_id == me
+  filter failed "내가 만든 자동화의 문제" where problem != empty and author_id == me
+  todo failed
+  new "새 자동화"
+
 form project.project
   facts progress, total_hours
   next add_task
@@ -35,6 +42,7 @@ form project.project
   step this "프로젝트"
   step tasks "작업" task_ids
   step milestones "마일스톤" milestone_ids
+  step automations "자동화" automation_ids
 
 form project.task
   track state except cancelled

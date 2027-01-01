@@ -9,6 +9,8 @@ mod alike;
 #[cfg(test)]
 mod asking;
 #[cfg(test)]
+mod automations;
+#[cfg(test)]
 mod backup;
 #[cfg(test)]
 mod builder;

@@ -3,6 +3,7 @@
 mod access;
 mod actions;
 mod activities;
+mod automate;
 mod change;
 mod check;
 mod compile;
@@ -43,6 +44,7 @@ mod track;
 mod write;
 
 use crate::def::registry::{FieldNo, ModelNo, Registry};
+use crate::def::script::Batch;
 use crate::store::{Store, Undo};
 use crate::vals::Vals;
 use crate::value::Value;
@@ -160,6 +162,8 @@ pub struct Tx<'a> {
     spent: script::Spent,
     /// How many records a search may look at.
     most_rows: Option<usize>,
+    /// A rule that somebody has written is at work, see `automate`. No script of a module follows from it.
+    is_automatic: bool,
 }
 
 /// What is still to be done before a commit.
@@ -229,6 +233,7 @@ impl<'a> Tx<'a> {
             strict,
             spent: script::Spent::default(),
             most_rows: None,
+            is_automatic: false,
         };
         tx.enter(ctx)?;
         tx.sudo = ctx.sudo;
@@ -431,6 +436,9 @@ impl<'a> Tx<'a> {
             let Some(hook) = self.reg.hooks.get(hook) else {
                 continue;
             };
+            if self.is_automatic && matches!(hook.run, Batch::Script(_)) {
+                continue;
+            }
             let ids = self.existing(hook.model, ids)?;
             if !ids.is_empty() {
                 self.sudo(|tx| tx.call_batch(hook.run, &ids))?;

@@ -211,6 +211,16 @@ pub fn declare(package: &Package, reg: &Registry, b: &mut Builder, faults: &mut 
         };
         b.tally(&count.model, tally)?;
     }
+    for decl in &package.automations {
+        b.automate(Automation {
+            model: decl.model.clone(),
+            rules: decl.rules.clone(),
+            scope: decl.scope.clone(),
+            watches: decl.watches.clone(),
+            people: decl.people.clone(),
+            is_on: !package.is_off,
+        })?;
+    }
     for send in &package.sends {
         faults.rule = format!("sends {}", send.model);
         faults.keep(maker.receiver_of(send));

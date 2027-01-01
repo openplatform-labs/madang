@@ -172,6 +172,10 @@ fn words(entry: &LogEntry) -> String {
     if entry.kind == "created" && entry.body.is_empty() {
         return "문서를 만들었습니다.".to_string();
     }
+    if entry.kind == "rule" {
+        let (name, did) = entry.body.split_once('\n').unwrap_or((&entry.body, ""));
+        return format!("자동화 '{name}': {did}");
+    }
     entry.body.clone()
 }
 

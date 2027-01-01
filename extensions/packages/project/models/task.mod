@@ -2,7 +2,7 @@ model project.task "작업"
   field name text "작업 이름" required
   field project_id link project.project "프로젝트" required readonly on_delete refuse
   field bucket_id link project.bucket "집계 구간" required readonly on_delete refuse
-  field assignee_id link res.users "담당자" required readonly on_delete refuse
+  field assignee_id link res.users "담당자" required readonly tracked on_delete refuse
   field seat_id link project.seat "담당 자리" readonly on_delete refuse
   field start_date date "시작일"
   field due_date date "마감일" indexed

@@ -1609,3 +1609,247 @@ fn text_or(f: &Fixture, task: i64, key: &str) -> Res<String> {
         })
     })
 }
+
+const RULE: &str = "project.automation";
+
+fn automate(f: &Fixture, by: i64, project: i64, vals: Vals) -> Res<i64> {
+    f.app.run(&Ctx::user(by), |tx| {
+        tx.create(RULE, vals.set("scope_id", project))
+    })
+}
+
+fn todos(f: &Fixture, who: i64) -> Res<Vec<String>> {
+    f.app.run(&Ctx::user(who), |tx| {
+        let all = tx.own_activities()?.into_iter();
+        Ok(all.map(|it| it.what).collect())
+    })
+}
+
+/// The names of the automations that somebody has heard of.
+fn heard(f: &Fixture, who: i64) -> Res<Vec<String>> {
+    f.app.run(&Ctx::user(who), |tx| {
+        let all = tx.own_news()?.into_iter();
+        Ok(all
+            .filter_map(|it| match it.what {
+                Told::Rule(name) => Some(name),
+                _ => None,
+            })
+            .collect())
+    })
+}
+
+/// Who did it and what the rules said, in the history of a task.
+fn ruled(f: &Fixture, task: i64) -> Res<Vec<(String, String)>> {
+    f.app.run(&Ctx::system(), |tx| {
+        let all = tx.history(TASK, task)?.into_iter();
+        Ok(all
+            .filter(|it| it.kind == "rule")
+            .map(|it| (it.user, it.body))
+            .collect())
+    })
+}
+
+/// Answers a question of a form on which others depend, and lets the form follow.
+fn choose(page: &mut Browser<'_>, key: &str, value: &str) -> Res<()> {
+    put(page, &[(key, Json::from(value))]);
+    let bound = format!("/draft/{key}");
+    let input = page.components("main").iter().find_map(|it| {
+        let path = it.path("/value/@path")?.as_str()?;
+        (path == bound).then(|| it.str("id").map(str::to_string))
+    });
+    page.press("main", &need(input, key)??, "onChange", &[])?;
+    Ok(())
+}
+
+/// What stage 5-3 asks for, by the screens: 가 writes the rules, 다 works, and both hear of it once.
+#[test]
+fn case_12_rules_tell_and_give_to_do() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let mut da = Browser::of(&f.app, f.da)?;
+    let project = make_project(&f, &mut ga, "설비 만들기", false)?;
+    let task = make_task(&f, &mut ga, project, "도면")?;
+    new(
+        &mut ga,
+        RULE,
+        &[
+            ("name", Json::from("끝나면 책임자에게")),
+            ("scope_id", pick(project, "설비 만들기")),
+            ("when_state", Json::from("done")),
+            ("to_project_id_owner_id", Json::Bool(true)),
+        ],
+    )?;
+    ga.visit(&format!("form/{RULE}/new"))?;
+    choose(&mut ga, "cause", "assignee_id")?;
+    choose(&mut ga, "does", "todo")?;
+    save(
+        &mut ga,
+        &[
+            ("name", Json::from("맡으면 계획부터")),
+            ("scope_id", pick(project, "설비 만들기")),
+            ("to_assignee_id", Json::Bool(true)),
+            ("what", Json::from("일정 적기")),
+            ("days", Json::from("2")),
+        ],
+    )?;
+    assert_eq!(
+        f.app
+            .run(&Ctx::system(), |tx| tx.count(RULE, Domain::All))?,
+        2
+    );
+    assign(&mut ga, task, f.da)?;
+    assert_eq!(todos(&f, f.da)?, ["일정 적기"]);
+    status(&mut da, task, "start")?;
+    assert_eq!(heard(&f, f.ga)?, Vec::<String>::new());
+    status(&mut da, task, "complete")?;
+    assert_eq!(heard(&f, f.ga)?, ["끝나면 책임자에게"]);
+    assert_eq!(heard(&f, f.da)?, Vec::<String>::new());
+    let all = ruled(&f, task)?;
+    assert_eq!(all.len(), 2, "{all:?}");
+    assert!(all.contains(&(
+        "다".to_string(),
+        "끝나면 책임자에게\n가에게 알림".to_string()
+    )));
+    assert!(all.contains(&(
+        "가".to_string(),
+        "맡으면 계획부터\n다에게 할 일 맡김: 일정 적기".to_string()
+    )));
+    // Only who is in charge writes them, and only who sees the project reads them.
+    let vals = || vals! { "name" => "몰래", "when_state" => "done", "to_followers" => true };
+    for who in [f.na, f.da, f.ma] {
+        assert!(matches!(
+            automate(&f, who, project, vals()),
+            Err(Error::Access(_))
+        ));
+    }
+    let other = make_project(&f, &mut ga, "비밀 기획안", true)?;
+    automate(&f, f.ga, other, vals())?;
+    for (who, wanted) in [(f.ga, 3), (f.da, 2), (f.ma, 2)] {
+        let seen = f
+            .app
+            .run(&Ctx::user(who), |tx| tx.count(RULE, Domain::All))?;
+        assert_eq!(seen, wanted);
+    }
+    Ok(())
+}
+
+/// Of a private project, and however somebody is meant: as a person, as a follower, or as who had it before.
+#[test]
+fn case_12_nobody_hears_of_what_they_can_not_see() -> Res<()> {
+    let f = fixture()?;
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    let project = make_project(&f, &mut ga, "비밀 기획안", true)?;
+    let task = make_task(&f, &mut ga, project, "비밀 초안")?;
+    let mut rules = Vec::new();
+    for who in [f.na, f.ra, f.ma] {
+        for does in ["tell", "todo"] {
+            for (cause, state) in [
+                ("state", Value::from("running")),
+                ("assignee_id", Value::Null),
+            ] {
+                let vals = vals! {
+                    "name" => "새는지 봄", "cause" => cause, "when_state" => state, "does" => does,
+                    "person_id" => who, "what" => "비밀 일", "to_followers" => true,
+                };
+                rules.push(automate(&f, f.ga, project, vals)?);
+            }
+        }
+    }
+    // 라 follows while it is theirs, and then it isn't any more.
+    assign(&mut ga, task, f.ra)?;
+    f.app
+        .run(&Ctx::user(f.ra), |tx| tx.follow_record(TASK, task, true))?;
+    assign(&mut ga, task, f.da)?;
+    let reached = |f: &Fixture| {
+        f.app.run(&Ctx::system(), |tx| {
+            let mut found = Vec::new();
+            for who in [f.na, f.ra, f.ma] {
+                // Followers get a line for the change itself, which they can't read.
+                let told = tx.search("mail.log", field("kind").eq("rule"))?;
+                let told: Vec<Value> = told.into_iter().map(Value::Int).collect();
+                let own = field("user_id").eq(who);
+                let of_rules = own.clone().and(field("source").is_in(told));
+                found.push(tx.count("mail.news", of_rules)?);
+                found.push(tx.count("mail.activity", own)?);
+            }
+            Ok(found)
+        })
+    };
+    // 라 has what came while it was theirs.
+    let before = reached(&f)?;
+    assert_eq!((before[0], before[1], before[4], before[5]), (0, 0, 0, 0));
+    status(&mut ga, task, "start")?;
+    assert_eq!(reached(&f)?, before);
+    assert_eq!(text(&f, TASK, task, "state")?, "running");
+    for rule in rules {
+        assert!(text(&f, RULE, rule, "problem")?.contains("보내지 않았습니다"));
+    }
+    for who in [f.na, f.ra, f.ma] {
+        assert_eq!(heard(&f, who)?, Vec::<String>::new());
+        assert_eq!(todos(&f, who)?, Vec::<String>::new());
+    }
+    // Who has made the rules finds how many of them are in trouble beside the menu.
+    ga.visit("home")?;
+    let all = format!("{:?}", ga.data("shell", ""));
+    let wanted = r#"Str("list/project.automation")), ("count", Int(12))"#;
+    assert!(all.contains(wanted), "{all}");
+    Ok(())
+}
+
+/// A contract with money and progress comes to the same, whether its rules are switched on or off.
+#[test]
+fn case_12_rules_change_neither_money_nor_documents() -> Res<()> {
+    let mut all = Vec::new();
+    for is_on in [false, true] {
+        let f = fixture()?;
+        join(&f, f.ga, &["job.owner"])?;
+        let (job, [draw, _]) = make_job(&f, "포장 설비", f.ga, vec![])?;
+        let mut ga = Browser::of(&f.app, f.ga)?;
+        let mut da = Browser::of(&f.app, f.da)?;
+        let project = make_project(&f, &mut ga, "설비 만들기", false)?;
+        let joined = [("job_id", pick(job, "포장 설비"))];
+        edit(&mut ga, PROJECT, project, &joined)?;
+        for (cause, state) in [
+            ("state", Value::from("done")),
+            ("state", Value::from("running")),
+            ("assignee_id", Value::Null),
+        ] {
+            for does in ["tell", "todo"] {
+                let vals = vals! {
+                    "name" => "모두에게", "cause" => cause, "when_state" => state.clone(),
+                    "does" => does, "what" => "보기", "to_assignee_id" => true,
+                    "to_project_id_owner_id" => true, "to_followers" => true,
+                    "person_id" => f.ma, "is_on" => is_on,
+                };
+                automate(&f, f.ga, project, vals)?;
+            }
+        }
+        let task = make_task(&f, &mut ga, project, "도면")?;
+        link_field(&mut ga, TASK, task, "element_id", draw)?;
+        assign(&mut ga, task, f.da)?;
+        status(&mut da, task, "start")?;
+        status(&mut da, task, "complete")?;
+        assert_eq!(readings(&f, draw)?.len(), 1);
+        assert_eq!(ruled(&f, task)?.is_empty(), !is_on);
+        let text = dump(&f)?;
+        let of = |it: &&str| {
+            let quiet = ["mail.", RULE, "ui.", "res.users "];
+            !quiet.iter().any(|start| it.starts_with(start)) && !it.contains("mui.form_key")
+        };
+        // The second value is the number of the commit, and to have seen some news is a commit too.
+        let plain = |it: &str| match it.splitn(3, ", ").collect::<Vec<_>>().as_slice() {
+            [head, _, rest] => format!("{head}, {rest}"),
+            _ => it.to_string(),
+        };
+        let lines: Vec<String> = text.lines().filter(of).map(plain).collect();
+        all.push(lines);
+    }
+    let [plain, ruled] = all.as_slice() else {
+        return Err(Error::Bug("두 번이 필요합니다.".to_string()));
+    };
+    assert_eq!(plain.len(), ruled.len());
+    for (one, other) in plain.iter().zip(ruled) {
+        assert_eq!(one, other);
+    }
+    Ok(())
+}

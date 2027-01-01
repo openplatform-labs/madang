@@ -211,7 +211,7 @@ GitHub Packages 제품은 쓰지 않는다. [문서](https://docs.github.com/en/
 | 스토어 | `format`, `store`, `title`, `revision` | 읽을 수 있는 형식인지, 옛 목록으로 되돌린 것인지. `revision`은 늘기만 한다 |
 | 소개 | `title`, `summary` | 목록의 줄 |
 | 맞는지 | `language`, `platform`, `needs` | 이 마당에 넣을 수 있는지. 못 넣는 것도 까닭과 함께 보인다 |
-| 권한 | `asks`: `uses`, `reads`, `extends`, `seeds`, `opens`, `groups`(그룹이 갖는 다른 모듈의 권한). 있을 때만 `receives`, `sends`, `talks`([바깥과 잇기](CONNECTIONS.md#5-모듈-언어)), `counts`([진척에 셈하기](MODULE_LANGUAGE.md#진척에-셈하기)). 앞의 셋은 2026-12-31에, `counts`는 2027-01-01에 더했고, 그 전의 마당은 이것이 든 목록을 거절한다 | 받기 전에 권한을 미리 보인다. 화면의 글은 마당이 만든다 |
+| 권한 | `asks`: `uses`, `reads`, `extends`, `seeds`, `opens`, `groups`(그룹이 갖는 다른 모듈의 권한). 있을 때만 `receives`, `sends`, `talks`([바깥과 잇기](CONNECTIONS.md#5-모듈-언어)), `counts`([진척에 셈하기](MODULE_LANGUAGE.md#진척에-셈하기)), `automates`([자동화](MODULE_LANGUAGE.md#자동화)). 앞의 셋은 2026-12-31에, 뒤의 둘은 2027-01-01에 더했고, 그 전의 마당은 이것이 든 목록을 거절한다 | 받기 전에 권한을 미리 보인다. 화면의 글은 마당이 만든다 |
 | 파일 | `file`, `size`, `sha256` | 받고 견준다. 제작자의 저장소면 `file`에 `repo`와 `commit`이 더 있다 |
 | 거둬들임 | `withdrawn` | 비어 있지 않으면 그 글이 까닭이다 |
 

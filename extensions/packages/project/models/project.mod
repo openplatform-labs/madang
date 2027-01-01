@@ -32,6 +32,7 @@ model project.project "프로젝트"
   field eighth_seat_id link project.seat "작업 담당" readonly on_delete refuse
   field task_ids lines project.task.project_id "작업"
   field milestone_ids lines project.milestone.project_id "마일스톤"
+  field automation_ids lines project.automation.scope_id "자동화"
   field bucket_ids lines project.bucket.project_id "집계 구간"
   field done_count integer "완료 작업" = sum(each b in this.bucket_ids: b.done_count)
   field counted_count integer "취소 제외 작업" = sum(each b in this.bucket_ids: b.counted_count)

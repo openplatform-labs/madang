@@ -1,6 +1,7 @@
 //! The declarations after they were checked and linked. Nothing here changes while the program runs.
 
 use super::action::Action;
+use super::automation::Automation;
 use super::field::{DefaultSpec, OnDelete};
 use super::kind::Kind;
 use super::offer::Offer;
@@ -41,6 +42,7 @@ pub struct Registry {
     /// By model.
     pub(crate) tallies: BTreeMap<String, TallyPlace>,
     pub(crate) joints: Vec<Joint>,
+    pub(crate) automations: Vec<Automation>,
     pub(crate) receivers: BTreeMap<String, Receiver>,
     /// See `Builder::secret`. By model and field.
     pub(crate) secrets: BTreeSet<(String, String)>,

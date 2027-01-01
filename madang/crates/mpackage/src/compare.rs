@@ -284,6 +284,13 @@ impl Side<'_> {
         for (model, counted) in counted(self.package) {
             found.put(format!("진척에 넣을 것을 셈: {model} ← {counted}"), "", "");
         }
+        for decl in &self.package.automations {
+            let text = format!(
+                "바뀌면 사람이 정한 대로 알리거나 할 일을 맡김: {}",
+                decl.model
+            );
+            found.put(text, "", &format!("정하는 곳 {}", decl.rules));
+        }
         for (model, fields) in &head.reads {
             for field in fields {
                 found.put(format!("{model}을(를) 읽음: {field}"), "", "");
@@ -394,6 +401,10 @@ impl Side<'_> {
         for count in &self.package.counts {
             let name = format!("셈 {} '{}'", count.model, count.lines);
             found.insert(name, self.block(count.line));
+        }
+        for decl in &self.package.automations {
+            let name = format!("자동화 {}", decl.model);
+            found.insert(name, self.block(decl.line));
         }
         for model in &self.package.models {
             for (fields, text) in &model.uniques {

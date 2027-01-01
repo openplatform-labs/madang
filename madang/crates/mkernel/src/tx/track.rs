@@ -2,6 +2,7 @@
 //! leaves no trace.
 
 use super::Tx;
+use super::automate::Moved;
 use crate::def::kind::Kind;
 use crate::def::registry::FieldDef;
 use crate::vals;
@@ -10,11 +11,12 @@ use crate::value::Value;
 use mbase::Res;
 
 impl Tx<'_> {
-    pub(super) fn track(&mut self) -> Res<()> {
+    pub(super) fn track(&mut self) -> Res<Vec<Moved>> {
         self.op(|tx| tx.sudo(|tx| tx.write_history()))
     }
 
-    fn write_history(&mut self) -> Res<()> {
+    fn write_history(&mut self) -> Res<Vec<Moved>> {
+        let mut moved = Vec::new();
         for (model, id) in std::mem::take(&mut self.work.created) {
             let def = self.reg.model_def(model)?;
             if def.logged && self.has_row(model, id)? {
@@ -25,13 +27,14 @@ impl Tx<'_> {
             if !self.has_row(model, id)? {
                 continue;
             }
-            let mut changes = Vec::new();
+            let (mut changes, mut fields) = (Vec::new(), Vec::new());
             for (field, old) in before {
                 let def = self.reg.def(field)?;
                 let new = self.ready(def, id)?.value();
                 if new == old {
                     continue;
                 }
+                fields.push(field);
                 let name = def.name.as_str();
                 changes.push(Cmd::Create(if self.keeps_ids(def)? {
                     let target = self.reg.target_of(def)?;
@@ -48,9 +51,10 @@ impl Tx<'_> {
                 let entry =
                     self.add_entry(name, id, "changed", vals! { "change_ids" => changes })?;
                 self.tell_followers(name, id, "log", entry)?;
+                moved.push(Moved { model, id, fields });
             }
         }
-        Ok(())
+        Ok(moved)
     }
 
     pub(super) fn add_entry(&mut self, model: &str, id: i64, kind: &str, vals: Vals) -> Res<i64> {

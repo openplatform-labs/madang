@@ -14,7 +14,7 @@ pub struct LogEntry {
     pub id: i64,
     pub at: Option<DateTime>,
     pub user: String,
-    /// `created`, `changed` or `note`.
+    /// `created`, `changed`, `note` or `rule`, whose body has the name of the rule in its first line.
     pub kind: String,
     pub body: String,
     pub changes: Vec<LogChange>,

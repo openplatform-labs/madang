@@ -1,6 +1,7 @@
 //! Turns the declarations of all modules into a `Registry`, or into a list of everything that is wrong with them.
 
 mod ask;
+mod automations;
 mod checks;
 mod computes;
 mod domains;
@@ -41,6 +42,7 @@ pub(crate) fn build(builder: Builder) -> Res<Registry> {
             offers: builder.offers,
             tallies: builder.tallies,
             joints: builder.joints,
+            automations: builder.automations,
             receivers: builder.receivers,
             secrets: builder.secrets,
             court: builder.court,
@@ -61,6 +63,7 @@ pub(crate) fn build(builder: Builder) -> Res<Registry> {
     linker.link_triggers();
     linker.link_checks();
     linker.check_rules();
+    linker.check_automations();
     linker.report()?;
     Ok(linker.reg)
 }

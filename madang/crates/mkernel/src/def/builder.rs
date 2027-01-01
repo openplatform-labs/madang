@@ -1,4 +1,5 @@
 use super::action::Action;
+use super::automation::Automation;
 use super::field::Field;
 use super::offer::{Arg, Offer};
 use super::receiver::Receiver;
@@ -26,6 +27,7 @@ pub struct Builder {
     pub(crate) offers: BTreeMap<String, Offer>,
     pub(crate) tallies: BTreeMap<String, TallyPlace>,
     pub(crate) joints: Vec<Joint>,
+    pub(crate) automations: Vec<Automation>,
     pub(crate) secrets: BTreeSet<(String, String)>,
     pub(crate) receivers: BTreeMap<String, Receiver>,
     pub(crate) court: Court,
@@ -190,6 +192,24 @@ impl Builder {
         self.extend(model)
             .on_change(&[tally.done.as_str(), tally.all.as_str()], follow)
             .done()
+    }
+
+    /// Lets people write rules for the changes of a model, as records of another one. Both are declared as any other.
+    pub fn automate(&mut self, automation: Automation) -> Res<()> {
+        let mut covered: Vec<String> = Automation::FIELDS.iter().map(|it| it.to_string()).collect();
+        covered.retain(|name| !name.starts_with("problem") && name != "failed_id");
+        let model = self.models.iter().find(|it| it.name == automation.rules);
+        let fields = model.into_iter().flat_map(|it| &it.fields);
+        let own = fields.map(|(name, _)| name);
+        covered.extend(own.filter(|it| it.starts_with("when_")).cloned());
+        let people = automation.people.iter();
+        covered.extend(people.map(|path| Automation::person_field(path)));
+        let check = Batch::Rules(self.automations.len());
+        let rules = self.extend(&automation.rules);
+        rules.spec.constraints.push((covered, check));
+        rules.done()?;
+        self.automations.push(automation);
+        Ok(())
     }
 
     /// Values that a script must never read where it reads more than the user may, since what it does would tell them. The

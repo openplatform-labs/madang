@@ -299,6 +299,8 @@ pub struct Asks {
     pub talks: Vec<String>,
     /// As `job.element: project.task`.
     pub counts: Vec<String>,
+    /// As `project.task: project.automation`.
+    pub automates: Vec<String>,
     /// As `group: group, group`. Whoever gets the first gets the rights of the others too.
     pub groups: Vec<String>,
 }
@@ -329,6 +331,10 @@ impl Asks {
         for (model, counted) in counted(package) {
             asks.counts.push(format!("{model}: {counted}"));
         }
+        for decl in &package.automations {
+            asks.automates
+                .push(format!("{}: {}", decl.model, decl.rules));
+        }
         for (model, fields) in &head.reads {
             asks.reads.push(format!("{model}: {}", fields.join(", ")));
         }
@@ -345,7 +351,7 @@ impl Asks {
     }
 
     /// With the names that they have in the list of a store.
-    pub fn parts(&self) -> [(&'static str, &[String]); 10] {
+    pub fn parts(&self) -> [(&'static str, &[String]); 11] {
         [
             ("uses", self.uses.as_slice()),
             ("reads", self.reads.as_slice()),
@@ -356,11 +362,12 @@ impl Asks {
             ("sends", self.sends.as_slice()),
             ("talks", self.talks.as_slice()),
             ("counts", self.counts.as_slice()),
+            ("automates", self.automates.as_slice()),
             ("groups", self.groups.as_slice()),
         ]
     }
 
-    pub fn places(&mut self) -> [(&'static str, &mut Vec<String>); 10] {
+    pub fn places(&mut self) -> [(&'static str, &mut Vec<String>); 11] {
         [
             ("uses", &mut self.uses),
             ("reads", &mut self.reads),
@@ -371,6 +378,7 @@ impl Asks {
             ("sends", &mut self.sends),
             ("talks", &mut self.talks),
             ("counts", &mut self.counts),
+            ("automates", &mut self.automates),
             ("groups", &mut self.groups),
         ]
     }
@@ -404,6 +412,11 @@ impl Asks {
             ("바깥으로 보냄", &self.sends, ", 받는 사람 "),
             ("바깥과의 대화를 읽음", &self.talks, ", 그룹 "),
             ("진척에 넣을 것을 셈", &self.counts, " ← "),
+            (
+                "바뀌면 사람이 정한 대로 알리거나 할 일을 맡김",
+                &self.automates,
+                ", 정하는 곳 ",
+            ),
         ] {
             for line in lines {
                 found.push(format!("{what}: {}", line.replacen(": ", link, 1)));

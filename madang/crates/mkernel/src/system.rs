@@ -174,7 +174,12 @@ fn register_records(b: &mut Builder) {
 }
 
 fn register_history(b: &mut Builder) {
-    let kinds = [("created", "생성"), ("changed", "변경"), ("note", "메모")];
+    let kinds = [
+        ("created", "생성"),
+        ("changed", "변경"),
+        ("note", "메모"),
+        ("rule", "자동화"),
+    ];
     b.model("mail.log", "이력")
         .field("model", text("모델").required())
         .field("res_id", integer("번호").indexed())

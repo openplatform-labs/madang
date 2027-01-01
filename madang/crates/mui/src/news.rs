@@ -176,6 +176,7 @@ fn words(what: &Told) -> String {
             })
             .collect::<Vec<_>>()
             .join(", "),
+        Told::Rule(name) => format!("자동화 '{}'", line(name)),
         Told::Letter {
             other,
             subject,

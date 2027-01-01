@@ -16,8 +16,9 @@ impl Tx<'_> {
             return Err(error.clone());
         }
         self.settle()?;
-        self.track()?;
-        self.settle()
+        let moved = self.track()?;
+        self.settle()?;
+        self.automate(&moved)
     }
 
     /// The final state of everything that was changed, or `None` if nothing was.

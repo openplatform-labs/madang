@@ -33,6 +33,7 @@ impl Tx<'_> {
             Batch::Function(run) => run(self, ids),
             Batch::Script(no) => self.call_script(no, ids, &Vals::new()).map(|_| ()),
             Batch::Joint(no) => self.call_joint(no, ids),
+            Batch::Rules(no) => self.check_rules_of(no, ids),
         }
     }
 
