@@ -77,6 +77,16 @@ await office.work({
     await getMoney(made.deposit);
   },
 
+  async 'the order leaves the contract to the claims'() {
+    await sales.today();
+    await sales.shot('1b-today');
+    await sales.visit(`form/sale.order/${made.order}`);
+    await sales.reads({invoice_state: '기성으로 청구'});
+    assert.match(await sales.text('body'), /프로젝트의 '기성 청구'에서 만듭니다/);
+    assert.doesNotMatch(await sales.text('body'), /송장 만들기|일부만 청구/);
+    await sales.shot('1c-order');
+  },
+
   async 'the first claim: 55 percent, 41,250,000 to receive'() {
     await openJob();
     await project.press('run_claim');

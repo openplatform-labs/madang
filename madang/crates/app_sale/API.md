@@ -44,7 +44,7 @@ use app_sale::{MODULE, billing, check, demo, deposit, line, order};
 | `book_untaxed`, `book_margin` | 회사 통화, 견적일의 환율. 통계에 쓴다 |
 | `margin`, `margin_percent` | 이익. `MANAGER`만 본다 |
 | `transfer_ids`, `delivery_state`, `has_missing` | 출고. `none` 보낼 것 없음, `waiting` 출고 전, `partial` 일부, `full` 완료. 계획에서 빠진 것이 있음 |
-| `item_ids`, `invoice_state` | 송장 품목. `waiting` 아직 청구할 것이 없음, `due` 청구할 것, `refund` 환불할 것, `done` 청구 완료(더 나갈 것도 없음), `closed` 마감 |
+| `item_ids`, `invoice_state` | 송장 품목. `waiting` 아직 청구할 것이 없음, `due` 청구할 것, `claims` 기성으로 청구(주문에서 청구할 것은 없고 기성으로 청구할 것이 남음), `refund` 환불할 것, `done` 청구 완료(더 나갈 것도 없음), `closed` 마감 |
 | `invoiced_total`, `to_invoice_total` | 취소하지 않은 송장의 합(환불은 뺀다), 지금 청구할 금액 |
 | `deposit_ids`, `deposit_open` | 선급금, 아직 빼지 않은 금액 |
 | `is_locked`, `is_closed` | 품목 잠금, 청구 마감 |
@@ -84,6 +84,7 @@ use app_sale::{MODULE, billing, check, demo, deposit, line, order};
 | `served` | 서비스에서 마친 수량. 행동 `serve`로 적고, 서비스의 `delivered`가 된다 |
 | `invoiced`, `to_invoice` | 취소하지 않은 송장의 수량(초안도 센다, 0보다 작아질 수 없다), 청구할 수량(0보다 작으면 환불할 것). `item_ids`에서 센다 |
 | `invoiced_amount`, `open_amount` | `amount`인 줄의 청구한 금액과 청구할 금액. 단가처럼 세금을 더하기 전이다. 이 줄의 `invoiced`와 `to_invoice`는 언제나 0이다. 다른 줄에서는 이 둘이 0이다 |
+| `is_claimed` | 기성으로 청구하는 줄인지. 여기서는 언제나 거짓이고, 자기 문서로 얼마를 청구할지 정하는 뒤 모듈이 `.compute(&["is_claimed"], ..)`로 셈을 바꾼다(`app_job`) |
 | `expected` | 끝까지 갔을 때 청구하게 될 수량. 돌아온 물건은 다시 보내지 않으므로 뺀다 |
 | `state`, `date`, `confirmed_on`, `ship_date`, `partner_id`(대표 거래처), `user_id`, `team_id`, `category_id`, `company_id` | 주문과 상품의 값(저장). 통계에 쓴다 |
 
@@ -100,13 +101,15 @@ use app_sale::{MODULE, billing, check, demo, deposit, line, order};
 | `billing::charge(order, amount, name) -> Res<i64>` | 세금을 포함한 `amount`만큼 선급금 송장을 만든다. 세금이 다른 품목은 몫을 나눈다 |
 | `billing::most(order) -> Res<Dec>` | 선급금으로 청구할 수 있는 최대 금액 |
 
-`Bill { order, wants: Vec<(줄, 수량)>, deposits }`. 금액으로 청구하는 줄(`line::is_by_amount`)은 수량 자리에 세금을 더하기 전의 금액을 적는다. 모두 `sudo`로 돈다. **부르기 전에 주문을 고칠 권한을 확인한다.**
+`Bill { order, wants: Vec<(줄, 수량)>, deposits, is_claim }`. 금액으로 청구하는 줄(`line::is_by_amount`)은 수량 자리에 세금을 더하기 전의 금액을 적는다. 모두 `sudo`로 돈다. **부르기 전에 주문을 고칠 권한을 확인한다.**
 
 - **한 주문의 송장을 모두 더하면 언제나 `청구한 수량의 값 + 남은 선급금`이고, 다 청구하면 주문의 합계다(돌아온 물건은 뺀다).** 나누어 청구해서 생기는
   끝수는 세금 없는 줄 "끝수 조정"으로 맞춘다. 사람이 송장의 금액을 크게 고쳤으면 그대로 둔다.
 - **금액으로 청구하기**(`invoice_rule`이 `amount`): 송장 줄의 수량은 보지 않고 `수량 × 단가 − 할인`만 센다. 나누어 청구하는 줄은 수량 1에 그 금액이다. 사람이 초안의
   금액을 고쳐도 남은 금액이 그만큼 달라진다. 이 줄은 송장이 있어도 단가를 고칠 수 있다(변경 계약). 줄어서 더 청구한 것이 되면 환불할 것이 되고, 그 환불은 `refund_of`를
   가리키지 않는다. 개수마다 붙는 세금과는 함께 쓰지 못한다.
+- **기성으로 청구하는 줄**(`is_claimed`)은 주문이 스스로 청구하지 않는다. `due`에 없고, `to_invoice_total`과 `오늘`의 "청구할 주문"에도 들지 않으며, `is_claim`이 아닌 `Bill`에 있으면
+  거절한다. 줄의 `open_amount`는 그대로 남은 금액이다. 기성은 환불이 될 수 없으므로, 그런 줄의 남은 금액을 모두 더해 0보다 작으면 주문이 환불한다. 선급금은 주문에서 청구한다.
 - 선급금은 송장이 `order::goal`을 넘게 될 때부터 뺀다. 마지막 송장에서 모두 빠진다. 이것이 `Deposits::AtLast`이고, `AtOnce`(행동의 `takes_deposits`)는 이번 송장에서 되도록 많이 뺀다. `InStep`은 주문에서 청구한 비율만큼씩 뺀다.
 - 선급금 줄은 나누어 환불할 수 없다. 모두 환불하거나 그대로 둔다. 선급금 송장을 취소하거나 환불하면 저절로 줄어든다. 이미 뺀 뒤에 취소했으면 다음 송장에서 다시 청구한다.
 
@@ -133,7 +136,7 @@ use app_sale::{MODULE, billing, check, demo, deposit, line, order};
   포장할 때 이것을 본다.
 - 회사: `quotation_days` 견적 유효 기간.
 
-- 홈(`OWN`에게만): 할 일 `sale.waiting` 답을 기다리는 견적(보낸 지 7일이 지났거나 기한이 3일 안), `sale.due` 청구할 주문(환불할 주문은 빼고). 숫자 `sale.refund` 돌려줄 환불(없으면 안 보인다), `sale.month` 이번 달 주문,
+- 홈(`OWN`에게만): 할 일 `sale.waiting` 답을 기다리는 견적(보낸 지 7일이 지났거나 기한이 3일 안), `sale.due` 청구할 주문(환불할 주문과 기성으로만 청구하는 주문은 빼고). 숫자 `sale.refund` 돌려줄 환불(없으면 안 보인다), `sale.month` 이번 달 주문,
   `sale.open` 진행 중인 견적. 명령 `sale.mine`, `sale.invoice`, `sale.shipping`.
 
 목록: `sale.quote` 견적(처음에 "진행 중"만), `sale.order` 주문(처음에 "진행 중", 곧 더 나갈 것이나 청구할 것이 있는 것만), `sale.order.line` 주문 품목. 보고서: `sale.sales` 판매 분석(기간의 주문을 월, 고객, 상품,

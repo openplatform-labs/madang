@@ -243,6 +243,7 @@ fn a_down_payment_goes_off_in_step_with_the_work() -> Res<()> {
                 order: id,
                 wants: vec![(own, dec(amount))],
                 deposits: billing::Deposits::InStep,
+                is_claim: false,
             };
             let count = tx.count(entry::MODEL, Domain::All)?;
             let told = billing::preview(tx, &one())?;

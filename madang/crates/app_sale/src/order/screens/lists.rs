@@ -86,6 +86,14 @@ fn orders() -> ListView {
         .selected(&["active"])
         .facet(Facet::new("due", "청구할 것", field("invoice_state").eq("due")).group("invoice"))
         .facet(
+            Facet::new(
+                "claims",
+                "기성으로 청구",
+                field("invoice_state").eq("claims"),
+            )
+            .group("invoice"),
+        )
+        .facet(
             Facet::new("refund", "환불할 것", field("invoice_state").eq("refund")).group("invoice"),
         )
         .facet(

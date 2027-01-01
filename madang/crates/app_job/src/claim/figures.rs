@@ -136,6 +136,7 @@ pub(super) fn bill_of(tx: &mut Tx, id: i64) -> Res<Option<Bill>> {
         order,
         wants,
         deposits: Deposits::InStep,
+        is_claim: true,
     }))
 }
 

@@ -276,7 +276,7 @@ fn what_is_not_agreed_to_is_claimed_again() -> Res<()> {
     close(db)
 }
 
-/// Somebody else invoices a part by hand while the claim is being written.
+/// The contract grows while the claim is being written.
 #[test]
 fn a_claim_looks_again_before_it_goes_out() -> Res<()> {
     let mut db = db()?;
@@ -286,15 +286,158 @@ fn a_claim_looks_again_before_it_goes_out() -> Res<()> {
     })?;
     step(&mut db, |tx| {
         let line = tx.links(SALE, order, "line_ids")?[0];
-        let row = vals! { "id" => line, "amount" => 200_000 };
-        let args = vals! { "lines" => vec![Cmd::Create(row)] };
-        tx.run_action(SALE, "invoice_some", &[order], &args)?;
+        tx.set(SOLD, line, "unit_price", dec("1200000"))?;
         assert!(!claim::ask(tx, made)?);
         assert_eq!(
-            read(tx, CLAIM, made, &["before", "claimed"])?,
-            ["200000", "300000"]
+            read(tx, CLAIM, made, &["contract", "claimed"])?,
+            ["1200000", "600000"]
         );
-        assert!(claim::ask(tx, made)?);
+        Ok(())
+    })?;
+    assert!(step(&mut db, |tx| claim::ask(tx, made))?);
+    close(db)
+}
+
+/// What the order says about its invoices, and how much it has to invoice by itself.
+fn standing(tx: &mut Tx, order: i64) -> Res<(String, String)> {
+    let state = tx.text(SALE, order, "invoice_state")?;
+    Ok((state, tx.dec(SALE, order, "to_invoice_total")?.to_string()))
+}
+
+/// Only the claims say how much of such a contract is due, so nobody invoices the rest of it from the order.
+#[test]
+fn a_contract_that_is_claimed_is_not_invoiced_from_the_order() -> Res<()> {
+    let mut db = db()?;
+    let (job, order, line) = step(&mut db, |tx| {
+        let (job, order) = contract(tx, "5", &["1000000"])?;
+        Ok((job, order, tx.links(SALE, order, "line_ids")?[0]))
+    })?;
+    let untouched = |db: &mut Db| -> Res<()> {
+        step(db, |tx| {
+            assert_eq!(
+                standing(tx, order)?,
+                ("claims".to_string(), "0".to_string())
+            );
+            assert!(app_sale::billing::due(tx, order)?.wants.is_empty());
+            Ok(())
+        })?;
+        let row = vals! { "id" => line, "amount" => 1000 };
+        let some = vals! { "lines" => vec![Cmd::Create(row)] };
+        for (action, args) in [("invoice", Vals::new()), ("invoice_some", some)] {
+            let made = step(db, |tx| tx.run_action(SALE, action, &[order], &args));
+            assert!(refusal(made).contains("지금 상태에서"), "{action}");
+        }
+        // Nor by a program that doesn't look at the buttons.
+        let bill = app_sale::billing::Bill {
+            order,
+            wants: vec![(line, dec("1000"))],
+            deposits: app_sale::billing::Deposits::AtLast,
+            is_claim: false,
+        };
+        let made = step(db, |tx| app_sale::billing::create(tx, &[bill]));
+        assert!(refusal(made).contains("기성으로 청구"));
+        Ok(())
+    };
+    untouched(&mut db)?;
+    step(&mut db, |tx| advance(tx, order, 20))?;
+    untouched(&mut db)?;
+    step(&mut db, |tx| turn(tx, job, order, &["55"]))?;
+    untouched(&mut db)?;
+    step(&mut db, |tx| {
+        turn(tx, job, order, &["100"])?;
+        assert_eq!(standing(tx, order)?, ("done".to_string(), "0".to_string()));
+        assert_eq!(tx.dec(SALE, order, "deposit_open")?, Dec::ZERO);
+        Ok(())
+    })?;
+    close(db)
+}
+
+/// An order may have other lines beside. Those are invoiced from it as ever, without the contract.
+#[test]
+fn what_is_not_claimed_is_still_invoiced_from_the_order() -> Res<()> {
+    let mut db = db()?;
+    step(&mut db, |tx| {
+        let (job, order) = contract(tx, "0", &["1000000"])?;
+        let advice = service(tx, "교육")?;
+        let vals = vals! {
+            "order_id" => order, "product_id" => advice, "quantity" => 2,
+            "unit_price" => 50_000, "invoice_rule" => "ordered",
+        };
+        let other = tx.create(SOLD, vals)?;
+        assert_eq!(
+            standing(tx, order)?,
+            ("due".to_string(), "110000".to_string())
+        );
+        tx.run_action(SALE, "invoice", &[order], &Vals::new())?;
+        assert_eq!(tx.dec(SOLD, other, "invoiced")?, dec("2"));
+        assert_eq!(tx.dec(SALE, order, "invoiced_total")?, dec("110000"));
+        assert_eq!(standing(tx, order)?.0, "claims");
+        turn(tx, job, order, &["100"])?;
+        assert_eq!(standing(tx, order)?.0, "done");
+        // The same kind of line without a project is nobody's claim.
+        let vals = vals! {
+            "order_id" => order, "product_id" => advice, "quantity" => 1,
+            "unit_price" => 70_000, "invoice_rule" => "amount",
+        };
+        let free = tx.create(SOLD, vals)?;
+        assert_eq!(
+            standing(tx, order)?,
+            ("due".to_string(), "77000".to_string())
+        );
+        // It becomes one with the element.
+        let element = part(tx, job, "추가")?;
+        tx.set(SOLD, free, OF, element)?;
+        assert_eq!(standing(tx, order)?.0, "claims");
+        tx.set(SOLD, free, OF, None::<i64>)?;
+        assert_eq!(standing(tx, order)?.0, "due");
+        Ok(())
+    })?;
+    close(db)
+}
+
+/// A line that lowers the price is below zero from the start, and that is no refund. Only if the claims have nothing to
+/// ask for any more, the order gives back what was claimed too much.
+#[test]
+fn what_was_claimed_too_much_goes_back_from_the_order() -> Res<()> {
+    let mut db = db()?;
+    let (order, line) = step(&mut db, |tx| {
+        let (job, order) = contract(tx, "0", &["1000000"])?;
+        let cheaper = contract_for(tx, job, &["1000000", "-100000"])?;
+        let claims = ("claims".to_string(), "0".to_string());
+        assert_eq!(standing(tx, cheaper)?, claims);
+        turn(tx, job, order, &["60"])?;
+        assert_eq!(standing(tx, order)?, claims);
+        Ok((order, tx.links(SALE, order, "line_ids")?[0]))
+    })?;
+    step(&mut db, |tx| {
+        tx.set(SOLD, line, "unit_price", dec("500000"))?;
+        assert_eq!(
+            standing(tx, order)?,
+            ("refund".to_string(), "-110000".to_string())
+        );
+        tx.run_action(SALE, "invoice", &[order], &Vals::new())?;
+        assert_eq!(tx.dec(SALE, order, "invoiced_total")?, dec("550000"));
+        assert_eq!(standing(tx, order)?.0, "done");
+        Ok(())
+    })?;
+    // Here the next turn is large enough to bear it.
+    let (job, order, line) = step(&mut db, |tx| {
+        let job = tx.find(JOB, Domain::All)?.unwrap();
+        let order = contract_for(tx, job, &["1000000", "1000000"])?;
+        turn(tx, job, order, &["60", "60"])?;
+        let line = tx.links(SALE, order, "line_ids")?[0];
+        tx.set(SOLD, line, "unit_price", dec("500000"))?;
+        assert_eq!(
+            standing(tx, order)?,
+            ("claims".to_string(), "0".to_string())
+        );
+        Ok((job, order, line))
+    })?;
+    step(&mut db, |tx| {
+        let (made, _) = turn(tx, job, order, &["100", "100"])?;
+        assert_eq!(read(tx, CLAIM, made, &["claimed"])?, ["300000"]);
+        assert_eq!(tx.dec(SOLD, line, "open_amount")?, Dec::ZERO);
+        assert_eq!(standing(tx, order)?.0, "done");
         Ok(())
     })?;
     close(db)

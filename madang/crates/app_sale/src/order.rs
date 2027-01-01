@@ -52,9 +52,10 @@ const DELIVERY: [(&str, &str); 4] = [
 ];
 
 /// What there is to do for the invoices.
-const INVOICING: [(&str, &str); 5] = [
+const INVOICING: [(&str, &str); 6] = [
     ("waiting", "청구 전"),
     ("due", "청구할 것"),
+    ("claims", "기성으로 청구"),
     ("refund", "환불할 것"),
     ("done", "청구 완료"),
     ("closed", "청구 마감"),

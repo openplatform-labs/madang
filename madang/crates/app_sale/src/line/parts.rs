@@ -8,6 +8,7 @@ use app_base::currency;
 use mbase::{Dec, Res};
 use mcalc::tax::{Line, counts_pieces, price_of};
 use mkernel::*;
+use std::collections::BTreeSet;
 
 pub(crate) const BY_AMOUNT: &str = "amount";
 
@@ -15,6 +16,17 @@ pub(crate) const BY_AMOUNT: &str = "amount";
 /// invoiced, and `open_amount` how much can still be.
 pub fn is_by_amount(tx: &mut Tx, id: i64) -> Res<bool> {
     Ok(tx.text(MODEL, id, "invoice_rule")? == BY_AMOUNT)
+}
+
+/// Whether documents of a later module say how much of the line is due, as the claims of a project do. That module
+/// replaces `nobody_claims`. The order invoices nothing of such a line by itself.
+pub(crate) const CLAIMED: &str = "is_claimed";
+
+fn nobody_claims(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    for id in ids {
+        tx.assign(MODEL, *id, CLAIMED, false)?;
+    }
+    Ok(())
 }
 
 /// How far a line is invoiced: in quantities, or in money if it is invoiced by its amount.
@@ -42,6 +54,24 @@ pub(crate) fn got(tx: &mut Tx, id: i64) -> Res<Got> {
             tx.dec(MODEL, id, "expected")?
         },
     })
+}
+
+/// The lines of an order that are left to the claims: those that are claimed and not settled. A claim can't become a
+/// refund, so if all of them together are below zero, none is left to it, and the order gives the money back.
+pub(crate) fn left_to_claims(tx: &mut Tx, order: i64) -> Res<BTreeSet<i64>> {
+    let mut found = BTreeSet::new();
+    let mut sum = Dec::ZERO;
+    for id in order::items(tx, order)? {
+        let open = tx.dec(MODEL, id, "open_amount")?;
+        if tx.flag(MODEL, id, CLAIMED)? && !open.is_zero() {
+            sum = sum.add(open)?;
+            found.insert(id);
+        }
+    }
+    if sum.is_negative() {
+        found.clear();
+    }
+    Ok(found)
 }
 
 /// The smallest amount in the currency of the record.
@@ -76,6 +106,13 @@ pub(crate) fn said(tx: &mut Tx, item: i64) -> Res<Dec> {
 pub(super) fn register(b: &mut Builder) -> Res<()> {
     let amount = |label: &str| money(label, "currency_id").stored();
     b.extend(MODEL)
+        .field(
+            CLAIMED,
+            boolean("기성으로 청구")
+                .stored()
+                .help("한 만큼을 차수마다 인정받아 청구하는 품목입니다. 주문에서 바로 송장을 만들지 않습니다."),
+        )
+        .compute(&[CLAIMED], nobody_claims, &["invoice_rule"])
         .field(
             "invoiced_amount",
             amount("청구한 금액").help(

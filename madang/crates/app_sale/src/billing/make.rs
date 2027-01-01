@@ -29,14 +29,18 @@ pub struct Bill {
     /// than nothing is refunded.
     pub wants: Vec<(i64, Dec)>,
     pub deposits: Deposits,
+    /// It comes from a claim, which alone may ask for lines that are claimed.
+    pub is_claim: bool,
 }
 
-/// All that can be invoiced of an order by the rules of its lines, and what has to be refunded.
+/// All that can be invoiced of an order by the rules of its lines, and what has to be refunded. What is claimed is not
+/// among it.
 pub fn due(tx: &mut Tx, order: i64) -> Res<Bill> {
     let mut wants = Vec::new();
+    let claimed = line::left_to_claims(tx, order)?;
     for id in order::items(tx, order)? {
         let open = line::got(tx, id)?.open;
-        if !open.is_zero() {
+        if !open.is_zero() && !claimed.contains(&id) {
             wants.push((id, open));
         }
     }
@@ -44,6 +48,7 @@ pub fn due(tx: &mut Tx, order: i64) -> Res<Bill> {
         order,
         wants,
         deposits: Deposits::AtLast,
+        is_claim: false,
     })
 }
 
@@ -139,11 +144,22 @@ fn check(tx: &mut Tx, bill: &Bill) -> Res<()> {
             "{name}은(는) 청구를 마감했습니다. 마감을 먼저 푸십시오."
         )));
     }
+    let claimed = if bill.is_claim {
+        BTreeSet::new()
+    } else {
+        line::left_to_claims(tx, bill.order)?
+    };
     for (id, quantity) in &bill.wants {
         if tx.link(line::MODEL, *id, "order_id")? != Some(bill.order) {
             return Err(refuse("다른 주문의 품목입니다."));
         }
         let open = line::got(tx, *id)?.open;
+        if claimed.contains(id) {
+            return Err(Error::Invalid(format!(
+                "'{}'은(는) 기성으로 청구하는 품목입니다. 주문이 아니라 '기성 청구'에서 청구하십시오.",
+                share::title(tx, *id)?
+            )));
+        }
         if line::is_by_amount(tx, *id)? {
             let step = order::rounding(tx, bill.order)?.map_or(Dec::ONE, |(_, step)| step);
             if quantity.round_step(step, Round::HalfUp)? != *quantity {

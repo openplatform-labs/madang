@@ -50,6 +50,7 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
         .field(OF, element().no_copy())
         .on_create(sale_added)
         .on_change(&[OF], sale_changed)
+        .compute(&["is_claimed"], is_claimed, &[OF, "invoice_rule"])
         .done()?;
     b.extend(order::MODEL)
         .on_change(&["state"], purchase_confirmed)
@@ -114,6 +115,16 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
         .on_change(&["entry_id"], value_booked)
         .done()?;
     element::register_sides(b)
+}
+
+/// What `claim` makes the lines of its turns of. Until then `app_sale` says that nobody claims anything.
+fn is_claimed(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    for id in ids {
+        let is_claimed =
+            tx.link(SALE_LINE, *id, OF)?.is_some() && app_sale::line::is_by_amount(tx, *id)?;
+        tx.assign(SALE_LINE, *id, "is_claimed", is_claimed)?;
+    }
+    Ok(())
 }
 
 /// The lines of documents of the projects that the user is in charge of.

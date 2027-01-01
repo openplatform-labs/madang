@@ -362,7 +362,18 @@ fn documents(s: &mut Screens) {
         })
     });
     s.change_form(app_sale::order::MODEL, |form| {
-        form.change_lines("line_ids", |lines| {
+        form.warning(
+            Tone::Info,
+            "기성으로 청구하는 품목이 있습니다. 그 송장은 주문이 아니라 프로젝트의 '기성 청구'에서 만듭니다.",
+            field("invoice_state").is_in(["due", "claims"]).and(
+                field("line_ids").any(
+                    field("is_claimed")
+                        .eq(true)
+                        .and(field("open_amount").ne(0)),
+                ),
+            ),
+        )
+        .change_lines("line_ids", |lines| {
             lines
                 .after("name")
                 .column(LineField::new(OF).internal().when(works_so()))

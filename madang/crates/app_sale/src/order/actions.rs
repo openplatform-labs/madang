@@ -36,10 +36,9 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
             Action::new("invoice_some", "일부만 청구", invoice_some)
                 .visible_when(is_open().and(field("invoice_state").eq("due"))),
         )
-        .action(
-            Action::new("deposit", "선급금 청구", deposit)
-                .visible_when(is_open().and(field("invoice_state").is_in(["waiting", "due"]))),
-        )
+        .action(Action::new("deposit", "선급금 청구", deposit).visible_when(
+            is_open().and(field("invoice_state").is_in(["waiting", "due", "claims"])),
+        ))
         .action(
             Action::new("replan", "출고 다시 계획", replan)
                 .visible_when(is_order().and(field("has_missing").eq(true))),
@@ -207,6 +206,7 @@ fn invoice_some(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
         } else {
             Deposits::AtLast
         },
+        is_claim: false,
     };
     let made = billing::create(tx, &[bill])?;
     shown(tx, &made)

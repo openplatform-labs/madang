@@ -142,6 +142,7 @@ pub(super) fn register(b: &mut Builder) -> Res<()> {
                 "line_ids.invoice_rule",
                 "line_ids.invoiced_amount",
                 "line_ids.open_amount",
+                "line_ids.is_claimed",
                 "line_ids.total",
             ],
             &[
@@ -393,6 +394,7 @@ fn invoicing(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         }
         let (mut now, mut after) = (BTreeMap::new(), BTreeMap::new());
         let (mut is_due, mut is_over, mut is_complete) = (false, false, true);
+        let claimed = line::left_to_claims(tx, *id)?;
         let mut has_items = false;
         for line in items(tx, *id)? {
             let line::Got {
@@ -400,11 +402,15 @@ fn invoicing(tx: &mut Tx, ids: &[i64]) -> Res<()> {
                 open: more,
                 whole,
             } = line::got(tx, line)?;
+            now.insert(line, invoiced);
+            if claimed.contains(&line) {
+                after.insert(line, invoiced);
+                continue;
+            }
             is_due |= more.is_positive();
             is_over |= more.is_negative();
             is_complete &= invoiced >= whole;
             has_items |= tx.dec(line::MODEL, line, "quantity")?.is_positive();
-            now.insert(line, invoiced);
             after.insert(line, invoiced.add(more)?);
         }
         let open = tx.dec(MODEL, *id, "deposit_open")?;
@@ -412,8 +418,10 @@ fn invoicing(tx: &mut Tx, ids: &[i64]) -> Res<()> {
             "closed"
         } else if is_due || open.is_negative() {
             "due"
-        } else if is_over || (is_complete && open.is_positive()) {
+        } else if is_over || (claimed.is_empty() && is_complete && open.is_positive()) {
             "refund"
+        } else if !claimed.is_empty() {
+            "claims"
         } else if is_complete && has_items {
             "done"
         } else {

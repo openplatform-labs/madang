@@ -159,3 +159,55 @@ fn the_chief_claims_on_the_screen() -> Res<()> {
     }
     Ok(())
 }
+
+/// Whoever sells has the contract in sight, but not among the orders to invoice: its invoices come from the claims.
+#[test]
+fn a_claimed_contract_is_no_order_to_invoice() -> Res<()> {
+    let app = open(&MODULES)?;
+    let seller = user(&app, "seller", &[app_crm::OWN])?;
+    let (claimed, free) = app.run(&Ctx::system(), |tx| {
+        let job = job(tx, "포장 설비")?;
+        let element = part(tx, job, "제작")?;
+        let customer = vendor(tx, "모의고객")?;
+        let work = service(tx, "설치")?;
+        let mut made = Vec::new();
+        for element in [Some(element), None] {
+            let row = vals! {
+                "product_id" => work, "quantity" => 1, "unit_price" => 1_000_000,
+                "invoice_rule" => "amount", app_job::OF => element,
+            };
+            let vals = vals! {
+                "partner_id" => customer, "user_id" => seller, "line_ids" => vec![Cmd::Create(row)],
+            };
+            let order = tx.create("sale.order", vals)?;
+            app_sale::order::confirm(tx, order)?;
+            made.push(order);
+        }
+        Ok((made[0], made[1]))
+    })?;
+    let mut seller = Browser::of(&app, seller)?;
+    seller.visit("home")?;
+    let work = seller.data("main", "/queues/sale.due/items");
+    let waiting: Vec<&str> = work
+        .as_arr()
+        .unwrap_or(&[])
+        .iter()
+        .filter_map(|it| it.get("id")?.as_str())
+        .collect();
+    assert_eq!(waiting, [free.to_string().as_str()]);
+    for (order, has_button) in [(claimed, false), (free, true)] {
+        seller.visit(&format!("form/sale.order/{order}"))?;
+        for button in ["run_invoice", "run_invoice_some"] {
+            let found = format!("{:?}", seller.component("main", "header"));
+            assert_eq!(
+                found.contains(&format!("\"{button}\"")),
+                has_button,
+                "{order} {button}: {found}"
+            );
+        }
+        let told = seller.component("main", "warning");
+        let told = told.is_some_and(|told| told.to_string().contains("'기성 청구'에서"));
+        assert_eq!(told, !has_button);
+    }
+    Ok(())
+}

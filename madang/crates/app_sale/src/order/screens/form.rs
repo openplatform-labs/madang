@@ -5,7 +5,7 @@ use mui::*;
 
 /// What is worth a word in the header. Before, there is nothing to tell.
 const MOVING: [&str; 2] = ["partial", "full"];
-const BILLING: [&str; 3] = ["due", "refund", "done"];
+const BILLING: [&str; 4] = ["due", "claims", "refund", "done"];
 
 /// The steps behind an order. A chance has them too, with a longer way to the documents.
 pub(crate) fn delivered(path: &str) -> Step {
