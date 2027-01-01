@@ -29,6 +29,8 @@ mod market;
 #[cfg(test)]
 mod outside;
 #[cfg(test)]
+mod related;
+#[cfg(test)]
 mod rules;
 mod shop;
 #[cfg(test)]

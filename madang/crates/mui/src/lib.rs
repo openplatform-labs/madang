@@ -37,6 +37,6 @@ pub use app::{App, Channels, Module, Rules, declare, declare_models, declare_scr
 pub use views::{
     Amount, AskedRow, BoardView, Button, CalendarView, ChartView, Column, Command, DialogView,
     Elsewhere, Facet, FormView, GanttView, Item, LineField, Lines, ListView, Moves, Param,
-    ParamKind, Queue, Report, ReportCell, ReportChart, ReportColumn, ReportRow, ReportView,
-    Screens, Section, Shortcut, Shortcuts, Stat, StatValue, Step, Totals, Views,
+    ParamKind, Queue, Related, Report, ReportCell, ReportChart, ReportColumn, ReportRow,
+    ReportView, Screens, Section, Shortcut, Shortcuts, Stat, StatValue, Step, Totals, Views,
 };

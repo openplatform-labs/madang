@@ -27,8 +27,8 @@ pub use list::{
 };
 pub use message::{CATALOG, Message};
 pub use page::{
-    AppShell, Badge, Drafts, Field, FlowStrip, Followers, LoginCard, Notice, PageHeader, Section,
-    Split, StageTrack, Timeline, Todos,
+    AppShell, Badge, Drafts, Field, FlowStrip, Followers, LoginCard, Notice, PageHeader,
+    RelatedLine, Section, Split, StageTrack, Timeline, Todos,
 };
 pub use pointer::{assign, token};
 pub use props::{Component, Props};
@@ -36,8 +36,8 @@ pub use shape::{
     BadgeValue, BoardCard, BoardColumn, CalendarData, CalendarItem, Cell, Change, ChartCategory,
     ChartData, ChartSeries, CommandHit, Crumb, DraftEntry, Facet, Fact, FlowDoc, FlowStep,
     GanttData, GanttRow, Line, LineCell, LineColumn, RailEntry, RailGroup, RailItem, RailLeaf,
-    RecordHit, Ref, SelectOption, ShellNotice, Stage, TableColumn, TableGroup, TableRow,
-    TimelineEntry, TodoEntry, TotalRow, WorkAction, WorkItem,
+    RecordHit, Ref, RelatedItem, SelectOption, ShellNotice, Stage, TableColumn, TableGroup,
+    TableRow, TimelineEntry, TodoEntry, TotalRow, WorkAction, WorkItem,
 };
 pub use ui::{Id, Surface, Ui};
 pub use value::{At, Flag, Named, Number, Text, Wire};

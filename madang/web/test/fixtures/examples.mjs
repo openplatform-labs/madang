@@ -59,6 +59,9 @@ export const EXAMPLES = {
     ],
   }),
 
+  RelatedLine: main([{id: 'root', component: 'RelatedLine', items: at('/related'), onOpen: {event: {name: 'related.open', context: {here: 'form/res.partner/1'}}}}], {
+    related: [{id: 'orders', label: '주문', count: 12}, {id: 'purchases', label: '발주', count: 3}, {id: 'sale_invoices', label: '매출 송장', count: 1204}],
+  }),
   FlowStrip: main([{id: 'root', component: 'FlowStrip', '@accessibility': {label: '문서 흐름'}, steps: at('/flow')}], {
     flow: [
       {id: 'lead', label: '기회', status: 'done', docs: [

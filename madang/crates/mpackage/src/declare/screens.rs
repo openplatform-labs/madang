@@ -11,7 +11,8 @@ use crate::read::{
 };
 use mkernel::Registry;
 use mui::{
-    DialogSize, DialogView, Facet, FormView, Lines, ListView, Param, Screens, Section, Step, Tone,
+    DialogSize, DialogView, Facet, FormView, Lines, ListView, Param, Related, Screens, Section,
+    Step, Tone,
 };
 
 const STAGES: [&str; 6] = ["crm", "sale", "purchase", "stock", "account", "base"];
@@ -223,7 +224,8 @@ impl Maker<'_> {
                 let mut view = view;
                 for part in &decl.parts {
                     // Switched off, only the way to its documents stays.
-                    if !self.package.is_off || matches!(part.what, InForm::Step(..)) {
+                    let leads = matches!(part.what, InForm::Step(..) | InForm::Related { .. });
+                    if !self.package.is_off || leads {
                         view = self.in_form(view, &decl.model, part, faults);
                     }
                 }
@@ -311,6 +313,26 @@ impl Maker<'_> {
                     faults.add(line, &format!("{path}: 문서로 가지 않습니다."));
                 }
                 view.step(Step::new(name, title, path))
+            }
+            InForm::Related {
+                name,
+                title,
+                model: other,
+                path,
+                when,
+            } => {
+                let end = self.checker(Mode::User).walk(line, other, path, true);
+                if let Some(end) = faults.keep(end)
+                    && !matches!(&end, Sort::Link(to) | Sort::Links(to) if to == model)
+                {
+                    faults.add(line, &format!("{path}: {model}(으)로 가지 않습니다."));
+                }
+                // Whoever may not see a field in it doesn't see the number either: `form/related.rs`.
+                let test = self.checker(Mode::User).domain(when.as_ref(), other);
+                match faults.keep(test) {
+                    Some(when) => view.related(Related::new(name, title, other, path).when(when)),
+                    None => view,
+                }
             }
             InForm::Warning(text, test) => {
                 match faults.keep(self.checker(Mode::Full).domain(Some(test), model)) {

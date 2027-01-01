@@ -1,7 +1,7 @@
 //! The elements: when they are worked on, how far they are, and who has to say it.
 
 use super::STAGE;
-use crate::{OWNER, USER, element, job, progress};
+use crate::{OWNER, USER, element, job, progress, time};
 use mbase::Res;
 use mkernel::{Domain, Tx, field, me};
 use mui::*;
@@ -101,6 +101,13 @@ fn form(s: &mut Screens) {
             .facts(&["job_id", "number", "kind_id"])
             .fact_when("percent", is_leaf())
             .next("measure")
+            .related(Related::new(
+                "purchases",
+                "발주",
+                app_purchase::order::MODEL,
+                "line_ids.job_element_id",
+            ))
+            .related(Related::new("hours", "투입 시간", time::MODEL, "element_id"))
             .warning(
                 Tone::Bad,
                 "끝날 날이 지났는데 진척이 100%가 아닙니다. 뒤의 작업은 오늘 끝나는 것으로 보고 밀었습니다.",

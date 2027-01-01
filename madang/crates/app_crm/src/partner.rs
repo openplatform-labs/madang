@@ -35,14 +35,16 @@ fn keep_used(tx: &mut Tx, ids: &[i64]) -> Res<()> {
 
 pub(crate) fn screens(s: &mut Screens) {
     s.change_form(MODEL, |form| {
-        form.after("child_ids").lines(
-            Lines::new("lead_ids", "기회")
-                .columns(&["name", "column_id", "expected_revenue"])
-                .columns(&["next_text", "user_id"])
-                .readonly()
-                .when(may_buy())
-                .groups(&[OWN])
-                .empty("기회가 없습니다. 회사의 기회는 대표 거래처에 모입니다."),
-        )
+        form.after("child_ids")
+            .lines(
+                Lines::new("lead_ids", "기회")
+                    .columns(&["name", "column_id", "expected_revenue"])
+                    .columns(&["next_text", "user_id"])
+                    .readonly()
+                    .when(may_buy())
+                    .groups(&[OWN])
+                    .empty("기회가 없습니다. 회사의 기회는 대표 거래처에 모입니다."),
+            )
+            .related(Related::new("leads", "기회", lead::MODEL, "commercial_id"))
     });
 }

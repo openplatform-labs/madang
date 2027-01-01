@@ -62,6 +62,7 @@ shapes! {
         /// Not on the usual way, such as "취소". Shown only while it is the current one.
         off: bool = "off"
     }
+    RelatedItem { id: String = "id", label: String = "label", count: usize = "count"; }
     FlowStep {
         id: String = "id", label: String = "label", status: StepStatus = "status", docs: Vec<FlowDoc> = "docs";
         hint: String = "hint"

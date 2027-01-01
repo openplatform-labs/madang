@@ -55,12 +55,6 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
                 .groups(&[READER]),
         )
         .on_change(&["parent_id"], keep_top)
-        .action(
-            Action::new("show_open", "미결 내역", show_open)
-                .visible_when(field("parent_id").is_empty())
-                .read_only()
-                .groups(&[READER]),
-        )
         .permit(MANAGER, "ru", Domain::All)
         .done()
 }
@@ -83,6 +77,21 @@ pub(crate) fn screens(s: &mut Screens) {
                 terms.item(Item::new(path).when(side))
             })
         })
+        .related(
+            Related::new("sale_invoices", "매출 송장", entry::MODEL, "partner_id")
+                .list("account.sale"),
+        )
+        .related(
+            Related::new("bills", "매입 청구서", entry::MODEL, "partner_id")
+                .list("account.purchase"),
+        )
+        .related(
+            Related::new("open", "미결", entry::LINE, "partner_id").when(
+                field("is_open")
+                    .eq(true)
+                    .and(field("account_type").is_in([account::RECEIVABLE, account::PAYABLE])),
+            ),
+        )
     });
 }
 
@@ -147,19 +156,4 @@ fn keep_top(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         ));
     }
     Ok(())
-}
-
-fn show_open(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
-    let [id] = ids else {
-        return Err(refuse("한 거래처씩 열어 주십시오."));
-    };
-    let types = [account::RECEIVABLE, account::PAYABLE];
-    Ok(Outcome::OpenList {
-        model: entry::LINE.to_string(),
-        domain: field("is_open")
-            .eq(true)
-            .and(field("account_type").is_in(types))
-            .and(field("partner_id").eq(*id)),
-        title: format!("{} 미결 내역", tx.label(MODEL, *id)?),
-    })
 }

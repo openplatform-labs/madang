@@ -77,8 +77,8 @@ use app_purchase::order::steps;
 |---|---|
 | `res.company` | `purchase_limit` 발주 승인 한도. 이 금액을 넘으면 승인이 필요하고 0이면 필요 없다 |
 | `product.template` | `purchase_basis` 매입 청구 기준: `received`(기본), `ordered`, `amount`(서비스만). 서비스는 `amount`가 아니면 언제나 주문한 만큼이다 |
-| `product.product` | `purchase_line_ids`, 행동 `show_purchases` |
-| `res.partner` | `purchase_currency_id` 매입 통화, `purchase_ids`, `open_purchases`(진행 중인 금액), 행동 `show_purchases`. 발주하면 `is_vendor`가 켜진다 |
+| `product.product` | `purchase_line_ids`, 관련 문서 줄의 `purchases` |
+| `res.partner` | `purchase_currency_id` 매입 통화, `purchase_ids`, `open_purchases`(진행 중인 금액), 관련 문서 줄의 `purchases`. 발주하면 `is_vendor`가 켜진다 |
 | `stock.transfer`, `stock.move` | `purchase_id`, `purchase_line_id`(`receipt::LINK`) |
 | `stock.reorder` | `planned`를 채운다. `vendor_id`, 행동 `order`(규칙을 읽을 수 있는 구매 담당이면 된다) |
 | `account.move` | `purchase_id`(첫 발주), `purchase_gaps`(발주와 다른 점, 글), `gap_bill_id`, `gap_entry_ids`, 행동 `take_orders` |

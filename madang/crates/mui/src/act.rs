@@ -70,6 +70,8 @@ pub enum What {
         id: i64,
         how: Close,
     },
+    /// One of the line of what belongs to the record, by its name.
+    Related(String),
     /// Begins or ends to follow the document.
     Follow(bool),
     SeeNews(i64),
@@ -231,6 +233,11 @@ pub fn change(here: &Place, field: &str) -> Event {
 /// `field` for the cell.
 pub fn change_lines(here: &Place, field: &str) -> Event {
     event(ActionName::FormChange, here).with("lines", &field.to_string())
+}
+
+/// For `RelatedLine`, which adds the id.
+pub fn related(here: &Place) -> Event {
+    event(ActionName::RelatedOpen, here)
 }
 
 /// For a button on a form, and for `StageTrack`, which adds the value.
@@ -435,6 +442,7 @@ impl Act {
                     _ => return Err(malformed()),
                 },
             },
+            ActionName::RelatedOpen => What::Related(text(context, "id")),
             ActionName::FollowSet => What::Follow(
                 context
                     .get("on")

@@ -1,6 +1,6 @@
 //! What a vendor is to us: the currency of its orders, and the orders themselves.
 
-use crate::{USER, order, refuse};
+use crate::{USER, order};
 use app_base::partner::MODEL;
 use app_base::{currency, vendor};
 use mbase::{Dec, Res};
@@ -20,16 +20,6 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
             money("진행 중인 발주", "book_currency_id")
                 .compute(open_purchases, &["book_currency_id"])
                 .groups(&[USER]),
-        )
-        .action(
-            Action::new("show_purchases", "발주 내역", show_purchases)
-                .visible_when(
-                    field("is_vendor")
-                        .eq(true)
-                        .and(field("parent_id").is_empty()),
-                )
-                .groups(&[USER])
-                .read_only(),
         )
         .done()
 }
@@ -67,15 +57,4 @@ fn open_purchases(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         tx.assign(MODEL, *id, "open_purchases", sum)?;
     }
     Ok(())
-}
-
-fn show_purchases(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
-    let [id] = ids else {
-        return Err(refuse("한 공급처씩 열어 주십시오."));
-    };
-    Ok(Outcome::OpenList {
-        model: order::MODEL.to_string(),
-        domain: field("partner_id").eq(*id),
-        title: format!("{} 발주", tx.label(MODEL, *id)?),
-    })
 }

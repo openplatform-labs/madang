@@ -2195,6 +2195,16 @@ fn ten_thousand_tasks_with_all_that_may_be_added() -> Res<()> {
     println!("값 20만 건 적기: {} ms", now_millis().saturating_sub(begun));
     let first = extras[0];
     took("목록(열 20개)", &mut ga, &table)?;
+    for (what, place) in [
+        (
+            "프로젝트(관련 문서 줄)",
+            format!("form/{PROJECT}/{}", projects[0]),
+        ),
+        ("작업(관련 문서 줄)", format!("form/{TASK}/{}", tasks[0])),
+    ] {
+        took(what, &mut ga, &place)?;
+        println!("  {}", ga.data("main", "/related"));
+    }
     for (what, more) in [
         (
             "고르기 하나로 거름",

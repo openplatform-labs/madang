@@ -270,6 +270,26 @@ const checks = {
     });
   },
 
+  async 'a line below the head says how much belongs to it, and leads there'() {
+    const line = person => person.page.js(`Object.fromEntries([...document.querySelectorAll('madang-related button')].map(e => [e.dataset.related, e.querySelector('strong').textContent]))`);
+    await as('project', async person => {
+      await person.visit('home');
+      const begun = Date.now();
+      await person.visit(docs.project);
+      await person.shows('madang-related button');
+      console.log(`     the project: ${Date.now() - begun} ms`);
+      assert.deepEqual(await line(person), {tasks: MANY.toLocaleString('ko-KR')});
+      await person.shot('related', {full: false});
+      await person.click('[data-related="tasks"]');
+      await person.page.wait(`document.getElementById('main').dataset.location.startsWith('list/${TASK}')`);
+      await person.settled();
+      assert.match(await person.text('#main'), /공장 이전 작업/);
+      assert.match(await person.text('#main'), /1,?000/);
+      await person.visit(docs.own);
+      assert.deepEqual(await line(person), {}, 'what there is none of is left out');
+    });
+  },
+
   async 'nobody drags what is not theirs'() {
     const before = await look();
     await as('looker', async person => {

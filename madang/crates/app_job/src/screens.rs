@@ -89,6 +89,42 @@ fn jobs(s: &mut Screens) {
                 "예상 완료 원가가 계약보다 큽니다. 이대로 끝나면 손해입니다.",
                 field("total_id.profit").lt(0),
             )
+            .related(Related::new(
+                "work",
+                "작업",
+                crate::element::MODEL,
+                "job_id",
+            ))
+            .related(Related::new(
+                "budgets",
+                "실행예산",
+                crate::budget::MODEL,
+                "job_id",
+            ))
+            .related(Related::new(
+                "sales",
+                "판매 주문",
+                app_sale::order::MODEL,
+                "line_ids.job_element_id.job_id",
+            ))
+            .related(Related::new(
+                "purchases",
+                "발주",
+                order::MODEL,
+                "line_ids.job_element_id.job_id",
+            ))
+            .related(Related::new(
+                "claims",
+                "기성 청구",
+                crate::claim::MODEL,
+                "job_id",
+            ))
+            .related(Related::new(
+                "hours",
+                "투입 시간",
+                crate::time::MODEL,
+                "element_id.job_id",
+            ))
             .step(Step::this("job", "프로젝트"))
             .step(Step::new(
                 "sale",
@@ -310,6 +346,14 @@ fn documents(s: &mut Screens) {
     let of_order = field(bill::LINK)
         .is_set()
         .or(field("sale_line_id").is_set());
+    s.change_form(app_base::partner::MODEL, |form| {
+        form.related(Related::new(
+            "jobs",
+            "수주 프로젝트",
+            job::MODEL,
+            "partner_id",
+        ))
+    });
     s.change_form(order::MODEL, |form| {
         form.change_lines("line_ids", |lines| {
             lines

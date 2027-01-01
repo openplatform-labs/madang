@@ -30,6 +30,8 @@ pub struct FormView {
     pub steps: Vec<Step>,
     /// Shows the flow of the record behind the first of these paths that leads somewhere, instead of its own.
     pub flow_of: Vec<String>,
+    /// The line below the head. See `Related`.
+    pub related: Vec<Related>,
     /// While this holds, nothing can be edited.
     pub locked_when: Domain,
     /// While this holds, to edit comes before every action. See `edit_first_when`.
@@ -143,6 +145,20 @@ pub struct TotalsRow {
     pub when: Domain,
 }
 
+/// Records of another kind that belong to this one: how many there are, and the way to their list. Who may not read them
+/// doesn't see it, and nobody does while there are none.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Related {
+    pub id: String,
+    pub label: String,
+    pub model: String,
+    /// The path in `model` that leads to this record. It may go through other records.
+    pub path: String,
+    pub when: Domain,
+    /// The key of the list. The first one of the model if it is empty.
+    pub list: String,
+}
+
 /// One step of the flow of documents, from the first contact to the money.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Step {
@@ -173,6 +189,7 @@ impl FormView {
             warnings: Vec::new(),
             parts: Vec::new(),
             steps: Vec::new(),
+            related: Vec::new(),
             flow_of: Vec::new(),
             locked_when: Domain::Nothing,
             edit_first_when: Domain::Nothing,
@@ -334,6 +351,12 @@ impl FormView {
         self
     }
 
+    /// One more in the line below the head.
+    pub fn related(mut self, related: Related) -> FormView {
+        self.cursor.insert(&mut self.related, related);
+        self
+    }
+
     /// Shows the flow of the record behind this path, if there is one. An invoice shows the flow of its order.
     pub fn flow_of(mut self, path: &str) -> FormView {
         self.flow_of.push(path.to_string());
@@ -420,6 +443,12 @@ impl HasId for Part {
 }
 
 impl HasId for Step {
+    fn id(&self) -> &str {
+        self.id.as_str()
+    }
+}
+
+impl HasId for Related {
     fn id(&self) -> &str {
         self.id.as_str()
     }
@@ -640,6 +669,31 @@ impl Totals {
     /// The same for a document that nobody has to pay yet, or never, while the condition doesn't hold.
     pub fn due_when(self, label: &str, path: &str, when: Domain) -> Totals {
         self.add(label, path, TotalKind::Due, when)
+    }
+}
+
+impl Related {
+    pub fn new(id: &str, label: &str, model: &str, path: &str) -> Related {
+        Related {
+            id: id.to_string(),
+            label: label.to_string(),
+            model: model.to_string(),
+            path: path.to_string(),
+            when: Domain::All,
+            list: String::new(),
+        }
+    }
+
+    /// Only those of them.
+    pub fn when(mut self, condition: Domain) -> Related {
+        self.when = condition;
+        self
+    }
+
+    /// Another list than the first one of the model. What that list leaves out doesn't count.
+    pub fn list(mut self, key: &str) -> Related {
+        self.list = key.to_string();
+        self
     }
 }
 

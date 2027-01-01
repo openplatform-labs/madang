@@ -169,6 +169,25 @@ fn in_form(line: &Line, is_new: bool) -> Got<FormPart> {
             };
             InForm::Step(name, title, path)
         }
+        "related" => {
+            let name = at.short_name()?;
+            let title = at.text()?;
+            let model = at.name()?;
+            at.must_word("by")?;
+            let path = at.name()?;
+            let when = if at.takes_word("where") {
+                Some(at.expr()?)
+            } else {
+                None
+            };
+            InForm::Related {
+                name,
+                title,
+                model,
+                path,
+                when,
+            }
+        }
         "warning" => {
             let text = at.text()?;
             at.must_word("where")?;

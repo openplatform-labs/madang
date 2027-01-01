@@ -281,6 +281,12 @@ impl Views {
         self.lists.iter().find(|list| list.model == model)
     }
 
+    /// The list with this key if it is one of the model, or the first one of the model without a key.
+    pub fn list_for(&self, model: &str, key: &str) -> Option<&ListView> {
+        let mut own = self.lists.iter().filter(|list| list.model == model);
+        own.find(|list| key.is_empty() || list.key == key)
+    }
+
     pub fn button(&self, model: &str, action: &str) -> Button {
         let key = (model.to_string(), action.to_string());
         self.buttons.get(&key).cloned().unwrap_or_default()

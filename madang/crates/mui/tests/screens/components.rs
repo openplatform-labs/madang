@@ -142,6 +142,15 @@ fn document(ui: &mut Ui, here: &Place) -> Vec<Id> {
         step("bill", StepStatus::Todo, Vec::new()),
     ];
     let flow = FlowStrip::new(ui.put(At::new("/flow"), steps));
+    let orders = RelatedItem {
+        id: text("orders"),
+        label: text("주문"),
+        count: 12,
+    };
+    let related = RelatedLine::new(
+        ui.put(At::new("/related"), vec![orders]),
+        act::related(here),
+    );
     let action = save(ui);
     let notice = Notice::new(ui.put(paths::notice(), text("기한이 지났습니다.")))
         .title("확인하십시오")
@@ -210,6 +219,7 @@ fn document(ui: &mut Ui, here: &Place) -> Vec<Id> {
     let side = ui.add("log", log);
     let ids = [
         ui.add("track", track),
+        ui.add("related", related),
         ui.add("flow", flow),
         ui.add("notice", notice),
         ui.add("split", Split::new(main, side)),
@@ -701,6 +711,7 @@ fn the_builders_know_the_whole_catalog() -> Res<()> {
         "LoginCard",
         "PageHeader",
         "StageTrack",
+        "RelatedLine",
         "FlowStrip",
         "FilterBar",
         "PeriodBar",

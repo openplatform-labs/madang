@@ -3,7 +3,7 @@
 use super::cells::Names;
 use super::look::{Look, is_internal, of_record};
 use super::sheet::{Block, Entry, Sheet, Table};
-use super::{extras, flow, header, lines, log};
+use super::{extras, flow, header, lines, log, related};
 use crate::a2ui::{
     At, Column, Crumb, Field, FieldKind, FlowStrip, Id, Line, LineColumn, LineItems, Section,
     Split, StageTrack, SurfaceId, TextLine, TextVariant, Timeline, TotalRow, Totals, Ui, token,
@@ -22,6 +22,7 @@ pub fn page(ask: &Ask, tx: &mut Tx, view: &FormView, place: &FormPlace, id: i64)
     let here = Place::Form(place.clone());
     let mut ui = Ui::new();
     let mut all = vec![header::of_record(ask, tx, &mut ui, view, place, id, false)?];
+    all.extend(related::line(ask, tx, &mut ui, view, place, id)?);
     all.extend(header::warnings(ask, tx, &mut ui, view, place, id)?);
     if let Some((stages, current)) = header::track_ahead(tx, view, id)? {
         let current = ui.put(At::new("/stage"), current);

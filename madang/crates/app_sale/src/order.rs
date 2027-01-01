@@ -5,7 +5,7 @@ mod dialogs;
 mod fill;
 mod guard;
 mod mail;
-mod screens;
+pub(crate) mod screens;
 mod state;
 mod sums;
 

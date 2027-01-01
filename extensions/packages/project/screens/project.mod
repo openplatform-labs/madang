@@ -36,6 +36,10 @@ list project.automation "자동화" in project
 form project.project
   facts progress, total_hours
   next add_task
+  related tasks "작업" project.task by project_id
+  related milestones "마일스톤" project.milestone by project_id
+  related times "시간 기록" project.time by task_id.project_id
+  related automations "자동화" project.automation by scope_id
   section main "프로젝트": name, customer_id, job_id, owner_id, private, description
   section participants "참여자": participant_first_id, participant_second_id, participant_third_id, participant_fourth_id, participant_fifth_id, participant_sixth_id, participant_seventh_id, participant_eighth_id
   section progress "진행 현황": done_count, counted_count, progress, total_hours
@@ -48,6 +52,8 @@ form project.task
   track state except cancelled
   facts due_date, total_hours
   next start, complete
+  related children "하위 작업" project.task by parent_id
+  related times "시간 기록" project.time by task_id
   section main "작업": name, project_id, assignee_id, start_date, due_date, priority, state, description
   section relations "작업 관계": parent_id, milestone_id, element_id
   table dependency_ids "먼저 끝나야 할 작업": before_id
@@ -66,6 +72,10 @@ form project.milestone
   step this "마일스톤"
   step tasks "작업" task_ids
 
+extend form job.job
+  related project_tasks "팀의 작업" project.task by element_id.job_id
+
 extend form job.element
+  related project_tasks "팀의 작업" project.task by element_id
   section project_tasks "팀의 작업": project_task_ids_done, project_task_ids_all
   step project_tasks "팀의 작업" project_task_ids

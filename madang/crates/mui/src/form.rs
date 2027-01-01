@@ -22,6 +22,7 @@ pub mod log;
 mod look;
 mod order;
 mod reading;
+pub mod related;
 mod run;
 mod save;
 pub mod saved;

@@ -127,7 +127,7 @@ use app_sale::{MODULE, billing, check, demo, deposit, line, order};
 
 - 기회: `order_ids`, 행동 `quote` 견적 만들기, 문서 흐름의 "주문", "출고", "청구", "수금", 표 `order_ids`. 기회를 합치면 견적도 옮긴다.
 - 거래처: `order_ids`(대표 거래처에 모인다), `bought` 최근 1년 판매, 행동 `quote` 견적 만들기.
-- 상품: 공통 정보에 `invoice_rule`, 상품에 `sold` 최근 1년 판매, 행동 `show_sales` 판매 내역.
+- 상품: 공통 정보에 `invoice_rule`, 상품에 `sold` 최근 1년 판매, 관련 문서 줄의 `sales` 판매 내역.
 - 입출고와 송장: 문서 흐름이 기회에서, 기회가 없거나 볼 수 없으면 주문에서 시작한다. `stock.move.sale_line_id`,
   `stock.transfer.sale_id`. `stock.transfer.sale_wording`은 주문에서 고른 옵션과 설명이다(계산, 저장). 창고는 주문을 볼 수 없으므로
   포장할 때 이것을 본다.

@@ -1,6 +1,6 @@
 //! How a product is billed, and what was bought of it.
 
-use crate::{USER, line};
+use crate::line;
 use app_base::product;
 use mbase::Res;
 use mkernel::*;
@@ -21,12 +21,6 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
             "purchase_line_ids",
             one2many("발주 품목", line::MODEL, "product_id"),
         )
-        .action(
-            Action::new("show_purchases", "발주 내역", show_purchases)
-                .visible_when(field("can_buy").eq(true))
-                .groups(&[USER])
-                .read_only(),
-        )
         .done()
 }
 
@@ -41,12 +35,4 @@ fn check_basis(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         }
     }
     Ok(())
-}
-
-fn show_purchases(_: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
-    Ok(Outcome::OpenList {
-        model: line::MODEL.to_string(),
-        domain: field("product_id").is_in(ids.to_vec()),
-        title: "발주 내역".to_string(),
-    })
 }

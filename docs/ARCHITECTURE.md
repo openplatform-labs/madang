@@ -152,7 +152,7 @@ pub fn register(b: &mut Builder) -> Res<()> {
 
 기본 18종에 우리 component를 더한 catalog 하나를 쓴다. id는 `urn:madang:catalog:1`.
 
-우리 것은 25개다: `AppShell`(레일, 명령줄, 사용자), `LoginCard`, `PageHeader`, `StageTrack`, `FlowStrip`, `FilterBar`, `PeriodBar`(보고서의 기간), `DataTable`, `Board`, `Section`(반응형 필드 격자), `Split`(본문과 이력), `Field`(읽기 값), `InputField`, `RecordPicker`, `LineItems`, `Totals`, `Chart`, `WorkQueue`, `StatTile`, `Timeline`, `Badge`, `Notice`, `ActionBar`, `ActionButton`, `Dialog`.
+우리 것은 이렇다: `AppShell`(레일, 명령줄, 사용자), `LoginCard`, `PageHeader`, `StageTrack`, `RelatedLine`(딸린 문서의 건수), `FlowStrip`, `FilterBar`, `PeriodBar`(보고서의 기간), `DataTable`, `Board`, `Section`(반응형 필드 격자), `Split`(본문과 이력), `Field`(읽기 값), `InputField`, `RecordPicker`, `LineItems`, `Totals`, `Chart`, `WorkQueue`, `StatTile`, `Timeline`, `Badge`, `Notice`, `ActionBar`, `ActionButton`, `Dialog`.
 
 JSON Schema는 `web/src/catalog.json`이고 `web/tools/`의 정의에서 만든다(`npm run gen`). 서버는 여기에 없는 component를 내보내지 않는다. 시험이 저장한 화면을 `crates/mui/tests/validate.mjs`가 공식 schema와 이 catalog로 검증하고, 종단 시험은 렌더러의 엄격한 검사를 켜고 돈다.
 

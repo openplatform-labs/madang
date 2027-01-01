@@ -63,6 +63,7 @@ words! {
         TodoNew = "todo.new",
         TodoClose = "todo.close",
         FollowSet = "follow.set",
+        RelatedOpen = "related.open",
         NewsSeen = "news.seen",
         DraftAsk = "draft.ask",
         DraftDrop = "draft.drop",

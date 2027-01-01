@@ -387,6 +387,10 @@ dialog::backdrop { background: #16161699; }
 .stage-track .stage-label { gap: 6px; font-size: 13px; line-height: 1.35; }
 .stage-track [aria-current] { color: var(--cds-text-primary); font-weight: 650; }
 .stage-track button { min-block-size: 26px; }
+.related-line { display: flex; flex-wrap: wrap; gap: 2px 4px; list-style: none; padding: 0; margin: 0 0 10px; }
+.related-line button { gap: 6px; min-block-size: 28px; padding-inline: 8px; color: var(--work-link); }
+.related-line strong { color: var(--cds-text-primary); font-variant-numeric: tabular-nums; }
+@media print { .related-line { display: none; } }
 .document-grid {
   display: grid; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(222px, 27%);
   grid-template-areas: 'content flow' 'content history'; grid-template-rows: auto 1fr; gap: 13px 18px;

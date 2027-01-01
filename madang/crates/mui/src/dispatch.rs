@@ -48,6 +48,9 @@ pub fn act(ask: &Ask, tx: &mut Tx, reply: &mut Reply, what: &What) -> Res<()> {
         }
         (What::Save, Place::Form(place)) => form::save(ask, tx, reply, place)?,
         (What::Discard, Place::Form(place)) => form::discard(ask, tx, reply, place)?,
+        (What::Related(name), Place::Form(place)) => {
+            form::related::open(ask, tx, reply, place, name)?;
+        }
         (What::Post(text), Place::Form(place)) => form::log::post(ask, tx, reply, place, text)?,
         (What::Decide { entry, how }, Place::Form(place)) => {
             form::log::decide(tx, reply, place, entry, *how)?;

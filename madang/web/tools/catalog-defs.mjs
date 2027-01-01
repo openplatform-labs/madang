@@ -75,6 +75,13 @@ export const COMPONENTS = {
       onSelect: action('record.action', '있으면 단계를 눌러 옮길 수 있다. 기회의 단계 변경에 쓴다.', {value: '누른 단계의 value'}),
     },
   },
+  RelatedLine: {
+    doc: '문서 머리 아래의 한 줄. 이 문서에 딸린 것이 종류마다 몇 건인지 보이고, 누르면 그것만 든 목록이 열린다. 0건인 것과 볼 수 없는 것은 서버가 뺀다.',
+    props: {
+      items: V('RelatedItem[]', '종류와 건수.', must),
+      onOpen: action('related.open', '하나를 눌렀다.', {id: '누른 RelatedItem의 id'}, must),
+    },
+  },
   FlowStrip: {
     doc: '문서 흐름. 기회에서 수금까지의 문서를 한 줄로 잇는다. 진행할수록 위쪽 띠의 쪽빛이 짙어진다.',
     props: {

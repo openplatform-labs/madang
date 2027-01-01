@@ -1,5 +1,6 @@
 //! The orders of a partner, on its form.
 
+use crate::order::screens::{ORDERS, QUOTES};
 use crate::{line, one, order};
 use app_base::partner::{MODEL, may_buy};
 use app_crm::{ALL, OWN};
@@ -94,5 +95,7 @@ pub(crate) fn screens(s: &mut Screens) {
         form.change_section("terms", |section| {
             section.item(Item::new("bought").when(may_buy()).groups(&[ALL]))
         })
+        .related(Related::new("quotes", "견적", order::MODEL, "commercial_id").list(QUOTES))
+        .related(Related::new("orders", "주문", order::MODEL, "commercial_id").list(ORDERS))
     });
 }

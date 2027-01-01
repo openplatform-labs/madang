@@ -1,7 +1,7 @@
 use super::Checker;
 use crate::spot::{Spot, options, target};
 use crate::views::dialog::DialogView;
-use crate::views::form::{FormView, Part, Section, Step, Track};
+use crate::views::form::{FormView, Part, Related, Section, Step, Track};
 use crate::views::line::Lines;
 use crate::views::param::{Param, ParamKind};
 use mkernel::Kind;
@@ -46,6 +46,30 @@ impl Checker<'_> {
         self.form_condition(model, &view.edit_first_when);
         self.parts(view);
         self.flow(view);
+        let ids = view.related.iter().map(|one| one.id.as_str());
+        self.unique_ids("관련 문서", ids);
+        for one in &view.related {
+            self.related(model, one);
+        }
+    }
+
+    fn related(&mut self, model: &str, one: &Related) {
+        if !self.model(&one.model) {
+            return;
+        }
+        if self.views.list_for(&one.model, &one.list).is_none() {
+            self.problem(&format!("관련 문서 {}의 목록이 없습니다.", one.id));
+        }
+        self.condition(&one.model, &one.when);
+        let Some(spot) = self.field(&one.model, &one.path) else {
+            return;
+        };
+        if self.keep(target(spot.field)).is_some_and(|to| to != model) {
+            let (id, path) = (&one.id, &one.path);
+            self.problem(&format!(
+                "관련 문서 {id}: {path}이(가) {model}(으)로 가지 않습니다."
+            ));
+        }
     }
 
     fn track(&mut self, model: &str, track: &Track) {

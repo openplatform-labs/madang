@@ -91,7 +91,7 @@ X-Madang: 1
 - 홈: `Column` > `PageHeader`, `Section`(columns 4) > `StatTile`…, `Section`(columns 2) > `WorkQueue`…
 - 보고서: `Column` > `PageHeader`, `Section`(columns 4) > `InputField`…, `PeriodBar`, (`Chart`), `DataTable`
 - 목록: `Column` > `PageHeader`, `FilterBar`, 그리고 `DataTable`, `Board`, `Chart` 중 하나
-- 문서 읽기: `Column` > `PageHeader`, `StageTrack`, `FlowStrip`, (`Notice`), `Split`. `Split.main`은 `Column` > `Section`…, `LineItems`(readonly), `Totals`. `Split.side`는 `Timeline`
+- 문서 읽기: `Column` > `PageHeader`, `RelatedLine`, (`Notice`), `StageTrack`, `FlowStrip`, `Split`. `Split.main`은 `Column` > `Section`…, `LineItems`(readonly), `Totals`. `Split.side`는 `Timeline`
 - 문서 편집: 위와 같고 `Section`에 `InputField`와 `RecordPicker`, 맨 아래에 `ActionBar`
 
 기본 component 중 화면에 쓰는 것은 `Column`, `Row`, `Text`, `Tabs`, `Divider` 정도다. `List`의 `align`과 `Text`의 `weight`는 CSP가 막는 inline style을 쓰므로 보내지 않는다. `Icon`은 외부 글꼴이 필요하므로 보내지 않는다. 입력은 기본 `TextField` 대신 `InputField`를 쓴다. 그쪽에는 필수, 읽기 전용, 서버 오류, `form.change`가 없다.

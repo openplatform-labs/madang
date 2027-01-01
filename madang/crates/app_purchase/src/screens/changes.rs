@@ -1,10 +1,10 @@
 //! What buying adds to the screens of the modules below.
 
-use crate::USER;
+use crate::{USER, line, order};
 use app_account::entry;
 use app_base::{company, partner, product};
 use app_stock::{reorder, transfer};
-use mkernel::{Domain, field};
+use mkernel::field;
 use mui::*;
 
 /// What it asks of a company stands in the form of the company, at the administration.
@@ -53,7 +53,12 @@ fn partners(s: &mut Screens) {
                         .groups(&[USER]),
                 )
         })
-        .next_when("show_purchases", Domain::Nothing)
+        .related(Related::new(
+            "purchases",
+            "발주",
+            order::MODEL,
+            "partner_id",
+        ))
     });
 }
 
@@ -65,7 +70,12 @@ fn products(s: &mut Screens) {
         })
     });
     s.change_form(product::MODEL, |form| {
-        form.next_when("show_purchases", Domain::Nothing)
+        form.related(Related::new(
+            "purchases",
+            "발주 품목",
+            line::MODEL,
+            "product_id",
+        ))
     });
 }
 

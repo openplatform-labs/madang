@@ -53,6 +53,9 @@ export const SHAPES = {
     value: str, label: str,
     off: {...bool, description: '정상 흐름 밖의 상태(취소 등). 현재 값일 때만 보인다.'},
   }, ['value', 'label']),
+  RelatedItem: obj('문서에 딸린 것 한 종류.', {
+    id: str, label: str, count,
+  }, ['id', 'label', 'count']),
   FlowDoc: obj('흐름에 놓인 문서 하나.', {
     id: str, title: str, state: ref('BadgeValue'),
     amount: text('표시용 금액.'), date: text('표시용 날짜.'),

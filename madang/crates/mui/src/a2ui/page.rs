@@ -3,8 +3,8 @@
 use super::event::Event;
 use super::props::components;
 use super::shape::{
-    BadgeValue, Crumb, DraftEntry, Fact, FlowStep, RailItem, ShellNotice, Stage, TimelineEntry,
-    TodoEntry,
+    BadgeValue, Crumb, DraftEntry, Fact, FlowStep, RailItem, RelatedItem, ShellNotice, Stage,
+    TimelineEntry, TodoEntry,
 };
 use super::ui::Id;
 use super::value::{At, Text};
@@ -51,6 +51,8 @@ components! {
     StageTrack = "StageTrack" (S stages: At<Vec<Stage>> = "stages", V value: Text = "value") {
         on_select: Event = "onSelect",
     }
+    /// What belongs to the record, each with its number. The event brings the id of the one that was pressed.
+    RelatedLine = "RelatedLine" (R items: At<Vec<RelatedItem>> = "items", E on_open: Event = "onOpen") {}
     FlowStrip = "FlowStrip" (S steps: At<Vec<FlowStep>> = "steps") {}
     Section = "Section" (C children: Vec<Id> = "children") {
         title: Text = "title",

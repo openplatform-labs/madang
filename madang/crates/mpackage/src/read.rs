@@ -313,6 +313,14 @@ pub enum InForm {
     Table(String, String, Vec<String>),
     /// The name, the title, and the path, which is empty for `this`.
     Step(String, String, String),
+    Related {
+        name: String,
+        title: String,
+        /// The documents that are counted, and the path in them that leads to this one.
+        model: String,
+        path: String,
+        when: Option<Ast>,
+    },
     Warning(String, Ast),
 }
 

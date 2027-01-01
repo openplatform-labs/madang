@@ -8,7 +8,7 @@ import { Host, renderedComponents, type Outbound } from './host';
 import { ActionButton, Badge, Dialog, Layout, Login, Notice, PageHeader, Shell, Text } from './components';
 import { DataTable } from './table';
 import { FilterBar } from './filter';
-import { ActionBar, BasicButton, BasicIcon, BasicList, Card, Divider, Field, FlowStrip, LineItems,
+import { ActionBar, BasicButton, BasicIcon, BasicList, Card, Divider, Field, FlowStrip, LineItems, RelatedLine,
   Section, Split, StageTrack, Drafts, Followers, Timeline, Todos, Totals } from './read-views';
 import { Chart } from './chart';
 import { Calendar } from './calendar';
@@ -23,7 +23,7 @@ const implementations = {
   ActionButton, AppShell: Shell, Badge, Board, Column: Layout, Row: Layout, DataTable, Dialog,
   FilterBar, LoginCard: Login, Notice, PageHeader, Text, ActionBar, Button: BasicButton,
   Calendar, Card, Chart, Divider, Field, FlowStrip, Gantt, Icon: BasicIcon, InputField, LineItems, List: BasicList,
-  PeriodBar, RecordPicker, Section, Split, StageTrack, StatTile, Drafts, Followers, Timeline, Todos, Totals, WorkQueue,
+  PeriodBar, RecordPicker, RelatedLine, Section, Split, StageTrack, StatTile, Drafts, Followers, Timeline, Todos, Totals, WorkQueue,
 };
 const entries = [...schema.components.values()].filter(api=>Object.hasOwn(implementations,api.name)).map(api => {
   const view = implementations[api.name as keyof typeof implementations];

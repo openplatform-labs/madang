@@ -3,7 +3,7 @@
 `web/tools/gen-docs.mjs`가 만든 문서다. 고칠 것은 `web/tools/catalog-defs.mjs`, `catalog-shapes.mjs`, `catalog-intro.md`에서 고친다. 예시는 모두 공식 A2UI v1.0 schema와 이 catalog로 검증했다(`node test/validate.mjs`).
 
 - catalog id: `urn:madang:catalog:1` (모든 `createSurface.catalogId`에 이 값을 쓴다)
-- schema: `web/src/catalog.json`. 기본 18종 + 우리 30종
+- schema: `web/src/catalog.json`. 기본 18종 + 우리 31종
 - 서버 메시지 검증: `node web/tools/check-messages.mjs 응답.json`. 파일 하나가 세션 하나다. schema뿐 아니라 빠진 child, 도달할 수 없는 component, 묶인 자료의 모양, 행동 이름까지 확인한다.
 
 ## 1. 요청과 응답
@@ -89,6 +89,7 @@ X-Madang: 1
 | `auth.logout` | AppShell | - |
 | `auth.login` | LoginCard | `login`, `password` |
 | `record.action` | StageTrack, WorkQueue, ActionButton | `value`, `id`, `action` |
+| `related.open` | RelatedLine | `id` |
 | `list.query` | FilterBar, PeriodBar, DataTable, Chart | `set`, `category`, `series` |
 | `list.view` | FilterBar | `view` |
 | `list.open` | DataTable, Board, Gantt, Calendar | `id`, `field` |
@@ -114,7 +115,7 @@ X-Madang: 1
 - 홈: `Column` > `PageHeader`, `Section`(columns 4) > `StatTile`…, `Section`(columns 2) > `WorkQueue`…
 - 보고서: `Column` > `PageHeader`, `Section`(columns 4) > `InputField`…, `PeriodBar`, (`Chart`), `DataTable`
 - 목록: `Column` > `PageHeader`, `FilterBar`, 그리고 `DataTable`, `Board`, `Chart` 중 하나
-- 문서 읽기: `Column` > `PageHeader`, `StageTrack`, `FlowStrip`, (`Notice`), `Split`. `Split.main`은 `Column` > `Section`…, `LineItems`(readonly), `Totals`. `Split.side`는 `Timeline`
+- 문서 읽기: `Column` > `PageHeader`, `RelatedLine`, (`Notice`), `StageTrack`, `FlowStrip`, `Split`. `Split.main`은 `Column` > `Section`…, `LineItems`(readonly), `Totals`. `Split.side`는 `Timeline`
 - 문서 편집: 위와 같고 `Section`에 `InputField`와 `RecordPicker`, 맨 아래에 `ActionBar`
 
 기본 component 중 화면에 쓰는 것은 `Column`, `Row`, `Text`, `Tabs`, `Divider` 정도다. `List`의 `align`과 `Text`의 `weight`는 CSP가 막는 inline style을 쓰므로 보내지 않는다. `Icon`은 외부 글꼴이 필요하므로 보내지 않는다. 입력은 기본 `TextField` 대신 `InputField`를 쓴다. 그쪽에는 필수, 읽기 전용, 서버 오류, `form.change`가 없다.
@@ -346,6 +347,42 @@ X-Madang: 1
     "dataModel": {
       "state": "proposal",
       "stages": [{"value":"new","label":"신규"},{"value":"qualified","label":"검토"},{"value":"proposal","label":"제안"},{"value":"won","label":"수주"},{"value":"lost","label":"실주","off":true}]
+    }
+  }
+}
+```
+
+### RelatedLine
+
+문서 머리 아래의 한 줄. 이 문서에 딸린 것이 종류마다 몇 건인지 보이고, 누르면 그것만 든 목록이 열린다. 0건인 것과 볼 수 없는 것은 서버가 뺀다.
+
+| property | 값 | | 설명 |
+|---|---|---|---|
+| `items` | `RelatedItem[]` | 필수 | 종류와 건수. |
+
+| Action | 보통 쓰는 행동 | 더하는 key | 설명 |
+|---|---|---|---|
+| `onOpen` | `related.open` | `id`: 누른 RelatedItem의 id | 필수. 하나를 눌렀다. |
+
+**RelatedItem**: 문서에 딸린 것 한 종류.
+
+| key | 값 | | 설명 |
+|---|---|---|---|
+| `id` | `string` | 필수 |  |
+| `label` | `string` | 필수 |  |
+| `count` | `integer` | 필수 |  |
+
+```json
+{
+  "version": "1.0",
+  "createSurface": {
+    "surfaceId": "main",
+    "catalogId": "urn:madang:catalog:1",
+    "components": [
+      {"id":"root","component":"RelatedLine","items":{"@path":"/related"},"onOpen":{"event":{"name":"related.open","context":{"here":"form/res.partner/1"}}}}
+    ],
+    "dataModel": {
+      "related": [{"id":"orders","label":"주문","count":12},{"id":"purchases","label":"발주","count":3},{"id":"sale_invoices","label":"매출 송장","count":1204}]
     }
   }
 }

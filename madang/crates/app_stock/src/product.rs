@@ -1,6 +1,6 @@
 //! What a product has to do with the stock.
 
-use crate::{MANAGER, USER, levels, line, moves, quant, refuse, state, value};
+use crate::{MANAGER, levels, line, moves, quant, refuse, state, value};
 use app_base::product;
 use mbase::{Dec, Res};
 use mkernel::*;
@@ -45,18 +45,6 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
             Action::new("revalue", "원가 조정", revalue)
                 .visible_when(field("is_stocked").eq(true))
                 .groups(&[MANAGER])
-                .read_only(),
-        )
-        .action(
-            Action::new("show_stock", "재고 위치", show_stock)
-                .visible_when(field("is_stocked").eq(true))
-                .groups(&[USER])
-                .read_only(),
-        )
-        .action(
-            Action::new("show_lines", "입출고 내역", show_lines)
-                .visible_when(field("type").eq("goods"))
-                .groups(&[USER])
                 .read_only(),
         )
         .done()?;
@@ -163,20 +151,4 @@ fn revalue(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
     let today = tx.today();
     value::revalue(tx, *id, args.dec("cost")?, today, &args.text("note"))?;
     Ok(Outcome::Notice("원가를 조정했습니다.".to_string()))
-}
-
-fn show_stock(_tx: &mut Tx, ids: &[i64], _args: &Vals) -> Res<Outcome> {
-    Ok(Outcome::OpenList {
-        model: quant::MODEL.to_string(),
-        domain: field("product_id").is_in(ids.to_vec()),
-        title: "재고 위치".to_string(),
-    })
-}
-
-fn show_lines(_tx: &mut Tx, ids: &[i64], _args: &Vals) -> Res<Outcome> {
-    Ok(Outcome::OpenList {
-        model: line::MODEL.to_string(),
-        domain: field("product_id").is_in(ids.to_vec()),
-        title: "입출고 내역".to_string(),
-    })
 }

@@ -19,7 +19,8 @@ pub use asked_row::AskedRow;
 pub use command::Command;
 pub use dialog::{DialogButton, DialogView, PrefillFn};
 pub use form::{
-    FactOf, FormView, FormWarning, Item, NextAction, Part, Section, Step, Totals, TotalsRow, Track,
+    FactOf, FormView, FormWarning, Item, NextAction, Part, Related, Section, Step, Totals,
+    TotalsRow, Track,
 };
 pub use home::{Amount, Queue, Stat, StatFn, StatSource, StatValue};
 pub use line::{LineField, Lines, SectionLines};

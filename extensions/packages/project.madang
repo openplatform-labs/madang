@@ -1,11 +1,11 @@
 madang bundle 1
-file module.mod 867
+file module.mod 970
 module project "프로젝트와 작업"
   maker madang
-  version 1.5.0
+  version 1.6.0
   language 1
   platform 1
-  summary "프로젝트의 작업과 마일스톤을 관리하고 투입 시간을 기록합니다. 작업을 표, 보드, 간트, 달력으로 보고, 바뀌면 알리거나 할 일을 맡기게 정합니다. 회사마다 작업에 항목을 더할 수 있습니다. 수주 프로젝트에 이으면 끝낸 작업이 진척이 됩니다."
+  summary "프로젝트의 작업과 마일스톤을 관리하고 투입 시간을 기록합니다. 작업을 표, 보드, 간트, 달력으로 보고, 바뀌면 알리거나 할 일을 맡기게 정합니다. 회사마다 작업에 항목을 더할 수 있습니다. 프로젝트와 작업에 딸린 것이 몇 건인지 머리 아래에 보입니다. 수주 프로젝트에 이으면 끝낸 작업이 진척이 됩니다."
   needs app_base
   needs app_job
   reads res.users: name
@@ -13,6 +13,7 @@ module project "프로젝트와 작업"
   reads job.job: label, state, company_id
   reads job.element: label, job_id, is_leaf
   extends job.element
+  extends job.job
   part models/project.mod
   part models/task.mod
   part models/time.mod
@@ -388,7 +389,7 @@ guard on project.time when hours
   require this.hours > 0 else "'시간'은 0보다 커야 합니다."
 
 
-file screens/project.mod 3049
+file screens/project.mod 3580
 menu crm project "프로젝트"
 
 list project.project "프로젝트" in project
@@ -427,6 +428,10 @@ list project.automation "자동화" in project
 form project.project
   facts progress, total_hours
   next add_task
+  related tasks "작업" project.task by project_id
+  related milestones "마일스톤" project.milestone by project_id
+  related times "시간 기록" project.time by task_id.project_id
+  related automations "자동화" project.automation by scope_id
   section main "프로젝트": name, customer_id, job_id, owner_id, private, description
   section participants "참여자": participant_first_id, participant_second_id, participant_third_id, participant_fourth_id, participant_fifth_id, participant_sixth_id, participant_seventh_id, participant_eighth_id
   section progress "진행 현황": done_count, counted_count, progress, total_hours
@@ -439,6 +444,8 @@ form project.task
   track state except cancelled
   facts due_date, total_hours
   next start, complete
+  related children "하위 작업" project.task by parent_id
+  related times "시간 기록" project.time by task_id
   section main "작업": name, project_id, assignee_id, start_date, due_date, priority, state, description
   section relations "작업 관계": parent_id, milestone_id, element_id
   table dependency_ids "먼저 끝나야 할 작업": before_id
@@ -457,7 +464,11 @@ form project.milestone
   step this "마일스톤"
   step tasks "작업" task_ids
 
+extend form job.job
+  related project_tasks "팀의 작업" project.task by element_id.job_id
+
 extend form job.element
+  related project_tasks "팀의 작업" project.task by element_id
   section project_tasks "팀의 작업": project_task_ids_done, project_task_ids_all
   step project_tasks "팀의 작업" project_task_ids
 

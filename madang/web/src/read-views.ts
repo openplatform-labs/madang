@@ -151,6 +151,24 @@ export class StageTrack extends MadangComponent {
   }
 }
 
+interface RelatedItem { id: string; label: string; count: number }
+
+@Component({
+  selector: 'madang-related',
+  template: `@if (items().length) {<nav aria-label="관련 문서"><ul class="related-line">
+    @for (item of items(); track item.id) {
+      <li><button type="button" class="madang-button" data-kind="ghost" [attr.data-related]="item.id" [attr.aria-disabled]="pending()"
+        (click)="open(item.id,$event)"><span>{{item.label}}</span> <strong>{{item.count.toLocaleString('ko-KR')}}</strong><span class="sr-only">건 보기</span></button></li>
+    }
+  </ul></nav>}`,
+})
+export class RelatedLine extends MadangComponent {
+  items() { return this.value<RelatedItem[]>('items',[]); }
+  open(id: string, event: MouseEvent) {
+    if (!this.pending()) void this.fire('onOpen',{id},event.isTrusted);
+  }
+}
+
 @Component({
   selector: 'madang-flow', imports: [ValueLink, ToneTag],
   template: `<section class="flow-panel" [attr.aria-labelledby]="id('-title')">

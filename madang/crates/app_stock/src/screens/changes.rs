@@ -1,6 +1,6 @@
 //! What the stock adds to the screens of `app_base`.
 
-use crate::MANAGER;
+use crate::{MANAGER, line, quant};
 use app_base::{company, product};
 use mkernel::field;
 use mui::*;
@@ -29,7 +29,18 @@ pub(super) fn screens(s: &mut Screens) {
                     .fields(&["tracking"])
                     .item(Item::new("stock_value").groups(&[MANAGER])),
             )
-            .next_when("show_stock", mkernel::Domain::Nothing)
+            .related(Related::new(
+                "stock",
+                "재고 위치",
+                quant::MODEL,
+                "product_id",
+            ))
+            .related(Related::new(
+                "moved",
+                "입출고 내역",
+                line::MODEL,
+                "product_id",
+            ))
     });
     s.change_form(product::TEMPLATE, |form| {
         form.change_section("main", |main| {

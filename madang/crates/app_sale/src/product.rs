@@ -1,8 +1,8 @@
 //! What selling adds to a product: when it is invoiced, and how much of it was sold.
 
-use crate::{line, one, order};
+use crate::{line, order};
 use app_base::product::{MODEL, TEMPLATE};
-use app_crm::{ALL, OWN};
+use app_crm::ALL;
 use mbase::{Dec, Res};
 use mkernel::*;
 use mui::*;
@@ -27,11 +27,6 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
                 .compute(sold, &["unit_id"])
                 .groups(&[ALL])
                 .help("지난 열두 달에 확정한 주문의 수량입니다. 상품의 단위로 셉니다."),
-        )
-        .action(
-            Action::new("show_sales", "판매 내역", show_sales)
-                .read_only()
-                .groups(&[OWN]),
         )
         .done()
 }
@@ -91,17 +86,6 @@ fn sold(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     Ok(())
 }
 
-fn show_sales(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
-    let id = one(ids)?;
-    Ok(Outcome::OpenList {
-        model: line::MODEL.to_string(),
-        domain: field("product_id")
-            .eq(id)
-            .and(field("state").eq(order::CONFIRMED)),
-        title: format!("{} 판매 내역", tx.label(MODEL, id)?),
-    })
-}
-
 pub(crate) fn screens(s: &mut Screens) {
     s.change_form(MODEL, |form| {
         form.change_section("price", |section| {
@@ -109,6 +93,12 @@ pub(crate) fn screens(s: &mut Screens) {
                 .fields(&["invoice_rule"])
                 .item(Item::new("sold").groups(&[ALL]))
         })
+        .related(Related::new(
+            "sales",
+            "판매 내역",
+            line::MODEL,
+            "product_id",
+        ))
     });
     s.change_form(TEMPLATE, |form| {
         form.change_section("main", |section| section.fields(&["invoice_rule"]))

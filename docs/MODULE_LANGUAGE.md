@@ -211,7 +211,8 @@ extend form stock.transfer
   - `card 필드, …`: 카드, 막대의 뒤, 달력의 항목에 함께 적을 것. 위 셋 가운데 하나가 있어야 한다.
   - 날짜를 고칠 권한이 있으면 막대와 달력의 항목을 옮길 수 있다. 양식이 `locked`인 것은 옮기지 못한다. 날짜가 없는 것은 옆에 모인다.
 - `form`: `track 필드 except 값, …`(위의 상태 줄), `facts`, `next 버튼, …`(강조할 차례), `locked where 조건`, `section 이름 "제목": 필드, …`, `table 줄 "제목": 필드, …`, `step 이름 "제목" 경로`, `warning "…" where 조건`. 경로는 연결을 여럿 지날 수 있다: `transfer_ids.value_ids.entry_id`. `step this`는 자기 문서다.
-- `extend form 모델`에는 `section`, `table`, `step`, `warning`을 더한다. `after 이름`을 앞에 적으면 그 뒤에 놓인다.
+- `related 이름 "제목" 모델 by 경로 [where 조건]`: 문서의 머리 아래에 `작업 12`처럼 건수를 보이고, 누르면 그것만 든 목록을 연다. 경로는 **그 모델에서 이 문서로** 오는 연결이다: `related times "시간 기록" project.time by task_id.project_id`. 그 모델에 목록이 있어야 한다. 마당의 모델이면 경로의 필드를 머리의 `reads`에 적는다. 건수는 보는 사람의 권한으로 세고, 0건이거나 볼 수 없으면 빠진다. `step`은 일의 앞뒤를, `related`는 딸린 것을 보인다.
+- `extend form 모델`에는 `section`, `table`, `step`, `related`, `warning`을 더한다. `after 이름`을 앞에 적으면 그 뒤에 놓인다.
 - 볼 권한이 없는 필드와 단계는 저절로 빠진다. 마당이 이 선언으로 A2UI 화면을 만든다.
 
 ## 3. 규칙

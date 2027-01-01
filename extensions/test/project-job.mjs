@@ -188,7 +188,7 @@ const checks = {
     await again();
     await as('admin', async person => {
       await person.visit(docs.module);
-      await person.reads({state: '사용 중', version: '1.5.0'});
+      await person.reads({state: '사용 중', version: '1.6.0'});
     });
     assert.deepEqual(await look(), before);
   },
@@ -223,6 +223,15 @@ const checks = {
       assert.equal(await person.count(person.at('run_measure')), 0, 'nobody says it by hand');
       await person.reads({project_task_ids_done: '0', project_task_ids_all: '3'});
       assert.deepEqual(await readings(person), []);
+      // The pieces and the contract lead to the tasks of the team as well.
+      const team = () => person.texts('[data-related="project_tasks"] strong');
+      assert.deepEqual(await team(), ['3']);
+      await person.visit(await place(person, 'job.job', CONTRACT));
+      assert.deepEqual(await team(), ['3']);
+      await person.click('[data-related="project_tasks"]');
+      await person.page.wait(`document.getElementById('main').dataset.location.startsWith('list/${TASK}')`);
+      await person.settled();
+      for (const title of ['기초 치기', '기계 앉히기', '배선하기']) assert.match(await person.text('#main'), new RegExp(title));
     });
   },
 

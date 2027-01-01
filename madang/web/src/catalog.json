@@ -978,6 +978,28 @@
     "value"
    ]
   },
+  "RelatedLine": {
+   "type": "object",
+   "description": "문서 머리 아래의 한 줄. 이 문서에 딸린 것이 종류마다 몇 건인지 보이고, 누르면 그것만 든 목록이 열린다. 0건인 것과 볼 수 없는 것은 서버가 뺀다.",
+   "properties": {
+    "component": {
+     "const": "RelatedLine"
+    },
+    "items": {
+     "$ref": "common_types.json#/$defs/DynamicValue",
+     "description": "종류와 건수. [shape: RelatedItem[]]"
+    },
+    "onOpen": {
+     "$ref": "common_types.json#/$defs/Action",
+     "description": "하나를 눌렀다. [adds to context: id (누른 RelatedItem의 id)]"
+    }
+   },
+   "required": [
+    "component",
+    "items",
+    "onOpen"
+   ]
+  },
   "FlowStrip": {
    "type": "object",
    "description": "문서 흐름. 기회에서 수금까지의 문서를 한 줄로 잇는다. 진행할수록 위쪽 띠의 쪽빛이 짙어진다.",
@@ -2754,6 +2776,9 @@
      "$ref": "#/components/StageTrack"
     },
     {
+     "$ref": "#/components/RelatedLine"
+    },
+    {
      "$ref": "#/components/FlowStrip"
     },
     {
@@ -3151,6 +3176,28 @@
    "required": [
     "value",
     "label"
+   ],
+   "additionalProperties": false
+  },
+  "RelatedItem": {
+   "type": "object",
+   "description": "문서에 딸린 것 한 종류.",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "label": {
+     "type": "string"
+    },
+    "count": {
+     "type": "integer",
+     "minimum": 0
+    }
+   },
+   "required": [
+    "id",
+    "label",
+    "count"
    ],
    "additionalProperties": false
   },
@@ -4195,6 +4242,13 @@
    "type": "array",
    "items": {
     "$ref": "#/$defs/Stage"
+   }
+  },
+  "RelatedLine_items": {
+   "description": "RelatedLine.items에 묶인 값.",
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/RelatedItem"
    }
   },
   "FlowStrip_steps": {

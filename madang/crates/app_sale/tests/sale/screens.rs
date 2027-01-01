@@ -248,7 +248,7 @@ fn the_other_papers_show_where_they_come_from() -> Res<()> {
     }
     let mut browser = desk.office.browser(people.ann)?;
     browser.visit(&format!("form/product.product/{}", desk.boxes))?;
-    click(&mut browser, "run_show_sales")?;
+    browser.press("main", "related", "onOpen", &[("id", "sales")])?;
     assert_eq!(count(&browser, "/rows"), 1);
     Ok(())
 }
