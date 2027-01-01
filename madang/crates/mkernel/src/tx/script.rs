@@ -8,6 +8,7 @@ use crate::def::script::{Batch, Given, Press, Start, Take};
 use crate::vals::Vals;
 use crate::value::Value;
 use mbase::{Error, Res};
+use std::collections::BTreeSet;
 
 /// What the scripts of one transaction may do in all, since everybody else waits for it.
 const MOST_STEPS: usize = 20_000;
@@ -31,7 +32,24 @@ impl Tx<'_> {
         match call {
             Batch::Function(run) => run(self, ids),
             Batch::Script(no) => self.call_script(no, ids, &Vals::new()).map(|_| ()),
+            Batch::Joint(no) => self.call_joint(no, ids),
         }
+    }
+
+    /// Whoever writes the link may see less than it leads to, so it is read without rules. `admit` itself asks who it is.
+    fn call_joint(&mut self, no: usize, ids: &[i64]) -> Res<()> {
+        let Some(joint) = self.reg.joints.get(no) else {
+            return Err(Error::Bug(format!("there is no joint {no}")));
+        };
+        let mut wanted = BTreeSet::new();
+        for id in ids {
+            wanted.extend(self.sudo(|tx| tx.link(&joint.model, *id, &joint.link))?);
+        }
+        if wanted.is_empty() {
+            return Ok(());
+        }
+        let wanted: Vec<i64> = wanted.into_iter().collect();
+        (joint.admit)(self, &wanted)
     }
 
     pub(super) fn call_press(&mut self, call: Press, ids: &[i64], args: &Vals) -> Res<Outcome> {

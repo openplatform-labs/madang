@@ -1337,6 +1337,18 @@ fn case_10_only_who_has_a_part_joins() -> Res<()> {
     let said = words(as_ga(TASK, task, "element_id", draw));
     assert!(!said.is_empty() && !said.contains("설계"), "{said}");
     assert_eq!(dump(&f)?, before);
+    // Who buys sees every contract, to choose one on an order. That is no part in it, by the button neither.
+    join(&f, f.ga, &["purchase.user"])?;
+    as_ga(PROJECT, project, "job_id", job)?;
+    let said = words(as_ga(TASK, task, "element_id", draw));
+    assert!(said.contains("일을 이을 수 없습니다"), "{said}");
+    form(&mut ga, PROJECT, project)?;
+    let entries = [
+        ("title", Json::from("끼운 일")),
+        ("element", pick(draw, "수주 작업")),
+    ];
+    let tried = review(&mut ga, "add_task", &entries);
+    assert!(tried.is_err() || record(&f, TASK, "끼운 일").is_err());
     // Once he helps there, he may.
     f.app.run(&Ctx::system(), |tx| {
         tx.set(JOB, job, "member_ids", vec![f.ga])

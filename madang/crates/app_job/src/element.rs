@@ -3,8 +3,8 @@
 
 use crate::axis::{self, OF};
 use crate::{
-    MANAGER, OWNER, USER, WRITERS, budget, cost, job, kind, outlook, progress, refuse, schedule,
-    time,
+    MANAGER, OWNER, USER, WRITERS, budget, cost, job, kind, must, outlook, progress, refuse,
+    schedule, time,
 };
 use app_account::entry::LINE as ENTRY_LINE;
 use app_purchase::line as purchase;
@@ -217,6 +217,25 @@ fn added(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         cost::add_row(tx, *id)?;
     }
     Ok(())
+}
+
+/// For `Builder::take_tallies`: what somebody finishes there becomes progress.
+pub(crate) fn check_joins(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    for id in ids {
+        check_part(tx, *id, "일을 이을")?;
+    }
+    Ok(())
+}
+
+/// More people see an element than work on it: whoever writes orders has to be able to choose one.
+pub(crate) fn check_part(tx: &mut Tx, id: i64, what: &str) -> Res<()> {
+    let job = tx.sudo(|tx| tx.link(MODEL, id, "job_id"))?;
+    if job::has_part(tx, must(job, "프로젝트")?)? {
+        return Ok(());
+    }
+    Err(Error::Access(format!(
+        "이 수주 작업에는 {what} 수 없습니다. 그 수주 프로젝트의 책임자나 함께 하는 사람만 할 수 있습니다."
+    )))
 }
 
 /// Whether anything stands on it: a line of a document, a budget, progress, hours, or what comes before it.

@@ -40,6 +40,7 @@ pub(crate) fn build(builder: Builder) -> Res<Registry> {
             sources: builder.sources,
             offers: builder.offers,
             tallies: builder.tallies,
+            joints: builder.joints,
             receivers: builder.receivers,
             secrets: builder.secrets,
             court: builder.court,

@@ -9,6 +9,27 @@ pub const MODEL: &str = "job.job";
 pub(crate) const OPEN: &str = "open";
 pub(crate) const DONE: &str = "done";
 
+/// Whether the user has a part in the project. More people may see one, to choose it on their documents. Of the program
+/// itself nobody asks.
+pub(crate) fn has_part(tx: &mut Tx, job: i64) -> Res<bool> {
+    if tx.is_program() {
+        return Ok(true);
+    }
+    let part = if tx.has_group(MANAGER)? {
+        Domain::All
+    } else if tx.has_group(USER)? {
+        on_it()
+    } else {
+        return Ok(false);
+    };
+    let own = field("id").eq(job).and(part).and(in_my_companies());
+    Ok(tx.sudo(|tx| tx.count(MODEL, own))? > 0)
+}
+
+fn on_it() -> Domain {
+    led_by_me("user_id").or(field("member_ids").eq(me()))
+}
+
 /// Of the user who is in charge.
 pub(crate) fn led_by_me(path: &str) -> Domain {
     field(path).eq(me())
@@ -17,7 +38,6 @@ pub(crate) fn led_by_me(path: &str) -> Domain {
 pub(crate) fn register(b: &mut Builder) -> Res<()> {
     b.sequence(Sequence::new(MODEL, "수주 프로젝트", "J{yy}{month}-"));
     let states = [(OPEN, "진행 중"), (DONE, "준공")];
-    let on_it = led_by_me("user_id").or(field("member_ids").eq(me()));
     let mut model = b
         .model(MODEL, "수주 프로젝트")
         .field("name", text("이름").required().tracked())
@@ -85,7 +105,7 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
                 .visible_when(field("state").eq(DONE))
                 .groups(&[OWNER]),
         )
-        .permit(USER, "r", on_it)
+        .permit(USER, "r", on_it())
         .permit(OWNER, "crud", led_by_me("user_id"))
         .permit(MANAGER, "crud", Domain::All)
         .restrict("crud", in_my_companies());

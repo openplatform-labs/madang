@@ -74,6 +74,7 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
         .private_names()
         .constraint(&["hours", "date", "user_id"], check)
         .on_create(added)
+        .on_change(&["hours"], check_part)
         .on_change(&["element_id", "date"], keep_place)
         .on_change(&["user_id", "grade_id"], priced)
         .on_change(&["hours", "note", "user_id", "grade_id"], keep_closed)
@@ -148,7 +149,17 @@ fn check(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     Ok(())
 }
 
+/// Hours cost money, so they are not for everybody who may see the element.
+fn check_part(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    for id in ids {
+        let element = must(tx.link(MODEL, *id, "element_id")?, "작업")?;
+        element::check_part(tx, element, "시간을 적을")?;
+    }
+    Ok(())
+}
+
 fn added(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    check_part(tx, ids)?;
     for id in ids {
         let element = must(tx.link(MODEL, *id, "element_id")?, "작업")?;
         if !tx.flag(element::MODEL, element, "is_leaf")? {

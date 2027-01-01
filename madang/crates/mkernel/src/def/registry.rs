@@ -8,7 +8,7 @@ use super::receiver::Receiver;
 use super::rules::{GroupSpec, RuleSpec, Sequence};
 use super::script::{Batch, Court, Script, Source, Start};
 use super::spec::{BatchFn, InverseFn, RecordFn, Talks};
-use super::tally::{Tally, TallyPlace};
+use super::tally::{Joint, Tally, TallyPlace};
 use crate::domain::Domain;
 use mbase::{Error, Res};
 use std::collections::{BTreeMap, BTreeSet};
@@ -40,6 +40,7 @@ pub struct Registry {
     pub(crate) offers: BTreeMap<String, Offer>,
     /// By model.
     pub(crate) tallies: BTreeMap<String, TallyPlace>,
+    pub(crate) joints: Vec<Joint>,
     pub(crate) receivers: BTreeMap<String, Receiver>,
     /// See `Builder::secret`. By model and field.
     pub(crate) secrets: BTreeSet<(String, String)>,

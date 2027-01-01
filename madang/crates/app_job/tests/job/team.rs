@@ -29,6 +29,8 @@ fn team(b: &mut Builder) -> Res<()> {
         .compute(&["team_done", "team_all"], count, &["team_ids.is_done"])
         .done()?;
     let tally = Tally {
+        model: TASK.to_string(),
+        link: "element_id".to_string(),
         done: "team_done".to_string(),
         all: "team_all".to_string(),
     };
@@ -206,6 +208,87 @@ fn a_finished_project_holds_nobody_up() -> Res<()> {
         tx.run_action(JOB, "reopen", &[site.job], &Vals::new())
     })?;
     assert_eq!(seen(&mut db, &site)?, ("66.66".to_string(), 2));
+    close(db)
+}
+
+/// Who buys may see every project, to choose one on an order. That is no part in it.
+#[test]
+fn only_who_has_a_part_joins() -> Res<()> {
+    let (mut db, site) = site()?;
+    choose(&mut db, &site)?;
+    let (buyer, other_chief) = step(&mut db, |tx| {
+        let mut person = |login: &str, codes: &[&str]| {
+            let mut groups = Vec::new();
+            for code in codes {
+                groups.push(tx.find("res.groups", field("code").eq(*code))?.unwrap());
+            }
+            let vals = vals! { "name" => login, "login" => login, "password" => "x", "group_ids" => groups };
+            tx.create("res.users", vals)
+        };
+        Ok((
+            person("buyer", &[app_purchase::USER])?,
+            person("other", &[app_purchase::USER, OWNER])?,
+        ))
+    })?;
+    for who in [buyer, other_chief] {
+        let ctx = Ctx::user(who);
+        db.run(&ctx, |tx| {
+            assert!(tx.read(ELEMENT, &[site.element], &["name"]).is_ok());
+            Ok(())
+        })?;
+        let vals = vals! { "name" => "끼어듦", "is_done" => true, "element_id" => site.element };
+        let words = refusal(db.run(&ctx, |tx| tx.create(TASK, vals.clone())));
+        assert!(
+            words.contains("이을 수 없습니다") && !words.contains("설계"),
+            "{words}"
+        );
+        // Neither later, nor when a script writes it for him.
+        let own = db.run(&ctx, |tx| tx.create(TASK, vals! { "name" => "내 일" }))?;
+        for is_sudo in [false, true] {
+            let tried = db.run(&ctx, |tx| {
+                let join = |tx: &mut Tx| tx.set(TASK, own, "element_id", site.element);
+                if is_sudo { tx.sudo(join) } else { join(tx) }
+            });
+            assert!(tried.is_err());
+        }
+        // Nor from the side of the element.
+        let tried = db.run(&ctx, |tx| {
+            tx.sudo(|tx| tx.set(ELEMENT, site.element, "team_ids", vec![Cmd::Link(own)]))
+        });
+        assert!(tried.is_err());
+        // Nor by saying it by hand.
+        step(&mut db, |tx| {
+            tx.set(ELEMENT, site.element, "way", progress::QUANTITY)?;
+            tx.set(ELEMENT, site.element, "goal", dec("3"))
+        })?;
+        let tried = db.run(&ctx, |tx| {
+            progress::write(tx, site.element, day(TODAY), &Said::Done(dec("3")), "")
+        });
+        let measured = refusal(tried);
+        assert!(!measured.is_empty());
+        let vals =
+            vals! { "element_id" => site.element, "date" => day(TODAY), "hours" => dec("8") };
+        let tried = refusal(db.run(&ctx, |tx| tx.create("job.time", vals.clone())));
+        assert!(!tried.is_empty() && !tried.contains("설계"), "{tried}");
+        if who == other_chief {
+            assert!(measured.contains("진척을 적을 수 없습니다"), "{measured}");
+            assert!(tried.contains("시간을 적을 수 없습니다"), "{tried}");
+        }
+        choose(&mut db, &site)?;
+    }
+    assert_eq!(seen(&mut db, &site)?, ("0".to_string(), 0));
+    // Once he helps there he may, and what he has joined stays when he leaves.
+    let ctx = Ctx::user(other_chief);
+    let own = db.run(&ctx, |tx| tx.create(TASK, vals! { "name" => "도움" }))?;
+    step(&mut db, |tx| {
+        tx.set(JOB, site.job, "member_ids", vec![other_chief])
+    })?;
+    db.run(&ctx, |tx| tx.set(TASK, own, "element_id", site.element))?;
+    step(&mut db, |tx| {
+        tx.set(JOB, site.job, "member_ids", Vec::<i64>::new())
+    })?;
+    end(&mut db, &ctx, own, true)?;
+    assert_eq!(seen(&mut db, &site)?.0, "25");
     close(db)
 }
 

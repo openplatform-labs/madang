@@ -283,6 +283,8 @@ pub enum Where {
 pub(crate) enum Batch {
     Function(BatchFn),
     Script(usize),
+    /// Asks whether the user may have these counted, see `Builder::tally`.
+    Joint(usize),
 }
 
 #[derive(Debug, Clone, Copy)]

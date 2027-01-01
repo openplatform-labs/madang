@@ -197,7 +197,15 @@ pub fn declare(package: &Package, reg: &Registry, b: &mut Builder, faults: &mut 
     }
     for count in &package.counts {
         faults.rule = format!("counts {}", count.lines);
+        let model = package.models.iter().find(|it| it.name == count.model);
+        let lines = model.and_then(|it| it.fields.iter().find(|it| it.name == count.lines));
+        let Some(KindDecl::Lines(from, link)) = lines.map(|it| &it.kind) else {
+            faults.add(count.line, "세는 lines가 없습니다.");
+            continue;
+        };
         let tally = Tally {
+            model: from.clone(),
+            link: link.clone(),
             done: done(&count.lines),
             all: all(&count.lines),
         };

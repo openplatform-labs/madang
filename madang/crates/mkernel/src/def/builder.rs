@@ -6,7 +6,7 @@ use super::registry::Registry;
 use super::rules::{GroupSpec, RuleSpec, Sequence};
 use super::script::{Batch, Court, Judge, Script, Source, Start};
 use super::spec::{BatchFn, ComputeSpec, ModelSpec, RecordFn, SeedFn, Talks, UniqueSpec};
-use super::tally::{Tally, TallyPlace};
+use super::tally::{Joint, Tally, TallyPlace};
 use crate::domain::Domain;
 use mbase::Res;
 use std::collections::{BTreeMap, BTreeSet};
@@ -25,6 +25,7 @@ pub struct Builder {
     pub(crate) sources: Vec<Source>,
     pub(crate) offers: BTreeMap<String, Offer>,
     pub(crate) tallies: BTreeMap<String, TallyPlace>,
+    pub(crate) joints: Vec<Joint>,
     pub(crate) secrets: BTreeSet<(String, String)>,
     pub(crate) receivers: BTreeMap<String, Receiver>,
     pub(crate) court: Court,
@@ -151,10 +152,13 @@ impl Builder {
     }
 
     /// Lets later modules count for records of this model what they have people finish. `follow` runs after such a number
-    /// has changed, and `Registry::tallies` names them all.
-    pub fn take_tallies(&mut self, model: &str, follow: BatchFn) {
+    /// has changed, and `Registry::tallies` names them all. It runs for whoever finishes something, who may have no right
+    /// to the record. So `admit` is asked before: it gets the records that somebody wants to have something counted for,
+    /// also when a program or a script writes the link, and refuses who has no part in them.
+    pub fn take_tallies(&mut self, model: &str, follow: BatchFn, admit: BatchFn) {
         let place = TallyPlace {
             follow,
+            admit,
             tallies: Vec::new(),
         };
         if self.tallies.insert(model.to_string(), place).is_some() {
@@ -170,8 +174,19 @@ impl Builder {
                 .push(format!("{model}: 다른 모듈이 셀 수 있는 모델이 아닙니다."));
             return Ok(());
         };
-        let follow = place.follow;
+        let (follow, admit) = (place.follow, place.admit);
         place.tallies.push(tally.clone());
+        let joint = Batch::Joint(self.joints.len());
+        self.joints.push(Joint {
+            model: tally.model.clone(),
+            link: tally.link.clone(),
+            admit,
+        });
+        let counted = self.extend(&tally.model);
+        counted.spec.on_create.push(joint);
+        let link = names(&[tally.link.as_str()]);
+        counted.spec.on_change.push((link, joint));
+        counted.done()?;
         self.extend(model)
             .on_change(&[tally.done.as_str(), tally.all.as_str()], follow)
             .done()

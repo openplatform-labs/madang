@@ -33,7 +33,7 @@ const WAYS: [(&str, &str); 4] = [
 pub(crate) fn register(b: &mut Builder) -> Res<()> {
     steps::register(b)?;
     readings(b)?;
-    b.take_tallies(element::MODEL, tally::follow);
+    b.take_tallies(element::MODEL, tally::follow, element::check_joins);
     b.extend(element::MODEL)
         .field(
             "way",

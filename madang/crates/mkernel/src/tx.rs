@@ -277,6 +277,11 @@ impl<'a> Tx<'a> {
         self.uid
     }
 
+    /// Whether nobody has asked for this but the program itself. `sudo` doesn't make it so: the user stays the same.
+    pub fn is_program(&self) -> bool {
+        self.uid == crate::system::SYSTEM_USER
+    }
+
     /// The company that the user works in now.
     pub fn company(&self) -> Option<i64> {
         self.company

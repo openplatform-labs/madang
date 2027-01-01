@@ -135,8 +135,13 @@ pub(super) fn check(tx: &mut Tx, ids: &[i64]) -> Res<()> {
                 "진척은 0부터 100까지입니다. 한 수량이 할 수량보다 많으면 작업의 '할 수량'을 고치십시오.",
             ));
         }
-        if check_told(tx, *id, element)? == DIRECT {
+        let way = check_told(tx, *id, element)?;
+        if way == DIRECT {
             check_direct(tx, *id, element)?;
+        }
+        // Who finishes a task need not see the project. Who has joined it was asked then.
+        if way != TASKS {
+            element::check_part(tx, element, "진척을 적을")?;
         }
         check_author(tx, MODEL, *id)?;
         let own = must(tx.link(element::MODEL, element, "job_id")?, "프로젝트")?;
