@@ -1,10 +1,11 @@
-use mbase::{Dec, Error, Json, Res};
+use mbase::{Date, Dec, Error, Json, Res};
 use mkernel::*;
 use mpackage::declare::{self, Base};
 use mpackage::pack;
 use mprogram::standard;
 use mui::App;
 use mui::testing::{Browser, open_with, user};
+use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
@@ -902,23 +903,16 @@ fn case_08_owners_assignees_and_public_readers() -> Res<()> {
             .run(&Ctx::user(person), |tx| tx.write(model, &[id], values));
         access_rejected(&f, &before, result)?;
     }
-    for (key, why) in [
-        (
-            "start",
-            "작업 담당자나 프로젝트 책임자만 이 작업을 시작할 수 있습니다.",
-        ),
-        (
-            "complete",
-            "작업 담당자나 프로젝트 책임자만 이 작업을 완료할 수 있습니다.",
-        ),
-    ] {
-        status(&mut da, other_task, key)?;
-        screen_rejected(&f, &before, &da, why)?;
+    // Since 1.3.0 the buttons of a task are there only for who has a part in it, so that its card stays where it is.
+    for (key, label) in [("start", "시작"), ("complete", "완료"), ("cancel", "취소")] {
+        form(&mut da, TASK, other_task)?;
+        assert!(da.component("main", &format!("run_{key}")).is_none());
+        let why = format!("'라가 맡은 작업'은(는) 지금 상태에서 '{label}'을(를) 할 수 없습니다.");
         rejected(
             &f,
             &before,
             direct_action(&f, f.da, TASK, other_task, key),
-            why,
+            &why,
         )?;
     }
     access_rejected(&f, &before, direct_action(&f, f.da, TASK, task, "assign"))?;
@@ -1382,5 +1376,236 @@ fn case_10_private_tasks_stay_private() -> Res<()> {
         assert_eq!(tx.int(ELEMENT, draw, "project_task_ids_all")?, 1);
         assert!(tx.read(TASK, &[private.task], &["name"]).is_err());
         Ok(())
+    })
+}
+
+/// The same tasks seen in the four ways: their ids, and the rows of each.
+fn four(page: &mut Browser<'_>, conditions: &str) -> Res<[BTreeSet<i64>; 4]> {
+    let ids = |rows: &[Json]| -> Res<BTreeSet<i64>> {
+        let mut found = BTreeSet::new();
+        for row in rows {
+            let id = row
+                .str("id")?
+                .parse()
+                .map_err(|_| Error::Bug("id".to_string()))?;
+            assert!(found.insert(id), "한 작업이 두 번 보입니다.");
+        }
+        Ok(found)
+    };
+    page.visit(&format!("list/{TASK}?view=table{conditions}"))?;
+    let table = ids(page.data("main", "/rows").as_arr().unwrap_or(&[]))?;
+    page.visit(&format!("list/{TASK}?view=board{conditions}"))?;
+    let mut cards = Vec::new();
+    for column in page.data("main", "/board").as_arr().unwrap_or(&[]) {
+        cards.extend(column.arr("cards")?.iter().cloned());
+    }
+    let board = ids(&cards)?;
+    page.visit(&format!("list/{TASK}?view=gantt{conditions}"))?;
+    let gantt = ids(page.data("main", "/gantt").arr("rows")?)?;
+    page.visit(&format!("list/{TASK}?view=calendar{conditions}"))?;
+    let calendar = ids(page.data("main", "/calendar").arr("rows")?)?;
+    Ok([table, board, gantt, calendar])
+}
+
+struct Views {
+    open: i64,
+    /// Of the assignee 다, of the owner 가, and one in a private project of 나.
+    tasks: [i64; 3],
+}
+
+fn plan(f: &Fixture) -> Res<Views> {
+    let (mut ga, mut na) = (Browser::of(&f.app, f.ga)?, Browser::of(&f.app, f.na)?);
+    let open = make_project(f, &mut ga, "공개 설비", false)?;
+    let hidden = make_project(f, &mut na, "비공개 설비", true)?;
+    let dated = make_task(f, &mut ga, open, "도면 그리기")?;
+    assign(&mut ga, dated, f.da)?;
+    let own = make_task(f, &mut ga, open, "자재 고르기")?;
+    for name in ["날짜 없는 일", "취소한 일"] {
+        make_task(f, &mut ga, open, name)?;
+    }
+    let secret = make_task(f, &mut na, hidden, "비밀 작업")?;
+    f.app.run(&Ctx::system(), |tx| {
+        let (from, until) = (Date::parse("2026-12-14")?, Date::parse("2026-12-18")?);
+        tx.write(
+            TASK,
+            &[dated],
+            vals! { "start_date" => from, "due_date" => until },
+        )?;
+        tx.write(TASK, &[own, secret], vals! { "due_date" => until })
+    })?;
+    let cancelled = record(f, TASK, "취소한 일")?;
+    status(&mut ga, cancelled, "cancel")?;
+    Ok(Views {
+        open,
+        tasks: [dated, own, secret],
+    })
+}
+
+#[test]
+fn case_11_four_views_show_the_same_tasks() -> Res<()> {
+    let f = fixture()?;
+    let views = plan(&f)?;
+    let project = format!("&project_id={}", views.open);
+    for (person, all) in [(f.ga, 4), (f.da, 4), (f.ma, 4), (f.na, 5)] {
+        let mut page = Browser::of(&f.app, person)?;
+        for (conditions, many) in [
+            ("", all),
+            ("&facets=remaining", all - 1),
+            ("&facets=overdue", usize::MAX),
+            ("&q=%EC%9D%BC", usize::MAX),
+            (project.as_str(), usize::MAX),
+        ] {
+            let [table, board, gantt, calendar] = four(&mut page, conditions)?;
+            if many != usize::MAX {
+                assert_eq!(table.len(), many, "{conditions}");
+            }
+            assert!(!table.is_empty(), "{conditions}");
+            assert_eq!(table, board, "보드 {conditions}");
+            assert_eq!(table, gantt, "간트 {conditions}");
+            assert_eq!(table, calendar, "달력 {conditions}");
+            let [_, _, secret] = views.tasks;
+            assert!(
+                !table.contains(&secret) || person == f.na,
+                "비공개 작업이 보입니다."
+            );
+            assert!(table.contains(&secret) || person != f.na || !conditions.is_empty());
+        }
+    }
+    Ok(())
+}
+
+/// Sends a move as the browser of somebody who may, so that only the server is left to say no.
+fn pull(f: &Fixture, sender: i64, person: i64, view: &str, context: &[(&str, &str)]) -> Res<()> {
+    let mut lender = Browser::of(&f.app, sender)?;
+    lender.visit(&format!("list/{TASK}?view={view}"))?;
+    let shown = need(lender.component("main", view), view)?;
+    let event = need(shown.path("/onMove/event"), "onMove")?.clone();
+    let here = need(event.path("/context/here"), "here")?.clone();
+    let mut all = vec![("here", here)];
+    for (key, value) in context {
+        all.push((*key, Json::from(*value)));
+    }
+    let mut page = Browser::of(&f.app, person)?;
+    page.visit(&format!("list/{TASK}?view={view}"))?;
+    page.act(event.str("name")?, Json::obj(all))?;
+    assert!(!page.notice().is_empty() || page.status != 200, "{view}");
+    Ok(())
+}
+
+#[test]
+fn case_11_nobody_drags_what_is_not_theirs() -> Res<()> {
+    let f = fixture()?;
+    let views = plan(&f)?;
+    let [dated, own, secret] = views.tasks;
+    let before = dump(&f)?;
+    // Who has no part, another owner, and for the days also who only works on it.
+    for (person, id, is_state) in [
+        (f.ma, dated, true),
+        (f.ra, dated, true),
+        (f.na, dated, true),
+        (f.da, own, true),
+        (f.ga, secret, true),
+        (f.ma, dated, false),
+        (f.da, dated, false),
+        (f.na, dated, false),
+        (f.ga, secret, false),
+    ] {
+        let text = id.to_string();
+        if is_state {
+            let context = [
+                ("id", text.as_str()),
+                ("from", "planned"),
+                ("to", "running"),
+                ("after", ""),
+            ];
+            pull(&f, f.ga, person, "board", &context)?;
+        } else {
+            let start = text_or(&f, id, "start_date")?;
+            for (view, from, to) in [
+                ("gantt", start.as_str(), "2026-12-15"),
+                ("calendar", "", ""),
+            ] {
+                let context = [
+                    ("id", text.as_str()),
+                    ("fromStart", from),
+                    ("fromEnd", "2026-12-18"),
+                    ("start", to),
+                    ("end", "2026-12-19"),
+                ];
+                pull(&f, f.ga, person, view, &context)?;
+            }
+        }
+        assert_eq!(dump(&f)?, before, "{person} {id}");
+    }
+    // They are not offered it either.
+    for (person, view) in [
+        (f.ma, "gantt"),
+        (f.ma, "calendar"),
+        (f.ma, "board"),
+        (f.da, "calendar"),
+    ] {
+        let mut page = Browser::of(&f.app, person)?;
+        page.visit(&format!("list/{TASK}?view={view}"))?;
+        let data = match view {
+            "board" => page.data("main", "/board/0/cards"),
+            _ => page.data("main", &format!("/{view}/rows")),
+        };
+        let can_move =
+            need(page.component("main", view), view)?.get("canMove") == Some(&Json::Bool(true));
+        for row in data.as_arr().unwrap_or(&[]) {
+            assert!(!can_move || row.get("locked") == Some(&Json::Bool(true)));
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn case_11_who_has_a_part_drags() -> Res<()> {
+    let f = fixture()?;
+    let [dated, _, _] = plan(&f)?.tasks;
+    let id = dated.to_string();
+    let mut da = Browser::of(&f.app, f.da)?;
+    da.visit(&format!("list/{TASK}?view=board"))?;
+    let adds = [
+        ("id", id.as_str()),
+        ("from", "planned"),
+        ("to", "running"),
+        ("after", ""),
+    ];
+    da.press("main", "board", "onMove", &adds)?;
+    assert_eq!(text_or(&f, dated, "state")?, "running");
+    let mut ga = Browser::of(&f.app, f.ga)?;
+    ga.visit(&format!("list/{TASK}?view=gantt"))?;
+    let days = |from: [&'static str; 2], to: [&'static str; 2]| {
+        vec![
+            ("fromStart", from[0]),
+            ("fromEnd", from[1]),
+            ("start", to[0]),
+            ("end", to[1]),
+        ]
+    };
+    let mut adds = days(["2026-12-14", "2026-12-18"], ["2026-12-16", "2026-12-20"]);
+    adds.push(("id", id.as_str()));
+    ga.press("main", "gantt", "onMove", &adds)?;
+    assert_eq!(text_or(&f, dated, "start_date")?, "2026-12-16");
+    ga.visit(&format!("list/{TASK}?view=calendar"))?;
+    let mut adds = days(["", "2026-12-20"], ["", "2026-12-15"]);
+    adds.push(("id", id.as_str()));
+    ga.press("main", "calendar", "onMove", &adds)?;
+    assert!(ga.notice().contains("시작일보다 앞설 수 없습니다"));
+    assert_eq!(text_or(&f, dated, "due_date")?, "2026-12-20");
+    Ok(())
+}
+
+/// What stands in a field as text, empty for nothing.
+fn text_or(f: &Fixture, task: i64, key: &str) -> Res<String> {
+    f.app.run(&Ctx::system(), |tx| {
+        Ok(match key {
+            "state" => tx.text(TASK, task, key)?,
+            _ => tx
+                .date(TASK, task, key)?
+                .map(|day| day.to_string())
+                .unwrap_or_default(),
+        })
     })
 }

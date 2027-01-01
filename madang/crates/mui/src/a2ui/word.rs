@@ -54,6 +54,7 @@ words! {
         FormNew = "form.new",
         RecordAction = "record.action",
         BoardMove = "board.move",
+        DaysMove = "days.move",
         DialogSubmit = "dialog.submit",
         DialogClose = "dialog.close",
         CommandRun = "command.run",
@@ -104,7 +105,7 @@ words! {
     /// `Primary` is for one button of a screen at most.
     Variant { Default = "default", Primary = "primary", Danger = "danger", Quiet = "quiet" }
     /// How a list is shown.
-    Mode { Table = "table", Board = "board", Chart = "chart", Gantt = "gantt" }
+    Mode { Table = "table", Board = "board", Chart = "chart", Gantt = "gantt", Calendar = "calendar" }
     ChartKind { Bar = "bar", Line = "line", Donut = "donut" }
     DialogSize { Medium = "medium", Small = "small", Large = "large" }
     /// How a value that can't be edited is shown.

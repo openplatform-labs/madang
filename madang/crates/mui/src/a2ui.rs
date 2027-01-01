@@ -22,7 +22,9 @@ mod page;
 pub use basic::{Column, Divider, Row, TabItem, Tabs, TextLine};
 pub use event::Event;
 pub use form::{ActionBar, ActionButton, Dialog, InputField, LineItems, RecordPicker, Totals};
-pub use list::{Board, Chart, DataTable, FilterBar, Gantt, PeriodBar, StatTile, WorkQueue};
+pub use list::{
+    Board, Calendar, Chart, DataTable, FilterBar, Gantt, PeriodBar, StatTile, WorkQueue,
+};
 pub use message::{CATALOG, Message};
 pub use page::{
     AppShell, Badge, Drafts, Field, FlowStrip, Followers, LoginCard, Notice, PageHeader, Section,
@@ -31,11 +33,11 @@ pub use page::{
 pub use pointer::{assign, token};
 pub use props::{Component, Props};
 pub use shape::{
-    BadgeValue, BoardCard, BoardColumn, Cell, Change, ChartCategory, ChartData, ChartSeries,
-    CommandHit, Crumb, DraftEntry, Facet, Fact, FlowDoc, FlowStep, GanttData, GanttRow, Line,
-    LineCell, LineColumn, RailEntry, RailGroup, RailItem, RailLeaf, RecordHit, Ref, SelectOption,
-    ShellNotice, Stage, TableColumn, TableGroup, TableRow, TimelineEntry, TodoEntry, TotalRow,
-    WorkAction, WorkItem,
+    BadgeValue, BoardCard, BoardColumn, CalendarData, CalendarItem, Cell, Change, ChartCategory,
+    ChartData, ChartSeries, CommandHit, Crumb, DraftEntry, Facet, Fact, FlowDoc, FlowStep,
+    GanttData, GanttRow, Line, LineCell, LineColumn, RailEntry, RailGroup, RailItem, RailLeaf,
+    RecordHit, Ref, SelectOption, ShellNotice, Stage, TableColumn, TableGroup, TableRow,
+    TimelineEntry, TodoEntry, TotalRow, WorkAction, WorkItem,
 };
 pub use ui::{Id, Surface, Ui};
 pub use value::{At, Flag, Named, Number, Text, Wire};

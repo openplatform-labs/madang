@@ -1,5 +1,7 @@
 //! Who may move which card where. The browser only uses it to show what is possible; a move is checked again.
 
+use crate::ask::Ask;
+use crate::list::days::may_write;
 use crate::list::key::key_of;
 use crate::spot::spot;
 use crate::views::{BoardView, ListView, Moves};
@@ -48,9 +50,9 @@ pub fn takes_cards(tx: &mut Tx, view: &ListView, board: &BoardView, key: &Value)
 }
 
 /// Whether the user can move this card, be it only within its column.
-pub fn may_leave(tx: &mut Tx, view: &ListView, board: &BoardView, id: i64) -> Res<bool> {
-    let may_write = can_reorder(tx, view, board)? || matches!(board.moves, Moves::Write);
-    if may_write && tx.may_record(&view.model, id, Access::Update)? {
+pub fn may_leave(ask: &Ask, tx: &mut Tx, view: &ListView, board: &BoardView, id: i64) -> Res<bool> {
+    let by_hand = can_reorder(tx, view, board)? || matches!(board.moves, Moves::Write);
+    if by_hand && may_write(ask, tx, view, id)? {
         return Ok(true);
     }
     let wanted: Vec<&str> = match &board.moves {

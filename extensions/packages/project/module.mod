@@ -1,9 +1,9 @@
 module project "프로젝트와 작업"
   maker madang
-  version 1.2.0
+  version 1.3.0
   language 1
   platform 1
-  summary "프로젝트의 작업과 마일스톤을 관리하고 투입 시간을 기록합니다. 수주 프로젝트에 이으면 끝낸 작업이 진척이 됩니다."
+  summary "프로젝트의 작업과 마일스톤을 관리하고 투입 시간을 기록합니다. 작업을 표, 보드, 간트, 달력으로 봅니다. 수주 프로젝트에 이으면 끝낸 작업이 진척이 됩니다."
   needs app_base
   needs app_job
   reads res.users: name

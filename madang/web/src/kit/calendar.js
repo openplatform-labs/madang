@@ -63,3 +63,46 @@ export function linkPath(x1, y1, x2, y2, row) {
   const between = y2 > y1 ? y2 - row / 2 : y2 + row / 2;
   return `M${x1} ${y1}H${x1 + step}V${between}H${x2 - step}V${y2}H${x2}`;
 }
+
+/** The text of a day number. */
+export const dayText = day => new Date(day * DAY).toISOString().slice(0, 10);
+
+export const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+/** '1월 10일 (일)', for people. */
+export function dayName(day) {
+  const {month, date, weekday} = parts(day);
+  return `${month}월 ${date}일 (${WEEKDAYS[weekday]})`;
+}
+
+/** Months as one number, so that they can be counted. */
+export function monthOf(day) {
+  const {year, month} = parts(day);
+  return year * 12 + month - 1;
+}
+
+export const monthName = month => `${Math.floor(month / 12)}년 ${month % 12 + 1}월`;
+
+const firstOf = month => Date.UTC(Math.floor(month / 12), month % 12, 1) / DAY;
+
+/** The weeks that a month touches, from Sunday to Saturday. */
+export function weeksOf(month) {
+  const first = firstOf(month), end = firstOf(month + 1), weeks = [];
+  for (let day = first - parts(first).weekday; day < end; day += 7) weeks.push(Array.from({length: 7}, (_, i) => day + i));
+  return weeks;
+}
+
+/** The same date in another month, or its last one. */
+export function monthLater(day, months) {
+  const month = monthOf(day) + months;
+  return Math.min(firstOf(month) + parts(day).date - 1, firstOf(month + 1) - 1);
+}
+
+/** Two days moved together, or one end of them. An end never passes the other. */
+export function movedDays({start, end}, by, part = 'all') {
+  const [first, last] = [dayNumber(start), dayNumber(end)];
+  const text = day => day === undefined ? '' : dayText(day);
+  if (part === 'start' && first !== undefined) return {start: text(Math.min(first + by, last ?? first + by)), end};
+  if (part === 'end' && last !== undefined) return {start, end: text(Math.max(last + by, first ?? last + by))};
+  return {start: text(first === undefined ? first : first + by), end: text(last === undefined ? last : last + by)};
+}

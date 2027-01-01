@@ -27,6 +27,9 @@ const GROUPS = [
 const months = Array.from({length: 24}, (_, i) => ({id: `m${i}`, label: `${(i % 12) + 1}월`}));
 const wave = f => months.map((_, i) => String(Math.round(1e7 + 6e6 * Math.sin(i / f) - (i % 5) * 4e5)));
 
+const thousand = make => Array.from({length: 1000}, (_, i) => ({id: String(i + 1), label: `작업 ${i + 1}`,
+  ...make(n => new Date(Date.UTC(2026, 0, 1 + n)).toISOString().slice(0, 10), i)}));
+
 export const VARIANTS = {
   DataTableEmpty: vary('DataTable', {rows: [], total: 0}),
   DataTableGrouped: vary('DataTable', {rows: [], groups: GROUPS, total: 16, query: {...table.query, group: 'partner', open: ['누리테크']}}),
@@ -87,6 +90,21 @@ export const VARIANTS = {
   GanttDay: vary('Gantt', {gantt: {from: '2026-12-24', until: '2026-12-24', today: '2026-12-24', rows: [
     {id: '1', label: '시운전', start: '2026-12-24', end: '2026-12-24', percent: '0', fixed: true, text: '2026-12-24 ~ 2026-12-24 · 1일 · 0%'}]}}),
   GanttEmpty: vary('Gantt', {gantt: {from: '2026-12-24', until: '2026-12-24', today: '2026-12-24', rows: []}}),
+  GanttMoves: vary('Gantt', {gantt: {from: '2026-12-10', until: '2027-01-10', today: '2026-12-24', startLabel: '시작일', endLabel: '마감일', rows: [
+    {id: '1', label: '도면 검토', group: '포장 설비', start: '2026-12-14', end: '2026-12-18', note: '김서연', text: '2026-12-14 ~ 2026-12-18 · 5일'},
+    {id: '2', label: '자재 발주', group: '포장 설비', end: '2026-12-24', note: '박지훈', text: '마감일 2026-12-24'},
+    {id: '3', label: '남의 작업', group: '다른 설비', start: '2026-12-20', end: '2026-12-22', locked: true, text: '2026-12-20 ~ 2026-12-22 · 3일'},
+    {id: '4', label: '교육 자료', group: '다른 설비', note: '이도윤', text: '날짜 없음'},
+  ]}}, {aside: true, canMove: true, onMove: {event: {name: 'days.move', context: {list: 'project.task'}}}}),
+  GanttThousand: vary('Gantt', {gantt: {from: '2026-01-01', until: '2026-12-31', today: '2026-06-15', rows: thousand((day, i) => ({
+    ...(i % 9 && {start: day(i % 340), end: day(i % 340 + 1 + i % 20)}), group: `프로젝트 ${Math.floor(i / 100) + 1}`, note: '김서연 · 진행 중'}))}},
+    {aside: true, canMove: true, onMove: {event: {name: 'days.move', context: {list: 'project.task'}}}}),
+  CalendarThousand: vary('Calendar', {calendar: {today: '2026-06-15', label: '마감일', rows: thousand((day, i) => ({
+    ...(i % 9 && {day: day(150 + i % 60)}), note: '김서연', badges: [{text: '진행 중', tone: 'neutral'}]}))}}),
+  CalendarLong: vary('Calendar', {calendar: {today: '2026-12-24', label: '마감일', rows: [
+    {id: '1', label: LONG, day: '2026-12-24', note: LONG, badges: [{text: '진행 중', tone: 'neutral'}]}, {id: '2', label: LONG, note: LONG}]}}),
+  CalendarUndated: vary('Calendar', {calendar: {today: '2026-12-24', label: '마감일', rows: [{id: '1', label: '교육 자료'}]}}),
+  CalendarEmpty: vary('Calendar', {calendar: {today: '2026-12-24', label: '마감일', rows: []}}),
   ChartEmpty: vary('Chart', {chart: {categories: [], series: []}}),
   WorkQueueEmpty: vary('WorkQueue', {quotes: {count: 0, items: []}}),
   WorkQueueLong: vary('WorkQueue', {quotes: {count: 1204, items: [

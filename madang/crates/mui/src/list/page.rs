@@ -2,13 +2,13 @@
 //! search field keeps what is being typed.
 
 use crate::a2ui::{
-    ActionButton, At, Board, Chart, Column, Crumb, DataTable, Facet, FilterBar, Gantt, Icon, Id,
-    Mode, PageHeader, SelectOption, SurfaceId, TableRow, Ui, Variant, Wire,
+    ActionButton, At, Board, Calendar, Chart, Column, Crumb, DataTable, Facet, FilterBar, Gantt,
+    Icon, Id, Mode, PageHeader, SelectOption, SurfaceId, TableRow, Ui, Variant, Wire,
 };
 use crate::ask::Ask;
 use crate::list::chosen::{Chosen, groupings, modes, offers};
 use crate::list::period::way_label;
-use crate::list::{board, chart, facets, gantt, paging, table};
+use crate::list::{board, calendar, chart, days, facets, gantt, paging, table};
 use crate::place::{ListPlace, ListQuery, Place};
 use crate::reply::{Page, Reply};
 use crate::screen::may_visit;
@@ -60,7 +60,8 @@ pub fn show(ask: &Ask, tx: &mut Tx, reply: &mut Reply, mut list: Chosen<'_>) -> 
         Mode::Table => table_of(ask, tx, &mut ui, &list, &here)?,
         Mode::Board => board_of(ask, tx, &mut ui, &list, &here)?,
         Mode::Chart => chart_of(tx, &mut ui, &list, &here)?,
-        Mode::Gantt => gantt_of(ask, &mut ui, &list, &here),
+        Mode::Gantt => gantt_of(ask, tx, &mut ui, &list, &here)?,
+        Mode::Calendar => calendar_of(ask, tx, &mut ui, &list, &here)?,
     };
     reply.page(Page {
         place: list.place(),
@@ -139,9 +140,16 @@ fn data(ask: &Ask, tx: &mut Tx, list: &mut Chosen) -> Res<Data> {
         }
         Mode::Gantt => {
             if let Some(gantt) = &view.gantt {
-                let shown = gantt::shown(tx, view, gantt, matches)?;
+                let shown = gantt::shown(ask, tx, view, gantt, matches)?;
                 notes.extend(shown.note);
                 data.put(&paths::gantt(), &shown.data);
+            }
+        }
+        Mode::Calendar => {
+            if let Some(calendar) = &view.calendar {
+                let shown = calendar::shown(ask, tx, view, calendar, matches)?;
+                notes.extend(shown.note);
+                data.put(&paths::calendar(), &shown.data);
             }
         }
     }
@@ -320,7 +328,7 @@ fn table_of(ask: &Ask, tx: &mut Tx, ui: &mut Ui, list: &Chosen, here: &Place) ->
             .selection(paths::list_selection())
             .bulk_actions(bulk);
     }
-    if ask.views.form(&view.model).is_ok() || !view.opens.is_empty() {
+    if opens(ask, view) {
         table = table.on_open(act::row(here));
     }
     Ok(ui.add("table", table))
@@ -340,12 +348,36 @@ fn board_of(ask: &Ask, tx: &mut Tx, ui: &mut Ui, list: &Chosen, here: &Place) ->
     Ok(ui.add("board", board))
 }
 
-fn gantt_of(ask: &Ask, ui: &mut Ui, list: &Chosen, here: &Place) -> Id {
+fn gantt_of(ask: &Ask, tx: &mut Tx, ui: &mut Ui, list: &Chosen, here: &Place) -> Res<Id> {
+    let view = list.view;
     let mut gantt = Gantt::new(paths::gantt()).empty_text(empty_at());
-    if ask.views.form(&list.view.model).is_ok() || !list.view.opens.is_empty() {
+    if let Some(declared) = &view.gantt {
+        gantt = gantt.aside(declared.sets_aside);
+    }
+    if days::can_move(tx, view, Mode::Gantt)? {
+        gantt = gantt.can_move(true).on_move(act::days(here));
+    }
+    if opens(ask, view) {
         gantt = gantt.on_open(act::row(here));
     }
-    ui.add("gantt", gantt)
+    Ok(ui.add("gantt", gantt))
+}
+
+fn calendar_of(ask: &Ask, tx: &mut Tx, ui: &mut Ui, list: &Chosen, here: &Place) -> Res<Id> {
+    let view = list.view;
+    let mut calendar = Calendar::new(paths::calendar()).empty_text(empty_at());
+    if days::can_move(tx, view, Mode::Calendar)? {
+        calendar = calendar.can_move(true).on_move(act::days(here));
+    }
+    if opens(ask, view) {
+        calendar = calendar.on_open(act::row(here));
+    }
+    Ok(ui.add("calendar", calendar))
+}
+
+/// Whether something opens for a row.
+fn opens(ask: &Ask, view: &ListView) -> bool {
+    ask.views.form(&view.model).is_ok() || !view.opens.is_empty()
 }
 
 fn chart_of(tx: &mut Tx, ui: &mut Ui, list: &Chosen, here: &Place) -> Res<Id> {

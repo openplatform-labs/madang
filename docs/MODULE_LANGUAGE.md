@@ -203,6 +203,13 @@ extend form stock.transfer
 
 - `menu 단계 이름 "제목"`: 왼쪽 메뉴의 단계 안에 묶음을 둔다. 단계는 `crm`, `sale`, `purchase`, `stock`, `account`, `base`이다.
 - `list`: `columns`, `filter 이름 "제목" where 조건`, `selected`, `sort "…"`, `only where 조건`, `todo 거르기`(메뉴 옆 숫자), `new "…"`. `extend list 모델`에는 `columns`와 `filter`만 더한다.
+- 새 `list`는 같은 것을 다르게 볼 수도 있다. 조건과 권한은 표와 같고, 적은 보기만 오른쪽 위에 나온다.
+  - `group 필드, 날짜:month`: 표를 묶는 방법. 날짜에는 `day`, `week`, `month`, `quarter`, `year`를 붙인다.
+  - `board 필드 (값: 버튼, …)`: 필드의 값마다 한 칸. 카드를 옮기면 그 버튼을 누른 것과 같다. 괄호가 없으면 필드를 고친다. 필드는 `choice`나 `link`다.
+  - `gantt 시작 to 끝 by 필드`: 두 날짜 사이의 막대. `by`는 묶기이고 없어도 된다.
+  - `calendar 날짜`: 한 달씩 보는 달력.
+  - `card 필드, …`: 카드, 막대의 뒤, 달력의 항목에 함께 적을 것. 위 셋 가운데 하나가 있어야 한다.
+  - 날짜를 고칠 권한이 있으면 막대와 달력의 항목을 옮길 수 있다. 양식이 `locked`인 것은 옮기지 못한다. 날짜가 없는 것은 옆에 모인다.
 - `form`: `track 필드 except 값, …`(위의 상태 줄), `facts`, `next 버튼, …`(강조할 차례), `locked where 조건`, `section 이름 "제목": 필드, …`, `table 줄 "제목": 필드, …`, `step 이름 "제목" 경로`, `warning "…" where 조건`. 경로는 연결을 여럿 지날 수 있다: `transfer_ids.value_ids.entry_id`. `step this`는 자기 문서다.
 - `extend form 모델`에는 `section`, `table`, `step`, `warning`을 더한다. `after 이름`을 앞에 적으면 그 뒤에 놓인다.
 - 볼 권한이 없는 필드와 단계는 저절로 빠진다. 마당이 이 선언으로 A2UI 화면을 만든다.

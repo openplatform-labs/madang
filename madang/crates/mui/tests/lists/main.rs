@@ -11,6 +11,8 @@ mod checks;
 #[cfg(test)]
 mod choices;
 #[cfg(test)]
+mod days;
+#[cfg(test)]
 mod demo;
 #[cfg(test)]
 mod dialogs;

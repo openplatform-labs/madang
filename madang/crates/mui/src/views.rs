@@ -24,7 +24,8 @@ pub use form::{
 pub use home::{Amount, Queue, Stat, StatFn, StatSource, StatValue};
 pub use line::{LineField, Lines, SectionLines};
 pub use list::{
-    BoardView, ChartView, Column, Condition, ConditionFn, Facet, GanttView, ListView, Moves, NEW,
+    BoardView, CalendarView, ChartView, Column, Condition, ConditionFn, Facet, GanttView, ListView,
+    Moves, NEW,
 };
 pub use look::{Button, StageDef, StageGroup, ToneTable};
 pub use param::{DefaultFn, Param, ParamKind};

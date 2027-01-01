@@ -1,6 +1,6 @@
 //! A list as cards in columns.
 
-mod cards;
+pub mod cards;
 mod moving;
 mod rights;
 
@@ -87,7 +87,12 @@ pub fn shown(ask: &Ask, tx: &mut Tx, list: &Chosen, board: &BoardView) -> Res<Sh
         });
     }
     let ids = first_cards(tx, list, board, &wanted)?;
-    let mut cards = cards::cards(ask, tx, view, board, &ids.concat())?.into_iter();
+    let all = ids.concat();
+    let mut cards = cards::cards(ask, tx, view, board.into(), &all)?;
+    for (card, id) in cards.iter_mut().zip(&all) {
+        card.locked = !rights::may_leave(ask, tx, view, board, *id)?;
+    }
+    let mut cards = cards.into_iter();
     for (column, ids) in columns.iter_mut().zip(&ids) {
         column.cards = cards.by_ref().take(ids.len()).collect();
     }

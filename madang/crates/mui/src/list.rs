@@ -1,4 +1,4 @@
-//! Lists: a table, a board, a chart or a schedule of the records of one model.
+//! Lists: a table, a board, a chart, a schedule or a calendar of the records of one model.
 //!
 //! The functions here are called from `dispatch` and `screen`; `ask.here` is the list with what the user has chosen on
 //! it, which `chosen` checks. `show` builds the surface, `query` only sends new data, so the search field keeps its
@@ -6,9 +6,11 @@
 
 pub mod board;
 mod bulk;
+mod calendar;
 mod cells;
 mod chart;
 pub mod chosen;
+pub mod days;
 pub mod facets;
 mod gantt;
 mod key;

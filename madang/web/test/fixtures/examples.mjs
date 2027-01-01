@@ -247,6 +247,21 @@ export const EXAMPLES = {
     ],
   }}),
 
+  Calendar: main([{
+    id: 'root', component: 'Calendar', data: at('/calendar'), emptyText: '작업이 없습니다.', canMove: true,
+    onOpen: event('list.open', {list: 'project.task'}), onMove: event('days.move', {list: 'project.task'}),
+  }], {calendar: {
+    today: '2026-12-24', label: '마감일',
+    rows: [
+      {id: '1', label: '도면 검토', day: '2026-12-22', note: '김서연', badges: [{text: '완료', tone: 'neutral'}], locked: true},
+      {id: '2', label: '자재 발주', day: '2026-12-24', note: '박지훈', badges: [{text: '진행 중', tone: 'neutral'}]},
+      {id: '3', label: '용접 지그 제작', day: '2026-12-24', note: '이도윤', badges: [{text: '예정', tone: 'neutral'}], tone: 'bad'},
+      {id: '4', label: '시운전 준비', day: '2026-12-31', note: '김서연', badges: [{text: '예정', tone: 'neutral'}]},
+      {id: '5', label: '설치', day: '2027-01-20', note: '박지훈', badges: [{text: '예정', tone: 'neutral'}]},
+      {id: '6', label: '교육 자료', note: '이도윤', badges: [{text: '예정', tone: 'neutral'}]},
+    ],
+  }}),
+
   WorkQueue: main([{
     id: 'root', component: 'WorkQueue', title: '확정할 견적', count: at('/quotes/count'), items: at('/quotes/items'), location: 'list/sale.quote',
     emptyText: '확정할 견적이 없습니다.', onAction: event('record.action', {model: 'sale.order'}),

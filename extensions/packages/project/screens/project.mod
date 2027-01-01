@@ -6,10 +6,15 @@ list project.project "프로젝트" in project
   new "새 프로젝트"
 
 list project.task "작업" in project
-  columns name, project_id, assignee_id, due_date, priority, state, total_hours
+  columns name, project_id, assignee_id, start_date, due_date, priority, state, total_hours
   filter remaining "남은 작업" where state in ("planned", "running")
   filter mine "내 작업" where assignee_id == me
   filter overdue "마감 지난 작업" where due_date != empty and due_date < today and state in ("planned", "running")
+  group state, project_id, assignee_id, due_date:month
+  board state (running: start, done: complete, cancelled: cancel)
+  card project_id, assignee_id, state, due_date
+  gantt start_date to due_date by project_id
+  calendar due_date
 
 list project.time "시간 기록" in project
   columns name, task_id, employee_id, day, hours, note
@@ -35,7 +40,7 @@ form project.task
   track state except cancelled
   facts due_date, total_hours
   next start, complete
-  section main "작업": name, project_id, assignee_id, due_date, priority, state, description
+  section main "작업": name, project_id, assignee_id, start_date, due_date, priority, state, description
   section relations "작업 관계": parent_id, milestone_id, element_id
   table dependency_ids "먼저 끝나야 할 작업": before_id
   step this "작업"

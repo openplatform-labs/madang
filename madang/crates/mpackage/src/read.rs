@@ -247,6 +247,18 @@ pub enum InList {
     Only(Ast),
     Todo(String),
     New(String),
+    /// With a period behind a date: `due_date:month`.
+    Group(Vec<String>),
+    /// The field of the columns, and the button that leads to each of its options. Without any, the field is written.
+    Board(String, Vec<(String, String)>),
+    /// What stands on a card, behind a bar and on a day.
+    Card(Vec<String>),
+    Gantt {
+        start: String,
+        end: String,
+        by: String,
+    },
+    Calendar(String),
 }
 
 #[derive(Debug, Clone, Default)]

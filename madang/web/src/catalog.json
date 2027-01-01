@@ -1038,7 +1038,8 @@
        "table",
        "board",
        "chart",
-       "gantt"
+       "gantt",
+       "calendar"
       ]
      },
      "uniqueItems": true,
@@ -1050,7 +1051,8 @@
       "table",
       "board",
       "chart",
-      "gantt"
+      "gantt",
+      "calendar"
      ],
      "description": "현재 보기."
     },
@@ -1060,7 +1062,7 @@
     },
     "onView": {
      "$ref": "common_types.json#/$defs/Action",
-     "description": "보기를 바꿨다. [adds to context: view (table, board, chart 중 하나)]"
+     "description": "보기를 바꿨다. [adds to context: view (views 중 하나)]"
     }
    },
    "required": [
@@ -1648,7 +1650,7 @@
   },
   "Gantt": {
    "type": "object",
-   "description": "일정표. 줄마다 날짜의 막대 하나이고, 앞의 일과 이어진다. 날짜가 없는 줄은 막대 없이 아래에 따로 모은다. 보기만 하고 끌어서 옮기지 않는다.",
+   "description": "일정표. 줄마다 날짜의 막대 하나이고, 앞의 일과 이어진다. 하루만 있는 줄은 그날의 막대다. canMove이면 막대나 그 끝을 끌거나, 키보드와 날짜 칸으로 옮긴다. 옮기면 화면에 먼저 반영하고, 응답이 오면 서버가 보낸 자료로 맞춘다.",
    "properties": {
     "component": {
      "const": "Gantt"
@@ -1661,9 +1663,54 @@
      "$ref": "common_types.json#/$defs/DynamicString",
      "description": "자료가 없을 때의 문구."
     },
+    "aside": {
+     "type": "boolean",
+     "description": "날짜가 없는 줄을 옆에 따로 모은다. 없으면 제자리에 막대 없이 둔다."
+    },
+    "canMove": {
+     "$ref": "common_types.json#/$defs/DynamicBoolean",
+     "description": "날짜를 옮길 수 있다. 없으면 false. 줄마다의 locked가 먼저다."
+    },
     "onOpen": {
      "$ref": "common_types.json#/$defs/Action",
      "description": "줄을 골랐다. [adds to context: id (줄 id)]"
+    },
+    "onMove": {
+     "$ref": "common_types.json#/$defs/Action",
+     "description": "날짜를 옮겼다. 끝나면 data 전체를 다시 보낸다. 날짜가 없으면 \"\". [adds to context: id (줄 id), fromStart (전의 첫날), fromEnd (전의 마지막 날), start (새 첫날), end (새 마지막 날)]"
+    }
+   },
+   "required": [
+    "component",
+    "data"
+   ]
+  },
+  "Calendar": {
+   "type": "object",
+   "description": "한 달씩 보는 달력. 달은 화면에서 넘기므로 서버는 모든 달의 것을 한 번에 보낸다. 날짜가 없는 것은 옆에 모은다. 좁은 화면에서는 날마다 한 묶음으로 내려 쓴다. 옮기는 것은 Gantt와 같다.",
+   "properties": {
+    "component": {
+     "const": "Calendar"
+    },
+    "data": {
+     "$ref": "common_types.json#/$defs/DynamicValue",
+     "description": "자료. [shape: CalendarData]"
+    },
+    "emptyText": {
+     "$ref": "common_types.json#/$defs/DynamicString",
+     "description": "자료가 없을 때의 문구."
+    },
+    "canMove": {
+     "$ref": "common_types.json#/$defs/DynamicBoolean",
+     "description": "다른 날로 옮길 수 있다. 없으면 false. 항목마다의 locked가 먼저다."
+    },
+    "onOpen": {
+     "$ref": "common_types.json#/$defs/Action",
+     "description": "항목을 골랐다. [adds to context: id (항목 id)]"
+    },
+    "onMove": {
+     "$ref": "common_types.json#/$defs/Action",
+     "description": "다른 날로 옮겼다. 끝나면 data 전체를 다시 보낸다. [adds to context: id (항목 id), fromStart (늘 \"\"), fromEnd (전의 날), start (늘 \"\"), end (새 날. 날짜를 없애면 \"\")]"
     }
    },
    "required": [
@@ -2749,6 +2796,9 @@
      "$ref": "#/components/Gantt"
     },
     {
+     "$ref": "#/components/Calendar"
+    },
+    {
      "$ref": "#/components/WorkQueue"
     },
     {
@@ -3713,7 +3763,7 @@
        },
        "start": {
         "type": "string",
-        "description": "첫날. start와 end 하나라도 비어 있으면 날짜가 없는 줄이다."
+        "description": "첫날. start와 end 가운데 하나만 있으면 그날 하루이고, 둘 다 없으면 날짜가 없는 줄이다."
        },
        "end": {
         "type": "string",
@@ -3749,6 +3799,14 @@
          "type": "string"
         },
         "description": "먼저 끝나야 하는 줄의 id. 보이는 rows에 없는 것은 오지 않는다."
+       },
+       "note": {
+        "type": "string",
+        "description": "막대 뒤의 짧은 글. 예: 담당자."
+       },
+       "locked": {
+        "type": "boolean",
+        "description": "이 줄은 옮길 수 없다."
        }
       },
       "required": [
@@ -3757,6 +3815,14 @@
       ],
       "additionalProperties": false
      }
+    },
+    "startLabel": {
+     "type": "string",
+     "description": "첫날의 이름. 예: \"시작일\"."
+    },
+    "endLabel": {
+     "type": "string",
+     "description": "마지막 날의 이름."
     }
    },
    "required": [
@@ -3764,6 +3830,71 @@
     "until",
     "today",
     "rows"
+   ],
+   "additionalProperties": false
+  },
+  "CalendarData": {
+   "type": "object",
+   "description": "달력의 자료. 날짜는 YYYY-MM-DD다.",
+   "properties": {
+    "today": {
+     "type": "string",
+     "description": "오늘."
+    },
+    "label": {
+     "type": "string",
+     "description": "날짜의 이름. 예: \"마감일\"."
+    },
+    "rows": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/CalendarItem"
+     }
+    }
+   },
+   "required": [
+    "today",
+    "label",
+    "rows"
+   ],
+   "additionalProperties": false
+  },
+  "CalendarItem": {
+   "type": "object",
+   "description": "달력의 항목. 같은 날에서는 온 차례대로 보인다.",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "label": {
+     "type": "string"
+    },
+    "day": {
+     "type": "string",
+     "description": "놓일 날. 없으면 옆에 모은다."
+    },
+    "note": {
+     "type": "string",
+     "description": "아래쪽 작은 글자."
+    },
+    "badges": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/BadgeValue"
+     }
+    },
+    "tone": {
+     "$ref": "#/$defs/Tone",
+     "description": "줄의 색. 글로도 알 수 있어야 한다."
+    },
+    "locked": {
+     "type": "boolean",
+     "description": "이 항목은 옮길 수 없다."
+    }
+   },
+   "required": [
+    "id",
+    "label"
    ],
    "additionalProperties": false
   },
@@ -4194,6 +4325,10 @@
   "Gantt_data": {
    "description": "Gantt.data에 묶인 값.",
    "$ref": "#/$defs/GanttData"
+  },
+  "Calendar_data": {
+   "description": "Calendar.data에 묶인 값.",
+   "$ref": "#/$defs/CalendarData"
   },
   "WorkQueue_items": {
    "description": "WorkQueue.items에 묶인 값.",

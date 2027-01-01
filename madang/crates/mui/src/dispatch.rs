@@ -33,6 +33,7 @@ pub fn act(ask: &Ask, tx: &mut Tx, reply: &mut Reply, what: &What) -> Res<()> {
         (What::View(mode), Place::List(_)) => list::view(ask, tx, reply, *mode)?,
         (What::Row { id, .. }, Place::List(_)) => list::open_row(ask, tx, reply, id)?,
         (What::Move(moved), Place::List(_)) => list::board::move_card(ask, tx, reply, moved)?,
+        (What::MoveDays(moved), Place::List(_)) => list::days::move_days(ask, tx, reply, moved)?,
 
         (What::Query, Place::Report(_)) => report::query(ask, tx, reply)?,
         (What::Answer(answers), Place::Report(_)) => report::answer(ask, tx, reply, answers)?,

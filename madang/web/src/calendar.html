@@ -1,0 +1,75 @@
+@if(!data().rows.length){<p class="empty">{{value('emptyText','보여 줄 것이 없습니다.')}}</p>}
+@else {
+  <div class="days-tools">
+    <div class="calendar-turn" role="group" aria-label="달 바꾸기">
+      <button type="button" class="madang-button" data-kind="ghost" data-turn="before" aria-label="이전 달" (click)="turn(-1)">‹</button>
+      <h2 aria-live="polite">{{name()}}</h2>
+      <button type="button" class="madang-button" data-kind="ghost" data-turn="after" aria-label="다음 달" (click)="turn(1)">›</button>
+      <button type="button" class="madang-button" data-kind="ghost" data-turn="today" (click)="toToday()">오늘</button>
+    </div>
+    <p class="days-count">전체 {{rows().length}}건 · 이 달 {{count()}}건 · {{data().label}} 없음 {{undated().length}}건</p>
+  </div>
+  <div class="days-split" [class.days-beside]="width()>=900&&undated().length" [attr.aria-busy]="moving()">
+    @if(width()&&narrow()){
+      <div class="calendar-days">
+        @for(day of busy();track day){
+          <section [attr.data-day]="dayText(day)" [class.calendar-today]="day===today()">
+            <h3>{{dayName(day)}}@if(day===today()){ · 오늘}</h3>
+            <ul>@for(item of on(day);track item.id){<ng-container *ngTemplateOutlet="entry;context:{$implicit:item}"/>}</ul>
+          </section>
+        } @empty {<p class="empty">이 달에는 없습니다.</p>}
+      </div>
+    } @else if(width()){
+      <table class="calendar-month" [attr.aria-label]="name()">
+        <thead><tr>@for(name of weekdays;track name){<th scope="col">{{name}}</th>}</tr></thead>
+        <tbody>
+          @for(week of weeks();track week[0]){
+            <tr>
+              @for(day of week;track day){
+                <td [attr.data-day]="dayText(day)" [attr.data-target]="target()===dayText(day)?'':null"
+                  [class.calendar-out]="!isIn(day)" [class.calendar-today]="day===today()">
+                  <span class="calendar-date" [attr.aria-label]="dayName(day)+(day===today()?', 오늘':'')">{{date(day)}}</span>
+                  @if(on(day).length){
+                    <ul>@for(item of shown(on(day),dayText(day));track item.id){<ng-container *ngTemplateOutlet="entry;context:{$implicit:item}"/>}</ul>
+                  }
+                  @if(on(day).length>3){
+                    <button type="button" class="calendar-more" [attr.aria-expanded]="isWhole(dayText(day))" (click)="toggleWhole(dayText(day))">
+                      {{isWhole(dayText(day))?'접기':(on(day).length-3)+'건 더'}}<span class="sr-only">, {{dayName(day)}}</span></button>
+                  }
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    }
+    @if(undated().length||target()!==null){
+      <section class="days-aside" data-day="" [attr.data-target]="target()===''?'':null" [attr.aria-label]="data().label+' 없음'">
+        <h3>{{data().label}} 없음 <small>{{undated().length}}건</small></h3>
+        <ul>@for(item of shown(undated(),'beside',beside);track item.id){<ng-container *ngTemplateOutlet="entry;context:{$implicit:item}"/>}</ul>
+        @if(undated().length>beside){
+          <button type="button" class="calendar-more" [attr.aria-expanded]="isWhole('beside')" (click)="toggleWhole('beside')">{{isWhole('beside')?'접기':(undated().length-beside)+'건 더'}}</button>
+        }
+      </section>
+    }
+  </div>
+  <p class="sr-only" [id]="id('-keys')">Enter로 열고, Space로 집어서 옮깁니다.</p>
+}
+<ng-template #entry let-item>
+  <li class="calendar-slot">
+    <button type="button" class="calendar-item" [attr.data-id]="item.id" [attr.data-tone]="item.tone" [class.calendar-item-movable]="canMove(item)"
+      [attr.data-held]="held()?.id===item.id?'':null" [attr.tabindex]="current()===item.id?0:-1" [attr.title]="item.label"
+      [attr.aria-describedby]="canMove(item)?id('-keys'):null"
+      (focus)="active.set(item.id)" (pointerdown)="press($event,item)" (click)="open(item.id)" (keydown)="key($event,item)">
+      <strong>{{item.label}}</strong>
+      @if(item.badges?.length||item.note){
+        <span class="board-meta">@for(badge of item.badges;track $index){<madang-tag [badge]="badge" [onBoard]="true"/>}@if(item.note){<span>{{item.note}}</span>}</span>
+      }
+    </button>
+    @if(canMove(item)){
+      <button type="button" class="days-move" aria-haspopup="dialog" [attr.aria-label]="item.label+' 날짜 바꾸기'" [attr.tabindex]="current()===item.id?0:-1" (click)="askDays(item,$event)">↔</button>
+    }
+  </li>
+</ng-template>
+<madang-day-choice [endLabel]="data().label" (chosen)="take($event)"/>
+<p class="sr-only" role="status" aria-live="polite">{{said()}}</p>

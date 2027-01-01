@@ -26,6 +26,10 @@ guard on project.task when project_id, project_id.owner_id, bucket_id, bucket_id
     let open_child = first(find project.task where parent_id == this and state in ("planned", "running"))
     require open_child == empty else "하위 작업이 남아 있으면 상위 작업을 완료 상태로 둘 수 없습니다. 하위 작업을 완료하거나 취소하십시오. 하위 작업을 추가하거나 다시 열어야 한다면 상위 작업을 먼저 진행 중으로 바꾸십시오."
 
+guard on project.task when start_date, due_date
+  if this.start_date != empty and this.due_date != empty
+    require this.start_date <= this.due_date else "'마감일'은 시작일보다 앞설 수 없습니다."
+
 guard on project.dependency when task_id, before_id, task_id.project_id, before_id.project_id, before_id.state, task_id.state
   require this.task_id != this.before_id else "'먼저 끝날 작업'으로 자기 자신을 고를 수 없습니다."
   require this.task_id.project_id == this.before_id.project_id else "'먼저 끝날 작업'은 같은 프로젝트에서 고르십시오."

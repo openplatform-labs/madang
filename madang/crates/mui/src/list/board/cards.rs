@@ -1,30 +1,59 @@
-//! What stands on the cards of a board.
+//! What stands on the cards of a board and on the days of a calendar.
 
-use super::rights;
 use crate::a2ui::{BadgeValue, BoardCard, Cell, Tone};
 use crate::ask::Ask;
 use crate::list::cells::{Wanted, cells};
 use crate::spot::spot;
-use crate::views::{BoardView, ListView};
+use crate::views::{BoardView, CalendarView, ListView};
 use mbase::{Error, Res};
 use mkernel::Tx;
 
-/// One for each record. Fields that the user may not see are left out.
+/// The paths of what a card shows. Empty ones show nothing.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Face<'a> {
+    title: &'a [String],
+    second: &'a [String],
+    amount: &'a [String],
+    note: &'a [String],
+    badges: &'a [String],
+}
+
+impl<'a> From<&'a BoardView> for Face<'a> {
+    fn from(board: &'a BoardView) -> Face<'a> {
+        Face {
+            title: std::slice::from_ref(&board.title),
+            second: std::slice::from_ref(&board.second),
+            amount: std::slice::from_ref(&board.amount),
+            note: &board.note,
+            badges: &board.badges,
+        }
+    }
+}
+
+impl<'a> From<&'a CalendarView> for Face<'a> {
+    fn from(calendar: &'a CalendarView) -> Face<'a> {
+        Face {
+            title: std::slice::from_ref(&calendar.title),
+            note: &calendar.note,
+            badges: &calendar.badges,
+            ..Face::default()
+        }
+    }
+}
+
+/// One for each record, and none of them locked. Fields that the user may not see are left out.
 pub fn cards(
     ask: &Ask,
     tx: &mut Tx,
     view: &ListView,
-    board: &BoardView,
+    face: Face<'_>,
     ids: &[i64],
 ) -> Res<Vec<BoardCard>> {
-    let title = std::slice::from_ref(&board.title);
-    let second = std::slice::from_ref(&board.second);
-    let amount = std::slice::from_ref(&board.amount);
-    let mut titles = texts(ask, tx, view, title, ids)?.into_iter();
-    let mut seconds = texts(ask, tx, view, second, ids)?.into_iter();
-    let mut amounts = texts(ask, tx, view, amount, ids)?.into_iter();
-    let mut notes = texts(ask, tx, view, &board.note, ids)?.into_iter();
-    let mut badges = badges(ask, tx, view, &board.badges, ids)?.into_iter();
+    let mut titles = texts(ask, tx, view, face.title, ids)?.into_iter();
+    let mut seconds = texts(ask, tx, view, face.second, ids)?.into_iter();
+    let mut amounts = texts(ask, tx, view, face.amount, ids)?.into_iter();
+    let mut notes = texts(ask, tx, view, face.note, ids)?.into_iter();
+    let mut badges = badges(ask, tx, view, face.badges, ids)?.into_iter();
     let mut cards = Vec::new();
     for id in ids {
         let title = titles.next().unwrap_or_default();
@@ -39,7 +68,7 @@ pub fn cards(
             amount: amounts.next().unwrap_or_default(),
             note: notes.next().unwrap_or_default(),
             badges: badges.next().unwrap_or_default(),
-            locked: !rights::may_leave(tx, view, board, *id)?,
+            locked: false,
         });
     }
     Ok(cards)
@@ -55,7 +84,7 @@ fn name(tx: &mut Tx, view: &ListView, id: i64) -> Res<String> {
 }
 
 /// What is at the paths, side by side, for each record.
-fn texts(
+pub fn texts(
     ask: &Ask,
     tx: &mut Tx,
     view: &ListView,

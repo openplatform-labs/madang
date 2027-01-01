@@ -1,6 +1,8 @@
 use super::Checker;
 use crate::spot::{Spot, split_period};
-use crate::views::list::{BoardView, ChartView, Condition, GanttView, ListView, Moves};
+use crate::views::list::{
+    BoardView, CalendarView, ChartView, Condition, GanttView, ListView, Moves,
+};
 use mkernel::Kind;
 
 impl<'a> Checker<'a> {
@@ -66,6 +68,9 @@ impl<'a> Checker<'a> {
         }
         if let Some(gantt) = &view.gantt {
             self.gantt(model, gantt);
+        }
+        if let Some(calendar) = &view.calendar {
+            self.calendar(model, calendar);
         }
         if !view.modes().contains(&view.mode) {
             let name = view.mode.as_str();
@@ -216,8 +221,13 @@ impl<'a> Checker<'a> {
         for badge in &gantt.badges {
             self.kind(model, badge, "예/아니오", |kind| *kind == Kind::Bool);
         }
-        for path in [&gantt.title, &gantt.group] {
+        for path in [&gantt.title, &gantt.group].into_iter().chain(&gantt.note) {
             self.kind(model, path, "값", |_| true);
+        }
+        self.order(model, &gantt.sort);
+        if gantt.can_move {
+            self.own(&gantt.start);
+            self.own(&gantt.end);
         }
         if let Some((links, before)) = &gantt.after {
             let path = format!("{links}.{before}");
@@ -226,6 +236,26 @@ impl<'a> Checker<'a> {
             {
                 self.problem(&format!("{path}은(는) many2one 필드가 아닙니다."));
             }
+        }
+    }
+
+    fn calendar(&mut self, model: &str, calendar: &CalendarView) {
+        self.kind(model, &calendar.on, "날짜", |kind| *kind == Kind::Date);
+        for path in calendar.note.iter().chain(&calendar.badges) {
+            self.kind(model, path, "값", |_| true);
+        }
+        self.kind(model, &calendar.title, "값", |_| true);
+        if calendar.can_move {
+            self.own(&calendar.on);
+        }
+    }
+
+    /// What is moved is a field of the record itself.
+    fn own(&mut self, path: &str) {
+        if path.contains('.') {
+            self.problem(&format!(
+                "{path}은(는) 다른 레코드의 필드라 옮길 수 없습니다."
+            ));
         }
     }
 

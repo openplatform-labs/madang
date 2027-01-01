@@ -91,10 +91,10 @@ export const COMPONENTS = {
       groupOptions: V('Option[]', '묶기 기준.'),
       groupBy: S('현재 묶기 기준. 없으면 "".', both),
       offset: N('조건이 바뀌면 0으로 쓴다. DataTable의 offset과 같은 path에 묶는다.', both),
-      views: {kind: 'static enum list', values: ['table', 'board', 'chart', 'gantt'], doc: '전환할 수 있는 보기. 둘 이상일 때만 보인다.'},
-      view: pick(['table', 'board', 'chart', 'gantt'], '현재 보기.'),
+      views: {kind: 'static enum list', values: ['table', 'board', 'chart', 'gantt', 'calendar'], doc: '전환할 수 있는 보기. 둘 이상일 때만 보인다.'},
+      view: pick(['table', 'board', 'chart', 'gantt', 'calendar'], '현재 보기.'),
       onQuery: action('list.query', '조건이 바뀌었다.', {}, must),
-      onView: action('list.view', '보기를 바꿨다.', {view: 'table, board, chart 중 하나'}),
+      onView: action('list.view', '보기를 바꿨다.', {view: 'views 중 하나'}),
     },
   },
   PeriodBar: {
@@ -246,11 +246,28 @@ export const COMPONENTS = {
     },
   },
   Gantt: {
-    doc: '일정표. 줄마다 날짜의 막대 하나이고, 앞의 일과 이어진다. 날짜가 없는 줄은 막대 없이 아래에 따로 모은다. 보기만 하고 끌어서 옮기지 않는다.',
+    doc: '일정표. 줄마다 날짜의 막대 하나이고, 앞의 일과 이어진다. 하루만 있는 줄은 그날의 막대다. canMove이면 막대나 그 끝을 끌거나, 키보드와 날짜 칸으로 옮긴다. 옮기면 화면에 먼저 반영하고, 응답이 오면 서버가 보낸 자료로 맞춘다.',
     props: {
       data: V('GanttData', '자료.', must),
       emptyText: S('자료가 없을 때의 문구.'),
+      aside: flag('날짜가 없는 줄을 옆에 따로 모은다. 없으면 제자리에 막대 없이 둔다.'),
+      canMove: B('날짜를 옮길 수 있다. 없으면 false. 줄마다의 locked가 먼저다.'),
       onOpen: action('list.open', '줄을 골랐다.', {id: '줄 id'}),
+      onMove: action('days.move', '날짜를 옮겼다. 끝나면 data 전체를 다시 보낸다. 날짜가 없으면 "".', {
+        id: '줄 id', fromStart: '전의 첫날', fromEnd: '전의 마지막 날', start: '새 첫날', end: '새 마지막 날',
+      }),
+    },
+  },
+  Calendar: {
+    doc: '한 달씩 보는 달력. 달은 화면에서 넘기므로 서버는 모든 달의 것을 한 번에 보낸다. 날짜가 없는 것은 옆에 모은다. 좁은 화면에서는 날마다 한 묶음으로 내려 쓴다. 옮기는 것은 Gantt와 같다.',
+    props: {
+      data: V('CalendarData', '자료.', must),
+      emptyText: S('자료가 없을 때의 문구.'),
+      canMove: B('다른 날로 옮길 수 있다. 없으면 false. 항목마다의 locked가 먼저다.'),
+      onOpen: action('list.open', '항목을 골랐다.', {id: '항목 id'}),
+      onMove: action('days.move', '다른 날로 옮겼다. 끝나면 data 전체를 다시 보낸다.', {
+        id: '항목 id', fromStart: '늘 ""', fromEnd: '전의 날', start: '늘 ""', end: '새 날. 날짜를 없애면 ""',
+      }),
     },
   },
   WorkQueue: {

@@ -275,8 +275,9 @@ const checks = {
       assert.equal(await who.count(who.at('edit')), 0);
       assert.equal(await who.count(who.at('run_assign')), 0);
     }
-    await press(da, tasks['늦은 일'], 'complete');
-    await refused(da, /담당자나 프로젝트 책임자만/);
+    // Whose task it is not finds no button for it, since 1.3.0.
+    await da.visit(tasks['늦은 일']);
+    for (const button of ['start', 'complete', 'cancel']) assert.equal(await da.count(da.at(`run_${button}`)), 0);
     await press(ra, tasks['늦은 일'], 'complete');
     await ra.reads({state: '완료'});
   },

@@ -127,11 +127,13 @@ shapes! {
     /// Every day is `2026-12-31`, and both ends belong to it.
     GanttData {
         from: String = "from", until: String = "until", today: String = "today", rows: Vec<GanttRow> = "rows";
+        /// What the two days are called.
+        start_label: String = "startLabel", end_label: String = "endLabel"
     }
     GanttRow {
         id: String = "id", label: String = "label";
         group: String = "group", depth: Option<usize> = "depth",
-        /// Without both of them it has no bar.
+        /// With one of them the bar is that day, and without both there is none.
         start: String = "start", end: String = "end",
         percent: Option<Dec> = "percent",
         /// The same in words.
@@ -141,7 +143,18 @@ shapes! {
         sum: bool = "sum",
         /// Somebody has chosen the day, so what comes before it doesn't move it.
         fixed: bool = "fixed",
-        after: Vec<String> = "after"
+        after: Vec<String> = "after",
+        /// Stands behind the bar.
+        note: String = "note",
+        locked: bool = "locked"
+    }
+    /// `label` is what the day is called, such as "마감일".
+    CalendarData { today: String = "today", label: String = "label", rows: Vec<CalendarItem> = "rows"; }
+    CalendarItem {
+        id: String = "id", label: String = "label";
+        /// Without one it stands beside the month.
+        day: String = "day",
+        note: String = "note", badges: Vec<BadgeValue> = "badges", tone: Option<Tone> = "tone", locked: bool = "locked"
     }
     WorkItem {
         id: String = "id", title: String = "title", location: String = "location";

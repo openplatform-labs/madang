@@ -227,6 +227,9 @@ fn needed(tx: &Tx, view: &ListView, mode: Mode) -> Res<Vec<String>> {
     if let (Mode::Gantt, Some(gantt)) = (mode, &view.gantt) {
         paths.extend([gantt.start.clone(), gantt.end.clone()]);
     }
+    if let (Mode::Calendar, Some(calendar)) = (mode, &view.calendar) {
+        paths.push(calendar.on.clone());
+    }
     Ok(paths)
 }
 

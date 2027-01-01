@@ -6,6 +6,7 @@ use crate::act::{self, Move};
 use crate::ask::Ask;
 use crate::dialog;
 use crate::list::chosen::{Chosen, here};
+use crate::list::days::may_write;
 use crate::list::key::key_of;
 use crate::list::page;
 use crate::place::record_id;
@@ -86,8 +87,7 @@ fn carry_out<'a>(
     if is_new_column {
         step = change_column(ask, tx, view, board, moved)?;
     }
-    let may_order = rights::can_reorder(tx, view, board)?
-        && tx.may_record(&view.model, card, Access::Update)?;
+    let may_order = rights::can_reorder(tx, view, board)? && may_write(ask, tx, view, card)?;
     if !may_order && !is_new_column {
         return Err(refusal("이 보드에서는 카드의 순서를 바꿀 수 없습니다."));
     }
@@ -120,6 +120,9 @@ fn change_column<'a>(
     let (action, args) = match &board.moves {
         Moves::Never => return Err(refusal("이 보드에서는 카드를 옮길 수 없습니다.")),
         Moves::Write => {
+            if !may_write(ask, tx, view, moved.card)? {
+                return Err(refusal("이 카드는 옮길 수 없습니다."));
+            }
             let seen = tx.int(model, moved.card, "write_seq")?;
             let vals = Vals::new().set(&board.by, value);
             tx.save(model, Some(moved.card), seen, vals)?;

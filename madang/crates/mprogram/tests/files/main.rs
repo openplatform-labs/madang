@@ -31,4 +31,6 @@ mod shop;
 mod store;
 mod updates;
 #[cfg(test)]
+mod ways;
+#[cfg(test)]
 mod work;

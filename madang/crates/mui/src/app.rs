@@ -375,10 +375,10 @@ fn run_act(db: &mut Db, ctx: &Ctx, ask: &Ask, act: &Act) -> Res<Reply> {
     Ok(reply)
 }
 
-/// The board has moved the card already, and a queue may offer what somebody else has done.
+/// The screen has moved the card or the bar already, and a queue may offer what somebody else has done.
 fn shows_old_state(act: &Act) -> bool {
     match &act.what {
-        What::Move(_) => true,
+        What::Move(_) | What::MoveDays(_) => true,
         What::Run(run) => matches!(run.on, Target::Queue { .. }),
         _ => false,
     }

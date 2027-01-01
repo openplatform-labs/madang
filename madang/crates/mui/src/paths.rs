@@ -2,8 +2,8 @@
 //! what the browser sends back all take the places from here.
 
 use crate::a2ui::{
-    At, BoardColumn, ChartData, Facet, GanttData, Named, RailItem, ShellNotice, TableGroup,
-    TableRow, token,
+    At, BoardColumn, CalendarData, ChartData, Facet, GanttData, Named, RailItem, ShellNotice,
+    TableGroup, TableRow, token,
 };
 use mbase::Json;
 
@@ -131,6 +131,10 @@ pub fn chart() -> At<ChartData> {
 
 pub fn gantt() -> At<GanttData> {
     At::new("/gantt")
+}
+
+pub fn calendar() -> At<CalendarData> {
+    At::new("/calendar")
 }
 
 // The answers for the params of a report in `main` and of a dialog in `dialog`.

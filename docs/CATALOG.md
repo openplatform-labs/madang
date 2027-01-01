@@ -3,7 +3,7 @@
 `web/tools/gen-docs.mjs`가 만든 문서다. 고칠 것은 `web/tools/catalog-defs.mjs`, `catalog-shapes.mjs`, `catalog-intro.md`에서 고친다. 예시는 모두 공식 A2UI v1.0 schema와 이 catalog로 검증했다(`node test/validate.mjs`).
 
 - catalog id: `urn:madang:catalog:1` (모든 `createSurface.catalogId`에 이 값을 쓴다)
-- schema: `web/src/catalog.json`. 기본 18종 + 우리 29종
+- schema: `web/src/catalog.json`. 기본 18종 + 우리 30종
 - 서버 메시지 검증: `node web/tools/check-messages.mjs 응답.json`. 파일 하나가 세션 하나다. schema뿐 아니라 빠진 child, 도달할 수 없는 component, 묶인 자료의 모양, 행동 이름까지 확인한다.
 
 ## 1. 요청과 응답
@@ -91,9 +91,10 @@ X-Madang: 1
 | `record.action` | StageTrack, WorkQueue, ActionButton | `value`, `id`, `action` |
 | `list.query` | FilterBar, PeriodBar, DataTable, Chart | `set`, `category`, `series` |
 | `list.view` | FilterBar | `view` |
-| `list.open` | DataTable, Board, Gantt | `id`, `field` |
+| `list.open` | DataTable, Board, Gantt, Calendar | `id`, `field` |
 | `board.move` | Board | `id`, `from`, `to`, `after` |
 | `form.change` | InputField, RecordPicker, LineItems | `row`, `field`, `op` |
+| `days.move` | Gantt, Calendar | `id`, `fromStart`, `fromEnd`, `start`, `end` |
 | `log.post` | Timeline | `text` |
 | `message.settle` | Timeline | `id`, `how` |
 | `follow.set` | Followers | `on` |
@@ -409,13 +410,13 @@ X-Madang: 1
 | `groupOptions` | `Option[]` |  | 묶기 기준. |
 | `groupBy` | 문자열 | 양방향 | 현재 묶기 기준. 없으면 "". |
 | `offset` | 숫자 | 양방향 | 조건이 바뀌면 0으로 쓴다. DataTable의 offset과 같은 path에 묶는다. |
-| `views` | `table`, `board`, `chart`, `gantt`의 배열 (고정) |  | 전환할 수 있는 보기. 둘 이상일 때만 보인다. |
-| `view` | `table`, `board`, `chart`, `gantt` |  | 현재 보기. |
+| `views` | `table`, `board`, `chart`, `gantt`, `calendar`의 배열 (고정) |  | 전환할 수 있는 보기. 둘 이상일 때만 보인다. |
+| `view` | `table`, `board`, `chart`, `gantt`, `calendar` |  | 현재 보기. |
 
 | Action | 보통 쓰는 행동 | 더하는 key | 설명 |
 |---|---|---|---|
 | `onQuery` | `list.query` | - | 필수. 조건이 바뀌었다. |
-| `onView` | `list.view` | `view`: table, board, chart 중 하나 | 보기를 바꿨다. |
+| `onView` | `list.view` | `view`: views 중 하나 | 보기를 바꿨다. |
 
 **Facet**: 서버가 정한 조건 하나. 도메인이 아니라 id만 오간다.
 
@@ -964,16 +965,19 @@ X-Madang: 1
 
 ### Gantt
 
-일정표. 줄마다 날짜의 막대 하나이고, 앞의 일과 이어진다. 날짜가 없는 줄은 막대 없이 아래에 따로 모은다. 보기만 하고 끌어서 옮기지 않는다.
+일정표. 줄마다 날짜의 막대 하나이고, 앞의 일과 이어진다. 하루만 있는 줄은 그날의 막대다. canMove이면 막대나 그 끝을 끌거나, 키보드와 날짜 칸으로 옮긴다. 옮기면 화면에 먼저 반영하고, 응답이 오면 서버가 보낸 자료로 맞춘다.
 
 | property | 값 | | 설명 |
 |---|---|---|---|
 | `data` | `GanttData` | 필수 | 자료. |
 | `emptyText` | 문자열 |  | 자료가 없을 때의 문구. |
+| `aside` | boolean (고정) |  | 날짜가 없는 줄을 옆에 따로 모은다. 없으면 제자리에 막대 없이 둔다. |
+| `canMove` | boolean |  | 날짜를 옮길 수 있다. 없으면 false. 줄마다의 locked가 먼저다. |
 
 | Action | 보통 쓰는 행동 | 더하는 key | 설명 |
 |---|---|---|---|
 | `onOpen` | `list.open` | `id`: 줄 id | 줄을 골랐다. |
+| `onMove` | `days.move` | `id`: 줄 id<br>`fromStart`: 전의 첫날<br>`fromEnd`: 전의 마지막 날<br>`start`: 새 첫날<br>`end`: 새 마지막 날 | 날짜를 옮겼다. 끝나면 data 전체를 다시 보낸다. 날짜가 없으면 "". |
 
 **GanttData**: 일정표의 자료. 날짜는 YYYY-MM-DD이고, 시작과 끝의 날을 모두 포함한다.
 
@@ -982,7 +986,9 @@ X-Madang: 1
 | `from` | `string` | 필수 | 그릴 첫날. |
 | `until` | `string` | 필수 | 그릴 마지막 날. |
 | `today` | `string` | 필수 | 오늘. 범위 밖이면 선을 그리지 않는다. |
-| `rows` | `({id: string, label: string, group?: string, depth?: integer, start?: string, end?: string, percent?: Decimal, text?: string, tone?: Tone, badge?: string, sum?: boolean, fixed?: boolean, after?: string[]})[]` | 필수 |  |
+| `rows` | `({id: string, label: string, group?: string, depth?: integer, start?: string, end?: string, percent?: Decimal, text?: string, tone?: Tone, badge?: string, sum?: boolean, fixed?: boolean, after?: string[], note?: string, locked?: boolean})[]` | 필수 |  |
+| `startLabel` | `string` |  | 첫날의 이름. 예: "시작일". |
+| `endLabel` | `string` |  | 마지막 날의 이름. |
 
 ```json
 {
@@ -995,6 +1001,57 @@ X-Madang: 1
     ],
     "dataModel": {
       "gantt": {"from":"2026-11-30","until":"2027-02-14","today":"2026-12-24","rows":[{"id":"1","label":"설계","group":"포장 설비 납품","start":"2026-12-01","end":"2026-12-11","percent":"100","text":"12월 1일 ~ 12월 11일 · 11일 · 100%"},{"id":"2","label":"제작","group":"포장 설비 납품","start":"2026-12-12","end":"2027-01-15","percent":"35","sum":true,"text":"12월 12일 ~ 1월 15일 · 35일 · 35%"},{"id":"3","label":"자재","group":"포장 설비 납품","depth":1,"start":"2026-12-12","end":"2026-12-22","percent":"60","tone":"bad","badge":"늦음","after":["1"],"text":"12월 12일 ~ 12월 22일 · 11일 · 60%"},{"id":"4","label":"제작 외주","group":"포장 설비 납품","depth":1,"start":"2026-12-25","end":"2027-01-15","percent":"0","after":["3"],"text":"12월 25일 ~ 1월 15일 · 22일 · 0%"},{"id":"5","label":"설치","group":"포장 설비 납품","start":"2027-01-20","end":"2027-02-05","percent":"0","fixed":true,"after":["4"],"text":"1월 20일 ~ 2월 5일 · 17일 · 0%"},{"id":"6","label":"경비","group":"포장 설비 납품","text":"날짜 없음"}]}
+    }
+  }
+}
+```
+
+### Calendar
+
+한 달씩 보는 달력. 달은 화면에서 넘기므로 서버는 모든 달의 것을 한 번에 보낸다. 날짜가 없는 것은 옆에 모은다. 좁은 화면에서는 날마다 한 묶음으로 내려 쓴다. 옮기는 것은 Gantt와 같다.
+
+| property | 값 | | 설명 |
+|---|---|---|---|
+| `data` | `CalendarData` | 필수 | 자료. |
+| `emptyText` | 문자열 |  | 자료가 없을 때의 문구. |
+| `canMove` | boolean |  | 다른 날로 옮길 수 있다. 없으면 false. 항목마다의 locked가 먼저다. |
+
+| Action | 보통 쓰는 행동 | 더하는 key | 설명 |
+|---|---|---|---|
+| `onOpen` | `list.open` | `id`: 항목 id | 항목을 골랐다. |
+| `onMove` | `days.move` | `id`: 항목 id<br>`fromStart`: 늘 ""<br>`fromEnd`: 전의 날<br>`start`: 늘 ""<br>`end`: 새 날. 날짜를 없애면 "" | 다른 날로 옮겼다. 끝나면 data 전체를 다시 보낸다. |
+
+**CalendarData**: 달력의 자료. 날짜는 YYYY-MM-DD다.
+
+| key | 값 | | 설명 |
+|---|---|---|---|
+| `today` | `string` | 필수 | 오늘. |
+| `label` | `string` | 필수 | 날짜의 이름. 예: "마감일". |
+| `rows` | `CalendarItem[]` | 필수 |  |
+
+**CalendarItem**: 달력의 항목. 같은 날에서는 온 차례대로 보인다.
+
+| key | 값 | | 설명 |
+|---|---|---|---|
+| `id` | `string` | 필수 |  |
+| `label` | `string` | 필수 |  |
+| `day` | `string` |  | 놓일 날. 없으면 옆에 모은다. |
+| `note` | `string` |  | 아래쪽 작은 글자. |
+| `badges` | `BadgeValue[]` |  |  |
+| `tone` | `Tone` |  | 줄의 색. 글로도 알 수 있어야 한다. |
+| `locked` | `boolean` |  | 이 항목은 옮길 수 없다. |
+
+```json
+{
+  "version": "1.0",
+  "createSurface": {
+    "surfaceId": "main",
+    "catalogId": "urn:madang:catalog:1",
+    "components": [
+      {"id":"root","component":"Calendar","data":{"@path":"/calendar"},"emptyText":"작업이 없습니다.","canMove":true,"onOpen":{"event":{"name":"list.open","context":{"list":"project.task"}}},"onMove":{"event":{"name":"days.move","context":{"list":"project.task"}}}}
+    ],
+    "dataModel": {
+      "calendar": {"today":"2026-12-24","label":"마감일","rows":[{"id":"1","label":"도면 검토","day":"2026-12-22","note":"김서연","badges":[{"text":"완료","tone":"neutral"}],"locked":true},{"id":"2","label":"자재 발주","day":"2026-12-24","note":"박지훈","badges":[{"text":"진행 중","tone":"neutral"}]},{"id":"3","label":"용접 지그 제작","day":"2026-12-24","note":"이도윤","badges":[{"text":"예정","tone":"neutral"}],"tone":"bad"},{"id":"4","label":"시운전 준비","day":"2026-12-31","note":"김서연","badges":[{"text":"예정","tone":"neutral"}]},{"id":"5","label":"설치","day":"2027-01-20","note":"박지훈","badges":[{"text":"예정","tone":"neutral"}]},{"id":"6","label":"교육 자료","note":"이도윤","badges":[{"text":"예정","tone":"neutral"}]}]}
     }
   }
 }

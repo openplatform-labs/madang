@@ -348,7 +348,29 @@ fn lists(ui: &mut Ui, here: &Place) -> Vec<Id> {
         .on_select(act::pick(here));
     let gantt = Gantt::new(ui.put(paths::gantt(), schedule()))
         .empty_text("일정이 없습니다.")
-        .on_open(act::row(here));
+        .aside(true)
+        .can_move(true)
+        .on_open(act::row(here))
+        .on_move(act::days(here));
+    let item = CalendarItem {
+        id: text("1"),
+        label: text("설계"),
+        day: text("2026-12-24"),
+        note: text("김서연"),
+        badges: vec![badge("예정", Tone::Neutral)],
+        tone: Some(Tone::Bad),
+        locked: true,
+    };
+    let data = CalendarData {
+        today: text("2026-12-24"),
+        label: text("마감일"),
+        rows: vec![item],
+    };
+    let calendar = Calendar::new(ui.put(paths::calendar(), data))
+        .empty_text("작업이 없습니다.")
+        .can_move(true)
+        .on_open(act::row(here))
+        .on_move(act::days(here));
     [
         ui.add("filter", bar),
         period,
@@ -356,6 +378,7 @@ fn lists(ui: &mut Ui, here: &Place) -> Vec<Id> {
         ui.add("board", board),
         ui.add("chart", chart),
         ui.add("gantt", gantt),
+        ui.add("calendar", calendar),
     ]
     .into_iter()
     .collect()
@@ -376,6 +399,8 @@ fn schedule() -> GanttData {
         sum: true,
         fixed: true,
         after: vec![text("1")],
+        note: text("김서연"),
+        locked: true,
     };
     let undated = GanttRow {
         id: text("1"),
@@ -387,6 +412,8 @@ fn schedule() -> GanttData {
         until: text("2026-12-31"),
         today: text("2026-12-24"),
         rows: vec![undated, row],
+        start_label: text("시작일"),
+        end_label: text("마감일"),
     }
 }
 
@@ -688,6 +715,7 @@ fn the_builders_know_the_whole_catalog() -> Res<()> {
         "Totals",
         "Chart",
         "Gantt",
+        "Calendar",
         "WorkQueue",
         "StatTile",
         "Timeline",

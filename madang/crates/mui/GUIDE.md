@@ -281,7 +281,8 @@ fn a_clerk_sees_what_waits() -> Res<()> {
 | 저장한 뒤에는 못 고치는 칸 | `Item::new("code").once()` |
 | 카드 보드 | `BoardView::by("stage_id")`. 표에서 `.due()`인 날짜는 카드의 `.badges(..)`에서도 남은 날로 보인다. 옮겼을 때 할 일은 `Moves::Write`(필드 쓰기), `Moves::action`, `Moves::each` |
 | 차트 | `ChartView::bar("date:month").sum("total").series("state")`. 막대 아래에 이름이 다 들어가지 않으면 화면이 막대를 눕힌다. 기간이 아닌 것에는 `line`을 쓰지 않는다 |
-| 간트 | `GanttView::between("starts", "ends")`에 `.title(..)`, `.group(..)`, `.level("깊이")`, `.percent(..)`, `.sum("묶음인가")`, `.fixed("고정한 날")`, `.badges(..)`, `.after("앞뒤 줄", "앞의 레코드")`. 보기만 하고 끌어 옮기지 못한다. 둘 중 하나라도 없는 줄은 "날짜 없음"으로 남는다. 색은 `ListView::mark`에서 온다. 처음부터 간트로 열려면 `.opens_as(Mode::Gantt)` |
+| 간트 | `GanttView::between("starts", "ends")`에 `.title(..)`, `.group(..)`, `.level("깊이")`, `.percent(..)`, `.sum("묶음인가")`, `.fixed("고정한 날")`, `.badges(..)`, `.after("앞뒤 줄", "앞의 레코드")`. 하나만 있으면 그날 하루로 그린다. 둘 다 없는 줄은 제자리에 "날짜 없음"으로 남고, `.sets_aside()`이면 옆에 모인다. `.note(..)`는 막대 뒤의 글, `.sort(..)`는 간트에서만 쓰는 차례다. `.can_move()`이면 그 레코드를 고칠 수 있는 사람이 끌거나 키보드로 날짜를 옮긴다. 색은 `ListView::mark`에서 온다. 처음부터 간트로 열려면 `.opens_as(Mode::Gantt)` |
+| 달력 | `CalendarView::on("due_date")`에 `.title(..)`, `.note(..)`, `.badges(..)`, `.can_move()`. 날짜가 없는 것은 옆에 모인다. 간트와 달력은 2,000건까지 그리고, 넘으면 그렇다고 적는다. 옮기기는 레코드의 쓰기 권한과 폼의 `locked_when`을 따르며, 그사이 날짜가 바뀌었으면 거절한다 |
 | 여러 건에 한 번에 | `.bulk("행동")` |
 | 폼 위쪽의 강조 버튼 | `FormView::next("행동")`을 일의 순서로 적는다. 지금 할 수 있는 첫 행동이 강조된다. 더 좁히려면 `next_when`. 품목이 없는 견적처럼 먼저 채울 것이 있으면 `.edit_first_when(조건)`이 '수정'을 강조한다 |
 | 행동의 이름이 레코드에 따라 다를 때 | `Button::new().label_when(조건, "지급")`. 먼저 맞는 것이 쓰인다. 대화상자의 제목은 `DialogView::title_when(조건, 제목)` |

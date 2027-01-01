@@ -1,11 +1,11 @@
 madang bundle 1
-file module.mod 670
+file module.mod 725
 module project "프로젝트와 작업"
   maker madang
-  version 1.2.0
+  version 1.3.0
   language 1
   platform 1
-  summary "프로젝트의 작업과 마일스톤을 관리하고 투입 시간을 기록합니다. 수주 프로젝트에 이으면 끝낸 작업이 진척이 됩니다."
+  summary "프로젝트의 작업과 마일스톤을 관리하고 투입 시간을 기록합니다. 작업을 표, 보드, 간트, 달력으로 봅니다. 수주 프로젝트에 이으면 끝낸 작업이 진척이 됩니다."
   needs app_base
   needs app_job
   reads res.users: name
@@ -22,13 +22,13 @@ module project "프로젝트와 작업"
   part rules/checks.mod
   part rules/buttons.mod
 
-file about.a2ui 1804
+file about.a2ui 1908
   {"version":"1.0","createSurface":{"surfaceId":"about","catalogId":"urn:madang:catalog:1","components":[
     {"id":"root","component":"Column","children":["intro","steps"]},
     {"id":"intro","component":"Text","text":"고객과 함께하는 프로젝트에서 누가 무엇을 언제까지 할지 정하고, 진행률과 투입 시간을 한곳에서 확인합니다."},
     {"id":"steps","component":"Section","title":"쓰는 차례","columns":1,"children":["plan","work","record","contract","share"]},
     {"id":"plan","component":"Field","label":"프로젝트와 작업을 만듭니다","value":"프로젝트에 고객을 정하고 작업을 추가합니다. 작업에서 담당자와 우선순위, 상위 작업, 선행 작업을 정할 수 있습니다."},
-    {"id":"work","component":"Field","label":"남은 일을 확인합니다","value":"작업 목록에서 내 작업과 지난 마감을 찾습니다. 남은 선행 작업이나 하위 작업이 있으면 먼저 처리하십시오."},
+    {"id":"work","component":"Field","label":"남은 일을 확인합니다","value":"작업 목록에서 내 작업과 지난 마감을 찾습니다. 같은 작업을 표, 보드, 간트, 달력으로 바꿔 보고, 맡은 일은 끌어서 옮깁니다. 남은 선행 작업이나 하위 작업이 있으면 먼저 처리하십시오."},
     {"id":"record","component":"Field","label":"일한 시간을 적습니다","value":"시간 기록에 작업과 작업일, 투입 시간을 적습니다. 작업과 프로젝트에서 합계를, 마일스톤에서 달성 여부를 확인합니다."},
     {"id":"contract","component":"Field","label":"수주 프로젝트에 잇습니다","value":"프로젝트에 수주 프로젝트를, 작업에 수주 작업을 고릅니다. 수주 작업의 진척 재는 법이 팀의 작업이면, 끝낸 작업의 비율이 진척으로 적힙니다. 회사 안의 일이면 비워 둡니다."},
     {"id":"share","component":"Field","label":"공개 범위를 정합니다","value":"비공개로 두면 책임자, 참여자, 그 프로젝트의 작업 담당자에게만 목록과 양식이 보입니다."}
@@ -135,13 +135,14 @@ model project.seat "작업 담당 자리"
   allow project.user read with project_id
 
 
-file models/task.mod 2558
+file models/task.mod 2594
 model project.task "작업"
   field name text "작업 이름" required
   field project_id link project.project "프로젝트" required readonly on_delete refuse
   field bucket_id link project.bucket "집계 구간" required readonly on_delete refuse
   field assignee_id link res.users "담당자" required readonly on_delete refuse
   field seat_id link project.seat "담당 자리" readonly on_delete refuse
+  field start_date date "시작일"
   field due_date date "마감일" indexed
   field priority choice "우선순위" required default normal
     low "낮음"
@@ -198,21 +199,22 @@ model project.time "시간 기록"
   allow project.worker create, write, delete where employee_id == me and task_id.assignee_id == me and task_id.project_id.company_id in my_companies
 
 
-file rules/buttons.mod 5899
+file rules/buttons.mod 5643
 button add_task on project.project "작업 추가" for project.owner where owner_id == me
   done "작업을 추가했습니다. 위의 작업 단계에서 열 수 있습니다."
   review "새 작업" confirm "작업 추가"
     ask title text "작업 이름" required
+    ask start date "시작일"
     ask due date "마감일"
     ask element link job.element "수주 작업"
   do
     let bucket = first(find project.bucket where project_id == this and size < 32 order "id")
     if bucket != empty
-      create project.task (name: ask.title, project_id: this, bucket_id: bucket, assignee_id: this.owner_id, due_date: ask.due, element_id: ask.element)
+      create project.task (name: ask.title, project_id: this, bucket_id: bucket, assignee_id: this.owner_id, start_date: ask.start, due_date: ask.due, element_id: ask.element)
     else
       require count(this.bucket_ids) < 32 else "이 프로젝트의 집계 구간이 모두 찼습니다. 새 프로젝트를 사용하십시오."
       create project.bucket (project_id: this) as made
-      create project.task (name: ask.title, project_id: this, bucket_id: made, assignee_id: this.owner_id, due_date: ask.due, element_id: ask.element)
+      create project.task (name: ask.title, project_id: this, bucket_id: made, assignee_id: this.owner_id, start_date: ask.start, due_date: ask.due, element_id: ask.element)
 
 button assign on project.task "담당자 지정" for project.owner where project_id.owner_id == me
   done "작업 담당자를 바꿨습니다."
@@ -286,22 +288,19 @@ button assign on project.task "담당자 지정" for project.owner where project
                         else
                           require no else "이 프로젝트에는 책임자 외 여덟 명이 이미 작업을 맡고 있습니다. 담당자가 줄어든 뒤 다시 지정하십시오."
 
-button start on project.task "시작" for project.worker where state == "planned"
+button start on project.task "시작" for project.worker where state == "planned" and (assignee_id == me or project_id.owner_id == me)
   done "작업을 시작했습니다."
   do
-    require this.assignee_id == me or this.project_id.owner_id == me else "작업 담당자나 프로젝트 책임자만 이 작업을 시작할 수 있습니다."
     set this.state = "running"
 
-button complete on project.task "완료" for project.worker where state in ("planned", "running")
+button complete on project.task "완료" for project.worker where state in ("planned", "running") and (assignee_id == me or project_id.owner_id == me)
   done "작업을 완료했습니다."
   do
-    require this.assignee_id == me or this.project_id.owner_id == me else "작업 담당자나 프로젝트 책임자만 이 작업을 완료할 수 있습니다."
     set this.state = "done"
 
-button cancel on project.task "취소" for project.worker where state in ("planned", "running")
+button cancel on project.task "취소" for project.worker where state in ("planned", "running") and (assignee_id == me or project_id.owner_id == me)
   done "작업을 취소했습니다."
   do
-    require this.assignee_id == me or this.project_id.owner_id == me else "작업 담당자나 프로젝트 책임자만 이 작업을 취소할 수 있습니다."
     set this.state = "cancelled"
 
 button achieve on project.milestone "달성" for project.owner where project_id.owner_id == me and state == "planned"
@@ -310,7 +309,7 @@ button achieve on project.milestone "달성" for project.owner where project_id.
     set this.state = "achieved"
 
 
-file rules/checks.mod 5873
+file rules/checks.mod 6087
 guard on project.bucket when project_id, task_ids
   require count(this.task_ids) <= 32 else "이 집계 구간이 찼습니다. 프로젝트에서 새 작업을 추가하십시오."
 
@@ -338,6 +337,10 @@ guard on project.task when project_id, project_id.owner_id, bucket_id, bucket_id
     require open_dependency == empty else "선행 작업이 남아 있으면 이를 기다리는 작업을 완료 상태로 둘 수 없습니다. 선행 작업을 완료하거나 취소하십시오. 선행 작업을 추가하거나 다시 열어야 한다면 이를 기다리는 작업을 먼저 진행 중으로 바꾸십시오."
     let open_child = first(find project.task where parent_id == this and state in ("planned", "running"))
     require open_child == empty else "하위 작업이 남아 있으면 상위 작업을 완료 상태로 둘 수 없습니다. 하위 작업을 완료하거나 취소하십시오. 하위 작업을 추가하거나 다시 열어야 한다면 상위 작업을 먼저 진행 중으로 바꾸십시오."
+
+guard on project.task when start_date, due_date
+  if this.start_date != empty and this.due_date != empty
+    require this.start_date <= this.due_date else "'마감일'은 시작일보다 앞설 수 없습니다."
 
 guard on project.dependency when task_id, before_id, task_id.project_id, before_id.project_id, before_id.state, task_id.state
   require this.task_id != this.before_id else "'먼저 끝날 작업'으로 자기 자신을 고를 수 없습니다."
@@ -369,7 +372,7 @@ guard on project.time when hours
   require this.hours > 0 else "'시간'은 0보다 커야 합니다."
 
 
-file screens/project.mod 2438
+file screens/project.mod 2696
 menu crm project "프로젝트"
 
 list project.project "프로젝트" in project
@@ -378,10 +381,15 @@ list project.project "프로젝트" in project
   new "새 프로젝트"
 
 list project.task "작업" in project
-  columns name, project_id, assignee_id, due_date, priority, state, total_hours
+  columns name, project_id, assignee_id, start_date, due_date, priority, state, total_hours
   filter remaining "남은 작업" where state in ("planned", "running")
   filter mine "내 작업" where assignee_id == me
   filter overdue "마감 지난 작업" where due_date != empty and due_date < today and state in ("planned", "running")
+  group state, project_id, assignee_id, due_date:month
+  board state (running: start, done: complete, cancelled: cancel)
+  card project_id, assignee_id, state, due_date
+  gantt start_date to due_date by project_id
+  calendar due_date
 
 list project.time "시간 기록" in project
   columns name, task_id, employee_id, day, hours, note
@@ -407,7 +415,7 @@ form project.task
   track state except cancelled
   facts due_date, total_hours
   next start, complete
-  section main "작업": name, project_id, assignee_id, due_date, priority, state, description
+  section main "작업": name, project_id, assignee_id, start_date, due_date, priority, state, description
   section relations "작업 관계": parent_id, milestone_id, element_id
   table dependency_ids "먼저 끝나야 할 작업": before_id
   step this "작업"

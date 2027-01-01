@@ -35,6 +35,7 @@ pub struct ListView {
     pub board: Option<BoardView>,
     pub chart: Option<ChartView>,
     pub gantt: Option<GanttView>,
+    pub calendar: Option<CalendarView>,
     /// How the list opens. The table can always be chosen.
     pub mode: Mode,
     /// The label of the button for a new record. There is none if the user may not create one.
@@ -133,7 +134,7 @@ pub struct ChartView {
     pub is_stacked: bool,
 }
 
-/// Records as bars between two dates, one on each line, in the order of the list. It is only looked at.
+/// Records as bars between two dates, one on each line. With one of both days, the bar is that day.
 #[derive(Debug, Clone, PartialEq)]
 pub struct GanttView {
     /// Fields with the first and the last day. Both belong to the bar.
@@ -141,8 +142,10 @@ pub struct GanttView {
     pub end: String,
     /// The label of the record if it is empty.
     pub title: String,
-    /// Lines with the same value stand together under it. The list has to be sorted by it.
+    /// Lines with the same value stand together under it. They have to be sorted by it.
     pub group: String,
+    /// As `ListView::sort`, and before it.
+    pub sort: String,
     /// An integer that says how far a line is moved in, from 1.
     pub level: String,
     /// How much of it is done, from 0 to 100.
@@ -153,8 +156,59 @@ pub struct GanttView {
     pub fixed: String,
     /// Boolean fields whose labels stand beside the bar while they are true.
     pub badges: Vec<String>,
+    /// What stands behind the bar, such as who does it.
+    pub note: Vec<String>,
     /// A one2many and its many2one that names what has to be finished first.
     pub after: Option<(String, String)>,
+    /// Gathers lines without a day beside the others. Where lines lie within each other they stay in their places.
+    pub sets_aside: bool,
+    /// Moving a bar writes the two fields, for those who may write them.
+    pub can_move: bool,
+}
+
+/// Records on the days of a month. Those without a day are gathered beside it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CalendarView {
+    /// A date field.
+    pub on: String,
+    /// The label of the record if it is empty.
+    pub title: String,
+    pub note: Vec<String>,
+    pub badges: Vec<String>,
+    /// Moving a record to another day writes the field, for those who may write it.
+    pub can_move: bool,
+}
+
+impl CalendarView {
+    pub fn on(field: &str) -> CalendarView {
+        CalendarView {
+            on: field.to_string(),
+            title: String::new(),
+            note: Vec::new(),
+            badges: Vec::new(),
+            can_move: false,
+        }
+    }
+
+    pub fn title(mut self, path: &str) -> CalendarView {
+        self.title = path.to_string();
+        self
+    }
+
+    pub fn note(mut self, paths: &[&str]) -> CalendarView {
+        self.note = owned(paths);
+        self
+    }
+
+    pub fn badges(mut self, paths: &[&str]) -> CalendarView {
+        self.badges = owned(paths);
+        self
+    }
+
+    pub fn can_move(mut self) -> CalendarView {
+        self.can_move = true;
+        self
+    }
 }
 
 impl GanttView {
@@ -164,12 +218,16 @@ impl GanttView {
             end: end.to_string(),
             title: String::new(),
             group: String::new(),
+            sort: String::new(),
             level: String::new(),
             percent: String::new(),
             sum: String::new(),
             fixed: String::new(),
             badges: Vec::new(),
+            note: Vec::new(),
             after: None,
+            sets_aside: false,
+            can_move: false,
         }
     }
 
@@ -180,6 +238,26 @@ impl GanttView {
 
     pub fn group(mut self, path: &str) -> GanttView {
         self.group = path.to_string();
+        self
+    }
+
+    pub fn sort(mut self, order: &str) -> GanttView {
+        self.sort = order.to_string();
+        self
+    }
+
+    pub fn note(mut self, paths: &[&str]) -> GanttView {
+        self.note = owned(paths);
+        self
+    }
+
+    pub fn sets_aside(mut self) -> GanttView {
+        self.sets_aside = true;
+        self
+    }
+
+    pub fn can_move(mut self) -> GanttView {
+        self.can_move = true;
         self
     }
 
@@ -234,6 +312,7 @@ impl ListView {
             board: None,
             chart: None,
             gantt: None,
+            calendar: None,
             mode: Mode::Table,
             new_button: Some(NEW.to_string()),
             defaults: Vals::new(),
@@ -354,6 +433,11 @@ impl ListView {
         self
     }
 
+    pub fn calendar(mut self, calendar: CalendarView) -> ListView {
+        self.calendar = Some(calendar);
+        self
+    }
+
     pub fn opens_as(mut self, mode: Mode) -> ListView {
         self.mode = mode;
         self
@@ -402,6 +486,9 @@ impl ListView {
         }
         if self.gantt.is_some() {
             modes.push(Mode::Gantt);
+        }
+        if self.calendar.is_some() {
+            modes.push(Mode::Calendar);
         }
         modes
     }

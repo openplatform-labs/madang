@@ -1,16 +1,15 @@
 //! The data of a schedule: a line for each record, with its days in numbers and in words.
 
-use super::paging;
-use crate::a2ui::{GanttData, GanttRow, Tone};
+use super::board::cards::texts;
+use super::days;
+use crate::a2ui::{GanttData, GanttRow, Mode, Tone};
+use crate::ask::Ask;
 use crate::list::table::marks;
 use crate::spot::spot;
 use crate::views::{GanttView, ListView};
 use mbase::{Date, Error, Res};
-use mkernel::{Domain, Kind, Query, Tx, Value};
+use mkernel::{Domain, Kind, Tx, Value};
 use std::collections::BTreeSet;
-
-/// More lines are no picture any more.
-const MAX_ROWS: usize = 300;
 
 pub struct Shown {
     pub data: GanttData,
@@ -18,23 +17,30 @@ pub struct Shown {
 }
 
 /// `chosen` has made sure that the user may see both dates. Whatever else is hidden from the user is left out.
-pub fn shown(tx: &mut Tx, view: &ListView, gantt: &GanttView, matches: &Domain) -> Res<Shown> {
-    let order = paging::order(tx, view, "")?;
-    let total = tx.count(&view.model, matches.clone())?;
-    let first = Query::new(matches.clone()).order(&order).page(0, MAX_ROWS);
-    let ids = tx.page(&view.model, &first)?;
+pub fn shown(
+    ask: &Ask,
+    tx: &mut Tx,
+    view: &ListView,
+    gantt: &GanttView,
+    matches: &Domain,
+) -> Res<Shown> {
+    let (ids, note) = days::first(tx, view, &gantt.sort, matches)?;
     let known: BTreeSet<i64> = ids.iter().copied().collect();
     let tones = marks(tx, view, &ids)?;
     let gantt = seen(tx, view, gantt)?;
+    let mut notes = texts(ask, tx, view, &gantt.note, &ids)?.into_iter();
+    let can_move = days::can_move(tx, view, Mode::Gantt)?;
     let today = tx.today();
     let (mut from, mut until) = (today, today);
     let mut rows = Vec::new();
     for id in &ids {
         let mut row = row(tx, view, &gantt, *id, &known)?;
         row.tone = tones.get(id).copied().filter(|tone| *tone != Tone::Neutral);
-        if let Some((start, end)) = days(tx, view, &gantt, *id)? {
+        if let Some((start, end)) = days_of(tx, view, &gantt, *id)? {
             (from, until) = (from.min(start), until.max(end));
         }
+        row.note = notes.next().unwrap_or_default();
+        row.locked = can_move && !days::may_write(ask, tx, view, *id)?;
         rows.push(row);
     }
     Ok(Shown {
@@ -43,10 +49,15 @@ pub fn shown(tx: &mut Tx, view: &ListView, gantt: &GanttView, matches: &Domain) 
             until: until.to_string(),
             today: today.to_string(),
             rows,
+            start_label: label(tx, view, &gantt.start)?,
+            end_label: label(tx, view, &gantt.end)?,
         },
-        note: (total > ids.len())
-            .then(|| format!("줄이 많아 처음 {MAX_ROWS}개만 보입니다. 조건으로 좁히십시오.")),
+        note,
     })
+}
+
+pub fn label(tx: &Tx, view: &ListView, path: &str) -> Res<String> {
+    Ok(spot(tx.registry(), &view.model, path)?.field.label.clone())
 }
 
 /// Without what the user may not see.
@@ -79,10 +90,14 @@ fn seen(tx: &mut Tx, view: &ListView, gantt: &GanttView) -> Res<GanttView> {
     Ok(seen)
 }
 
-fn days(tx: &mut Tx, view: &ListView, gantt: &GanttView, id: i64) -> Res<Option<(Date, Date)>> {
+/// What the bar covers.
+fn days_of(tx: &mut Tx, view: &ListView, gantt: &GanttView, id: i64) -> Res<Option<(Date, Date)>> {
     let start = tx.date(&view.model, id, &gantt.start)?;
     let end = tx.date(&view.model, id, &gantt.end)?;
-    Ok(start.zip(end).filter(|(start, end)| start <= end))
+    let start_or_end = start.or(end);
+    Ok(start_or_end
+        .zip(end.or(start))
+        .filter(|(start, end)| start <= end))
 }
 
 fn row(
@@ -116,7 +131,20 @@ fn row(
     }
     row.badge = badges.join(", ");
     let mut text = Vec::new();
-    if let Some((start, end)) = days(tx, view, gantt, id)? {
+    let own = [
+        tx.date(model, id, &gantt.start)?,
+        tx.date(model, id, &gantt.end)?,
+    ];
+    let bar = days_of(tx, view, gantt, id)?;
+    if let (Some(_), [Some(day), None] | [None, Some(day)]) = (bar, own) {
+        let (place, path) = if own[1].is_some() {
+            (&mut row.end, &gantt.end)
+        } else {
+            (&mut row.start, &gantt.start)
+        };
+        *place = day.to_string();
+        text.push(format!("{} {day}", label(tx, view, path)?));
+    } else if let Some((start, end)) = bar {
         row.start = start.to_string();
         row.end = end.to_string();
         let length = end.days_since(start).saturating_add(1);

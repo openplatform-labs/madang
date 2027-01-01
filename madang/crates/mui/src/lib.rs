@@ -34,8 +34,8 @@ pub mod views;
 pub use a2ui::{ChartKind, DialogSize, Icon, InputKind, Mode, StageIcon, Tone};
 pub use app::{App, Channels, Module, Rules, declare, declare_models, declare_screens, no_screens};
 pub use views::{
-    Amount, AskedRow, BoardView, Button, ChartView, Column, Command, DialogView, Elsewhere, Facet,
-    FormView, GanttView, Item, LineField, Lines, ListView, Moves, Param, ParamKind, Queue, Report,
-    ReportCell, ReportChart, ReportColumn, ReportRow, ReportView, Screens, Section, Shortcut,
-    Shortcuts, Stat, StatValue, Step, Totals, Views,
+    Amount, AskedRow, BoardView, Button, CalendarView, ChartView, Column, Command, DialogView,
+    Elsewhere, Facet, FormView, GanttView, Item, LineField, Lines, ListView, Moves, Param,
+    ParamKind, Queue, Report, ReportCell, ReportChart, ReportColumn, ReportRow, ReportView,
+    Screens, Section, Shortcut, Shortcuts, Stat, StatValue, Step, Totals, Views,
 };

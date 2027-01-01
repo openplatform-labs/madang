@@ -67,6 +67,23 @@ fn in_list(line: &Line, is_new: bool) -> Got<ListPart> {
         }
         "todo" if is_new => InList::Todo(at.short_name()?),
         "new" if is_new => InList::New(at.text()?),
+        "group" if is_new => InList::Group(groups(&mut at)?),
+        "board" if is_new => InList::Board(at.short_name()?, ways(&mut at)?),
+        "card" if is_new => InList::Card(at.names()?),
+        "gantt" if is_new => {
+            let start = at.short_name()?;
+            at.must_word("to")?;
+            InList::Gantt {
+                start,
+                end: at.short_name()?,
+                by: if at.takes_word("by") {
+                    at.name()?
+                } else {
+                    String::new()
+                },
+            }
+        }
+        "calendar" if is_new => InList::Calendar(at.short_name()?),
         _ => return unknown(line, &word),
     };
     at.end()?;
@@ -76,6 +93,39 @@ fn in_list(line: &Line, is_new: bool) -> Got<ListPart> {
         after,
         what,
     })
+}
+
+/// `state, due_date:month`.
+fn groups(at: &mut Cursor<'_>) -> Got<Vec<String>> {
+    let mut found = Vec::new();
+    loop {
+        let path = at.name()?;
+        found.push(if at.takes(":") {
+            format!("{path}:{}", at.short_name()?)
+        } else {
+            path
+        });
+        if !at.takes(",") {
+            return Ok(found);
+        }
+    }
+}
+
+/// `(running: start, done: complete)`, or nothing.
+fn ways(at: &mut Cursor<'_>) -> Got<Vec<(String, String)>> {
+    let mut found = Vec::new();
+    if !at.takes("(") {
+        return Ok(found);
+    }
+    loop {
+        let option = at.short_name()?;
+        at.must(":")?;
+        found.push((option, at.short_name()?));
+        if !at.takes(",") {
+            at.must(")")?;
+            return Ok(found);
+        }
+    }
 }
 
 pub fn form(at: &mut Cursor<'_>, line: &Line, is_new: bool, faults: &mut Faults) -> Got<FormDecl> {

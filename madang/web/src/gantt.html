@@ -15,6 +15,7 @@
         @if(hasLinks()){<li><svg width="22" height="10"><path class="gantt-link" d="M0 5H16"/><path class="gantt-tip" d="M22 5L15 1.5V8.5Z"/></svg>먼저 끝나야 함</li>}
       </ul>
     }
+    @if(value('aside',false)){<p class="days-count">전체 {{rows().length}}건 · 날짜 없음 {{undated().length}}건</p>}
     <button type="button" class="madang-button" data-kind="ghost" data-as-table [attr.aria-pressed]="asTable()"
       (click)="asTable.set(!asTable())">{{asTable()?'그림으로 보기':'표로 보기'}}</button>
   </div>
@@ -29,9 +30,9 @@
                 <th scope="row" [style.padding-inline-start.px]="8+16*(item.depth??0)">
                   @if(has('onOpen')){<button type="button" class="chart-link" (click)="open(item)">{{item.label}}</button>}@else{{{item.label}}}
                 </th>
-                @if(line.bar){<td>{{item.start}}@if(item.fixed){ (고정)}</td><td>{{item.end}}</td>}@else{<td colspan="2">날짜 없음</td>}
+                @if(line.bar){<td>{{item.start||'없음'}}@if(item.fixed){ (고정)}</td><td>{{item.end||'없음'}}</td>}@else{<td colspan="2">날짜 없음</td>}
                 <td class="gantt-number">@if(item.percent!==undefined){{{+item.percent}}%}</td>
-                <td [attr.data-tone]="item.tone">{{item.badge}}</td>
+                <td [attr.data-tone]="item.tone">{{item.badge}}@if(item.badge&&item.note){ · }{{item.note}}</td>
                 <td>{{before(item)}}</td>
               </tr>
             } @else {<tr class="gantt-title"><th scope="colgroup" colspan="6">{{line.title}}</th></tr>}
@@ -40,6 +41,8 @@
       </table>
     </div>
   } @else if(width()){
+    <div class="days-split" [class.days-beside]="beside()" [attr.aria-busy]="moving()">
+    @if(lines().length){
     <div #scroller class="gantt-scroll" (pointerleave)="lit.set('')">
       <div class="gantt-plane" [style.inline-size.px]="nameWidth()+plotWidth()">
         <div class="gantt-corner" [style.inline-size.px]="nameWidth()" [style.block-size.px]="head"></div>
@@ -58,14 +61,15 @@
             @if(line.item;as item){
               <li [style.block-size.px]="row" [attr.data-on]="isLit(item.id)?'':null" (pointerenter)="lit.set(item.id)">
                 @if(has('onOpen')){
-                  <button type="button" class="gantt-name" [attr.data-row]="line.index" [attr.tabindex]="at()===line.index?0:-1" [attr.title]="item.label"
+                  <button type="button" class="gantt-name" [attr.data-row]="line.index" [attr.data-name]="item.id" [attr.data-held]="held()?.id===item.id?'':null" [attr.tabindex]="at()===line.index?0:-1" [attr.title]="item.label"
                     [style.padding-inline-start.px]="8+14*(item.depth??0)" (focus)="enter(line)" (blur)="lit.set('')" (click)="open(item)"><span>{{item.label}}</span>
                     @if(!line.bar){<small aria-hidden="true">날짜 없음</small>}<span class="sr-only">, {{words(item)}}</span></button>
                 } @else {
-                  <span class="gantt-name" [attr.data-row]="line.index" [attr.tabindex]="at()===line.index?0:-1" [attr.title]="item.label"
+                  <span class="gantt-name" [attr.data-row]="line.index" [attr.data-name]="item.id" [attr.tabindex]="at()===line.index?0:-1" [attr.title]="item.label"
                     [style.padding-inline-start.px]="8+14*(item.depth??0)" (focus)="enter(line)" (blur)="lit.set('')"><span>{{item.label}}</span>
                     @if(!line.bar){<small aria-hidden="true">날짜 없음</small>}<span class="sr-only">, {{words(item)}}</span></span>
                 }
+                @if(canMove(item)){<button type="button" class="days-move" aria-haspopup="dialog" [attr.aria-label]="item.label+' 날짜 바꾸기'" [attr.tabindex]="at()===line.index?0:-1" (click)="askDays(item,$event)">↔</button>}
               </li>
             } @else {<li class="gantt-title" [style.block-size.px]="row" [attr.title]="line.title"><strong>{{line.title}}</strong></li>}
           }
@@ -87,13 +91,18 @@
           }
           @for(line of lines();track $index){
             @if(line.item&&line.bar){
-              <g class="gantt-item" [attr.data-bar]="line.item.id" [attr.data-tone]="line.item.tone">
+              <g class="gantt-item" [attr.data-bar]="line.item.id" [attr.data-tone]="line.item.tone" [attr.data-moves]="canMove(line.item)?'':null" [attr.data-held]="held()?.id===line.item.id?'':null"
+                (pointerdown)="grab($event,line.item,'all')">
                 @if(line.item.sum){<path class="gantt-sum" [attr.d]="sumPath(line.bar,line.y)"/>}
                 @else {
                   <rect class="gantt-bar" [attr.x]="line.bar.x" [attr.y]="line.y+(row-bar)/2" [attr.width]="line.bar.width" [attr.height]="bar"/>
                   @if(line.bar.done){<rect class="gantt-done" [attr.x]="line.bar.x" [attr.y]="line.y+(row-bar)/2" [attr.width]="line.bar.done" [attr.height]="bar"/>}
                 }
                 @if(line.item.fixed){<path class="gantt-pin" [attr.d]="'M'+line.bar.x+' '+(line.y+row/2-6)+'l6 6l-6 6l-6 -6Z'"/>}
+                @if(hasBoth(line.item)&&canMove(line.item)){
+                  <rect class="gantt-end" data-end="start" [attr.x]="line.bar.x-4" [attr.y]="line.y+(row-bar)/2" width="8" [attr.height]="bar" (pointerdown)="$event.stopPropagation();grab($event,line.item,'start')"/>
+                  <rect class="gantt-end" data-end="end" [attr.x]="line.bar.x+line.bar.width-4" [attr.y]="line.y+(row-bar)/2" width="8" [attr.height]="bar" (pointerdown)="$event.stopPropagation();grab($event,line.item,'end')"/>
+                }
                 @if(line.note&&!line.item.sum){<text [attr.x]="noteAt(line).x" [attr.y]="line.y+row/2" [attr.text-anchor]="noteAt(line).anchor" dominant-baseline="central">{{line.note}}</text>}
               </g>
             }
@@ -101,5 +110,25 @@
         </svg>
       </div>
     </div>
+    } @else {<p class="empty">날짜가 있는 것이 없습니다.</p>}
+    @if(undated().length){
+      <section class="days-aside" aria-label="날짜 없음">
+        <h3>날짜 없음 <small>{{undated().length}}건</small></h3>
+        <ul>
+          @for(item of shownAside();track item.id){
+            <li>
+              @if(has('onOpen')){<button type="button" class="days-open" [attr.data-name]="item.id" (click)="open(item)">{{item.label}}</button>}
+              @else{<span class="days-open" tabindex="-1" [attr.data-name]="item.id">{{item.label}}</span>}
+              @if(item.group||item.note){<small>{{item.group}}@if(item.group&&item.note){ · }{{item.note}}</small>}
+              @if(canMove(item)){<button type="button" class="days-move" aria-haspopup="dialog" [attr.aria-label]="item.label+' 날짜 정하기'" (click)="askDays(item,$event)">↔</button>}
+            </li>
+          }
+        </ul>
+        @if(undated().length>most){<button type="button" class="calendar-more" [attr.aria-expanded]="whole()" (click)="whole.set(!whole())">{{whole()?'접기':(undated().length-most)+'건 더'}}</button>}
+      </section>
+    }
+    </div>
   }
 }
+<madang-day-choice [startLabel]="data().startLabel||'시작'" [endLabel]="data().endLabel||'끝'" (chosen)="commit($event)"/>
+<p class="sr-only" role="status" aria-live="polite">{{said()}}</p>

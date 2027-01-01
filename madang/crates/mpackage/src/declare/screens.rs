@@ -1,5 +1,7 @@
 //! Menus, lists, forms and the dialogs of reviews.
 
+mod ways;
+
 use super::parts::{confirmed, names};
 use crate::check::{Checker, Mode, Sort};
 use crate::fault::{Faults, Got, fault};
@@ -108,6 +110,7 @@ impl Maker<'_> {
             for part in &decl.parts {
                 view = self.in_list(view, decl, part, &filters, faults);
             }
+            self.once(decl, faults);
             s.list(view);
         } else if !self.package.is_off {
             s.change_list(&decl.model, |view: ListView| {
@@ -173,6 +176,22 @@ impl Maker<'_> {
                 view.todo(name)
             }
             InList::New(label) => view.new_button(label),
+            InList::Group(paths) => {
+                for path in paths {
+                    faults.keep(self.group(line, model, path));
+                }
+                view.group_by(&names(paths))
+            }
+            InList::Card(paths) => {
+                faults.keep(self.paths(line, model, paths));
+                view
+            }
+            InList::Board(..) | InList::Gantt { .. } | InList::Calendar(_) => {
+                match faults.keep(self.way(view.clone(), decl, part)) {
+                    Some(view) => view,
+                    None => view,
+                }
+            }
         }
     }
 

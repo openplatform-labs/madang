@@ -3,8 +3,8 @@
 use super::event::Event;
 use super::props::components;
 use super::shape::{
-    BoardColumn, ChartData, Facet, GanttData, SelectOption, TableColumn, TableGroup, TableRow,
-    WorkItem,
+    BoardColumn, CalendarData, ChartData, Facet, GanttData, SelectOption, TableColumn, TableGroup,
+    TableRow, WorkItem,
 };
 use super::ui::Id;
 use super::value::{At, Flag, Named, Number, Text};
@@ -65,7 +65,18 @@ components! {
     /// What has a start and an end, on one line each.
     Gantt = "Gantt" (D data: At<GanttData> = "data") {
         empty_text: Text = "emptyText",
+        /// Lines without a day stand beside the others.
+        aside: bool = "aside",
+        can_move: Flag = "canMove",
         on_open: Event = "onOpen",
+        on_move: Event = "onMove",
+    }
+    /// What has a day, month by month.
+    Calendar = "Calendar" (D data: At<CalendarData> = "data") {
+        empty_text: Text = "emptyText",
+        can_move: Flag = "canMove",
+        on_open: Event = "onOpen",
+        on_move: Event = "onMove",
     }
     WorkQueue = "WorkQueue" (T title: Text = "title", C count: Number = "count", I items: At<Vec<WorkItem>> = "items") {
         location: Text = "location",

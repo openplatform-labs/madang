@@ -133,13 +133,13 @@ fn a_line_says_its_days_in_numbers_and_words() -> Res<()> {
         ids[0].to_string()
     );
     assert!(found[2].path("/depth").is_some());
-    // Half a period is none, and a day that was chosen for nothing says nothing.
-    assert!(found[3].path("/start").is_none());
-    assert!(found[3].path("/fixed").is_none());
-    assert_eq!(found[3].str("text")?, "날짜 없음 · 0%");
+    // With one of both days, the bar is that day.
+    assert_eq!(found[3].str("start")?, "2030-01-01");
+    assert!(found[3].path("/end").is_none());
+    assert_eq!(found[3].str("text")?, "시작 2030-01-01 · 0%");
     let data = boss.data("main", "/gantt");
     assert_eq!(data.str("from")?, "2026-01-10");
-    assert_eq!(data.str("until")?, data.str("today")?);
+    assert_eq!(data.str("until")?, "2030-01-01");
     boss.save(env!("CARGO_TARGET_TMPDIR"), "gantt")?;
     // Who may not see the day that was chosen isn't told that there is one.
     let mut clerk = Browser::of(&app, clerk)?;
@@ -168,14 +168,14 @@ fn an_empty_schedule_says_so_and_a_long_one_is_cut() -> Res<()> {
     assert!(rows(&clerk).is_empty());
     assert_eq!(text_at(&clerk, "/empty"), "일이 없습니다.");
     app.run(&Ctx::system(), |tx| {
-        for number in 0..301 {
+        for number in 0..2_001 {
             tx.create(TASK, vals! { "name" => format!("일 {number}") })?;
         }
         Ok(())
     })?;
     clerk.visit("list/plan.task")?;
-    assert_eq!(rows(&clerk).len(), 300);
-    assert!(text_at(&clerk, "/note").contains("처음 300개만"));
+    assert_eq!(rows(&clerk).len(), 2_000);
+    assert!(text_at(&clerk, "/note").contains("처음 2000건만"));
     Ok(())
 }
 

@@ -11,7 +11,7 @@
 mod cells;
 mod change;
 pub mod condition;
-mod draft;
+pub mod draft;
 mod editing;
 mod flow;
 mod header;

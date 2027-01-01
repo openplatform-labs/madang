@@ -5,7 +5,7 @@
 use crate::a2ui::{ActionName, Event, Mode};
 use crate::paths;
 use crate::place::{ListQuery, Place, read_pairs, record_id};
-use mbase::{Error, Json, Res};
+use mbase::{Date, Error, Json, Res};
 use mkernel::{Close, Decide, Settle};
 
 #[derive(Debug, Clone, PartialEq)]
@@ -46,6 +46,7 @@ pub enum What {
     Change(Change),
     Run(Run),
     Move(Move),
+    MoveDays(MoveDays),
     Submit {
         /// The number of the open dialog, see `Desk::dialog`.
         dialog: String,
@@ -87,6 +88,7 @@ impl What {
             What::Save
                 | What::Run(_)
                 | What::Move(_)
+                | What::MoveDays(_)
                 | What::Submit { .. }
                 | What::Post(_)
                 | What::Settle { .. }
@@ -154,6 +156,21 @@ pub struct Move {
     pub after: Option<i64>,
     /// The user has said yes to the question of the action.
     pub is_confirmed: bool,
+}
+
+/// A record was moved in time, on a schedule or a calendar. Nobody but `days` decides which fields these are.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MoveDays {
+    pub id: i64,
+    pub from: Days,
+    pub to: Days,
+}
+
+/// The first and the last day. A calendar has only the last one.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Days {
+    pub start: Option<Date>,
+    pub end: Option<Date>,
 }
 
 fn event(name: ActionName, here: &Place) -> Event {
@@ -245,6 +262,11 @@ pub fn answer_queue(queue: &str, id: i64, action: &str) -> Event {
 /// For `Board`, which adds the card and the columns.
 pub fn card(here: &Place) -> Event {
     event(ActionName::BoardMove, here)
+}
+
+/// For `Gantt` and `Calendar`, which add the record and its days before and after.
+pub fn days(here: &Place) -> Event {
+    event(ActionName::DaysMove, here)
 }
 
 /// Moves the card after the question of its action was answered. The dialog has no data of the list, so `here` has to be
@@ -386,6 +408,17 @@ impl Act {
                 },
                 is_confirmed: text(context, "value") == YES,
             }),
+            ActionName::DaysMove => What::MoveDays(MoveDays {
+                id: record_id(context.str("id")?)?,
+                from: Days {
+                    start: day(context, "fromStart")?,
+                    end: day(context, "fromEnd")?,
+                },
+                to: Days {
+                    start: day(context, "start")?,
+                    end: day(context, "end")?,
+                },
+            }),
             ActionName::DialogSubmit => What::Submit {
                 dialog: text(context, "dialog"),
                 action: text(context, "action"),
@@ -514,6 +547,14 @@ fn plain(value: &Json) -> String {
 fn text(from: &Json, key: &str) -> String {
     let found = from.get(key).and_then(|value| value.as_str());
     found.unwrap_or("").to_string()
+}
+
+/// `None` if it is empty, which means that there is no day.
+fn day(from: &Json, key: &str) -> Res<Option<Date>> {
+    match text(from, key).as_str() {
+        "" => Ok(None),
+        day => Date::parse(day).map(Some).map_err(|_| malformed()),
+    }
 }
 
 fn texts(from: &Json, key: &str) -> Vec<String> {
