@@ -1,5 +1,6 @@
 // Segments in the books: who manages the books says which goods are of which, a buyer finds the segment on the line
-// without choosing, and a cost that nobody gave one is moved by an entry. Usage: node web/test/flow/segment.mjs
+// without choosing, the result by segment adds up and opens the cost that nobody gave one, an entry moves it, and a
+// company that wants it so lets nobody leave it out. Usage: node web/test/flow/segment.mjs
 // [PROGRAM [ASSETS]], from the workspace. Pictures are left in web/test/out/flow/segment.
 import assert from 'node:assert/strict';
 import {booksAgree, day, finish, openTeam} from './team.mjs';
@@ -14,6 +15,10 @@ const create = async (model, values) => {
   await admin.save();
   return admin.saved(model);
 };
+
+/** The rows of the report on the screen by the text of their first cell. */
+const figures = async () => new Map(await account.page.js(
+  `[...document.querySelectorAll('madang-table tbody tr')].map(r => [...r.children].map(c => readable(c))).map(c => [c[0], c])`));
 
 await office.work({
   async 'everyone comes in'() {
@@ -55,8 +60,15 @@ await office.work({
     assert.match((await purchase.cellsOf('line_ids'))[0]['부문'], /사무용품사업부/);
   },
 
-  async 'a cost without one is posted'() {
+  async 'a cost of one is posted, and one without'() {
     await account.today();
+    await account.visit('form/account.move/new');
+    await account.addLine('line_ids', {account_id: '6010', name: '사무용품 급여', debit: '300000', segment_id: '사무용품사업부'});
+    await account.addLine('line_ids', {account_id: '1020', name: '사무용품 급여', credit: '300000'});
+    await account.save();
+    await account.saved('account.move');
+    await account.press('run_post');
+    await account.reads({state: '전기'});
     await account.visit('form/account.move/new');
     await account.addLine('line_ids', {account_id: '6010', name: '부문 없는 급여', debit: '700000'});
     await account.addLine('line_ids', {account_id: '1020', name: '부문 없는 급여', credit: '700000'});
@@ -67,8 +79,32 @@ await office.work({
     await account.shot('4-entry');
   },
 
+  async 'the result by segment is that of the company, and leads to what is missing'() {
+    await account.visit('report/account.income');
+    const company = await figures();
+    await account.visit('report/segment.income');
+    await account.shot('5-income');
+    const heads = await account.texts('madang-table thead th');
+    assert.equal(heads[1], '사무용품사업부');
+    assert.deepEqual(heads.slice(-2), ['지정 안 됨', '회사']);
+    const own = await figures();
+    for (const [name, cells] of company) assert.equal(own.get(name).at(-1), cells.at(-1), name);
+    const last = [...own.keys()].at(-1);
+    assert.equal(last, '부문이 빠진 줄 1개');
+    await account.openRow(last);
+    await account.shown('list/account.move.line');
+    await account.shot('5-missing');
+  },
+
+  async 'one segment goes by months'() {
+    await account.visit('report/segment.income');
+    await account.fill({segment: '사무용품사업부'});
+    await account.shot('5-months');
+    assert.equal((await account.texts('madang-table thead th')).includes('지정 안 됨'), false);
+  },
+
   async 'the accountant moves it, and both lines say so'() {
-    await account.visit('list/account.move.line');
+    await account.visit('list/account.move.line?facets=no_segment');
     await account.shot('5-ledger');
     const id = await account.page.js(`[...document.querySelectorAll('madang-table tr[data-id]')].find(r => readable(r).includes('6010') && readable(r).includes('700,000'))?.dataset.id`);
     assert.ok(id, 'the line of the wage');
@@ -85,6 +121,30 @@ await office.work({
     const lines = await account.rowsOf('line_ids');
     assert.equal(lines.length, 2);
     assert.equal(lines.filter(words => words.includes('공통')).length, 1);
+  },
+
+  async 'then nothing is missing'() {
+    await account.visit('report/segment.income');
+    assert.equal([...(await figures()).keys()].at(-1), '순이익');
+  },
+
+  async 'when the company wants it so, nobody leaves it out'() {
+    await admin.visit('form/account.settings/1');
+    await admin.press('edit');
+    await admin.fill({segments_missing: 'block'});
+    await admin.shot('9-settings');
+    await admin.save();
+    await account.today();
+    await account.visit('form/account.move/new');
+    await account.addLine('line_ids', {account_id: '6010', name: '또 빠뜨린 급여', debit: '1000'});
+    await account.addLine('line_ids', {account_id: '1020', name: '또 빠뜨린 급여', credit: '1000'});
+    await account.save();
+    await account.saved('account.move');
+    await account.press('run_post');
+    await account.shot('9-refused');
+    assert.match(await account.text('body'), /'또 빠뜨린 급여'\(6010 급여\) 줄에 '부문'이 없습니다/);
+    await account.reads({state: '초안'});
+    await account.click('.shell-notice button');
   },
 
   async 'the books agree'() {

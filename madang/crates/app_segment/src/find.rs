@@ -164,10 +164,16 @@ fn is_counted(tx: &mut Tx, id: i64) -> Res<bool> {
 }
 
 fn of_source(tx: &mut Tx, id: i64) -> Res<Option<Found>> {
+    // The order may have been delivered before anybody gave it a segment. Then it has none for good, and only whoever
+    // writes the invoice can still say one.
+    let is_item = tx.link(LINE, id, "item_of")?.is_some();
+    let mut is_open = false;
+    let mut takes_back = false;
     let mut comes_from = false;
     for by in TAKEN_BACK {
         if let Some(line) = tx.link(LINE, id, by)? {
             comes_from = true;
+            takes_back = true;
             let own = shift::stands(tx, line)?;
             if own.is_some() {
                 return Ok(Some(Found::Fixed(own)));
@@ -177,13 +183,19 @@ fn of_source(tx: &mut Tx, id: i64) -> Res<Option<Found>> {
     for by in ORDERED {
         if tx.link(LINE, id, by)?.is_some() {
             comes_from = true;
+            is_open |= is_item;
             let own = tx.link(LINE, id, &format!("{by}.{OF}"))?;
             if own.is_some() {
                 return Ok(Some(Found::Fixed(own)));
             }
         }
     }
-    Ok(comes_from.then_some(Found::Fixed(None)))
+    // What takes back a line without one has none either, or the two would not go up against each other.
+    Ok(comes_from.then_some(if is_open && !takes_back {
+        Found::Free(None)
+    } else {
+        Found::Fixed(None)
+    }))
 }
 
 /// An entry of the stock. If it stands for several changes that aren't of the same segment, nobody can say.

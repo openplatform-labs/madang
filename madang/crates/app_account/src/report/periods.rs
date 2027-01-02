@@ -148,8 +148,8 @@ fn year_names(year: Span) -> (&'static str, &'static str) {
     }
 }
 
-/// For a report with `since` and `until`.
-pub(super) fn spans(tx: &mut Tx, params: &Vals) -> Res<Shortcuts> {
+/// The buttons of a report with `since` and `until`.
+pub fn spans(tx: &mut Tx, params: &Vals) -> Res<Shortcuts> {
     let today = tx.today();
     let month = Span::months(today.month_start(), 1)?;
     let quarter = Span::months(quarter_start(today)?, 3)?;

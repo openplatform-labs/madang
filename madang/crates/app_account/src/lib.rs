@@ -13,7 +13,7 @@ pub mod matching;
 mod partner;
 pub mod payment;
 mod product;
-mod report;
+pub mod report;
 mod seed;
 pub mod settings;
 pub mod tax;
@@ -81,7 +81,7 @@ pub fn screens(s: &mut Screens) {
 
 /// Where lists and reports stand in the rail.
 pub(crate) const STAGE: &str = "account";
-pub(crate) const REPORTS: &str = "account.reports";
+pub const REPORTS: &str = "account.reports";
 pub(crate) const SETUP: &str = "account.setup";
 
 /// A mistake of the user, in words for the screen.

@@ -3,12 +3,14 @@
 
 mod ageing;
 mod balance_sheet;
-mod income;
+pub mod income;
 mod ledger;
 mod partners;
 mod periods;
 mod trial;
 mod vat;
+
+pub use periods::spans;
 
 use crate::entry::{self, LINE};
 use crate::{READER, REPORTS, account, refuse, settings, this_day};
@@ -204,14 +206,15 @@ fn period(tx: &mut Tx, params: &Vals) -> Res<(Date, Date)> {
     Ok((since, until))
 }
 
-fn since_param() -> Param {
+/// The first day of a period, at first that of this year of the books.
+pub fn since_param() -> Param {
     Param::date("since", "시작일")
         .required()
         .default_with(this_year)
 }
 
 /// Up to the end of the year, so that an entry of a coming day isn't missing.
-fn until_param() -> Param {
+pub fn until_param() -> Param {
     Param::date("until", "종료일")
         .required()
         .default_with(periods::year_end)

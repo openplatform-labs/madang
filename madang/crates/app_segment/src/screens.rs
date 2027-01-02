@@ -1,7 +1,7 @@
 //! The segments and what gives them, and the segment on the lines of the other documents.
 
 use crate::axis::OF;
-use crate::{first, segment, settings, shift};
+use crate::{first, missing, report, segment, settings, shift};
 use app_account::{entry, settings::MODEL as SETTINGS};
 use app_job::job;
 use app_purchase::order;
@@ -22,6 +22,7 @@ pub(crate) fn screens(s: &mut Screens) {
     firsts(s);
     documents(s);
     ledger(s);
+    report::screens(s);
 }
 
 fn segments(s: &mut Screens) {
@@ -54,7 +55,7 @@ fn segments(s: &mut Screens) {
         form.section(
             Section::new("segments", "부문")
                 .when(has_segments())
-                .fields(&[settings::SINCE, settings::COMMON]),
+                .fields(&[settings::SINCE, settings::COMMON, settings::MISSING]),
         )
     });
 }
@@ -115,6 +116,7 @@ fn ledger(s: &mut Screens) {
     s.change_list(entry::LINE, |list| {
         list.column(Column::new(OF).hide_narrow())
             .group_by(&[OF])
+            .facet(Facet::computed(missing::FACET, missing::TITLE, missing::all).group("segment"))
             .bulk(shift::ACTION)
     });
     s.change_form(entry::LINE, |form| {

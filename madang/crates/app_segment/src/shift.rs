@@ -40,7 +40,7 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
 }
 
 /// The line that has put the amount of this one into another segment, unless it was taken back.
-fn put(tx: &mut Tx, id: i64) -> Res<Option<i64>> {
+pub(crate) fn put(tx: &mut Tx, id: i64) -> Res<Option<i64>> {
     let amount = tx.dec(LINE, id, "balance")?;
     let moved = field(MOVED).eq(id).and(field("state").eq("posted"));
     for line in tx.search(LINE, moved)? {
@@ -168,6 +168,12 @@ fn check(tx: &mut Tx, id: i64, to: i64, date: Date) -> Res<()> {
         "에서 고른 줄에는 금액이 없습니다."
     } else if is_taken_out(tx, id, amount)? {
         "의 줄은 부문에서 뺀 금액입니다. 넣은 쪽의 줄을 고르십시오."
+    } else if tx
+        .link(LINE, id, &format!("mirror_of_id.{MOVED}"))?
+        .is_some()
+    {
+        // The line that was moved first has its amount again, and would be told to have it twice.
+        "의 줄은 부문을 옮긴 것을 되돌린 금액입니다. 처음에 옮겼던 줄을 고르십시오."
     } else if put(tx, id)?.is_some() {
         "의 줄은 이미 다른 부문으로 옮겼습니다. 옮긴 전표의 줄을 고르십시오."
     } else if tx.link(LINE, id, OF)? == Some(to) {

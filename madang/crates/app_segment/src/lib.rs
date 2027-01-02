@@ -6,7 +6,9 @@
 mod axis;
 mod find;
 pub mod first;
+mod missing;
 mod project;
+mod report;
 mod screens;
 pub mod segment;
 pub mod settings;

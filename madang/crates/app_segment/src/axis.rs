@@ -2,7 +2,7 @@
 //! keeps it: the segment that a line had when it was posted is noted beside it, and every check compares the two.
 
 use crate::find::{self, Found, READS};
-use crate::{refuse, segment, shift};
+use crate::{missing, refuse, segment, shift};
 use app_account::entry::{self, LINE};
 use app_purchase::{bill, line as purchase, receipt};
 use app_stock::{moves, value};
@@ -280,6 +280,7 @@ fn line_added(tx: &mut Tx, ids: &[i64]) -> Res<()> {
         if tx.text(LINE, *id, "state")? == "posted" {
             settle(tx, *id)?;
             seal(tx, *id, true)?;
+            missing::check(tx, &[*id])?;
         } else {
             let own = tx.link(LINE, *id, OF)?;
             let found = find::of_line(tx, *id)?;
@@ -331,13 +332,17 @@ fn seal(tx: &mut Tx, id: i64, is_posted: bool) -> Res<()> {
 fn entry_moved(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     for id in ids {
         let is_posted = tx.text(entry::MODEL, *id, "state")? == "posted";
-        for line in tx.links(entry::MODEL, *id, "line_ids")? {
+        let lines = tx.links(entry::MODEL, *id, "line_ids")?;
+        for line in &lines {
             if is_posted {
-                settle(tx, line)?;
+                settle(tx, *line)?;
             } else {
-                shift::check_opened(tx, line)?;
+                shift::check_opened(tx, *line)?;
             }
-            seal(tx, line, is_posted)?;
+            seal(tx, *line, is_posted)?;
+        }
+        if is_posted {
+            missing::check(tx, &lines)?;
         }
     }
     Ok(())

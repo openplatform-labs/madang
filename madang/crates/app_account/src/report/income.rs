@@ -11,7 +11,8 @@ const PARTS: [(&str, &str, &str); 6] = [
     ("income_tax", "법인세비용", "순이익"),
 ];
 
-const WAYS: [(&str, &str); 4] = [
+/// What `compare` may be.
+pub const WAYS: [(&str, &str); 4] = [
     ("months", "달마다"),
     ("quarters", "분기마다"),
     ("before", "바로 앞 기간과"),
@@ -51,25 +52,160 @@ struct Layout {
     last: Last,
 }
 
+/// A column of the statement: the lines that it is about, and what they come to by account.
+struct Figures {
+    label: String,
+    lines: Domain,
+    balances: BTreeMap<i64, Dec>,
+}
+
 fn run(tx: &mut Tx, params: &Vals) -> Res<Report> {
+    by_periods(tx, params, Domain::All)
+}
+
+/// The income statement with a column for each period, as `since`, `until` and `compare` of the params say, of the lines
+/// for which this holds. For reports of other modules on a part of the company.
+pub fn by_periods(tx: &mut Tx, params: &Vals, only: Domain) -> Res<Report> {
     let books = Books::of(tx)?;
     let (since, until) = period(tx, params)?;
     let whole = Span { since, until };
+    let own = books.posted().and(only);
     let accounts = accounts(tx)?;
-    let months = Months::of(tx, books.posted().and(whole.condition()))?;
+    let months = Months::of(tx, own.clone().and(whole.condition()))?;
     let layout = layout(&accounts, &months, whole, &params.text("compare"))?;
-    let mut found = Vec::new();
-    for (_, span) in &layout.columns {
+    let mut columns = Vec::new();
+    for (label, span) in &layout.columns {
         let is_part = span.since >= whole.since && span.until <= whole.until;
-        found.push(if is_part {
+        let balances = if is_part {
             let first = span.since.month_start();
             months.sum(|month| month >= first && month <= span.until)?
         } else {
-            balances(tx, books.posted().and(span.condition()))?
+            balances(tx, own.clone().and(span.condition()))?
+        };
+        columns.push(Figures {
+            label: label.clone(),
+            lines: own.clone().and(span.condition()),
+            balances,
         });
     }
-    let mut report = Report::new(headings(&layout));
-    let count = layout.columns.len();
+    let all = own.and(whole.condition());
+    let (last, label) = (layout.last, "합계");
+    let mut report = table(books, &accounts, &columns, last, label, &all)?;
+    report.note = match layout.columns.as_slice() {
+        [(_, now), (_, other)] if layout.last == Last::Change => {
+            format!("{}, 비교 {}", days(now), days(other))
+        }
+        _ => days(&whole),
+    };
+    Ok(report)
+}
+
+/// The income statement of one period with a column for each part of the company, such as its segments. The lines say by a
+/// many2one which part they are of, and are gone through once.
+pub struct Split {
+    books: Books,
+    whole: Span,
+    by: String,
+    accounts: Vec<Account>,
+    found: BTreeMap<Option<i64>, BTreeMap<i64, Dec>>,
+}
+
+/// A column: the records in the field, and `None` for the lines that have none there.
+#[derive(Debug, Clone)]
+pub struct Part {
+    pub label: String,
+    pub keys: Vec<Option<i64>>,
+}
+
+impl Split {
+    /// From `since` until `until` of the params.
+    pub fn of(tx: &mut Tx, params: &Vals, by: &str) -> Res<Split> {
+        let books = Books::of(tx)?;
+        let (since, until) = period(tx, params)?;
+        let whole = Span { since, until };
+        let accounts = accounts(tx)?;
+        let mut found: BTreeMap<Option<i64>, BTreeMap<i64, Dec>> = BTreeMap::new();
+        let domain = books.posted().and(whole.condition()).and(is_result());
+        for group in tx.group(LINE, domain, &[by, "account_id"], &["debit", "credit"])? {
+            if let ([part, Value::Ref(account)], [debit, credit]) =
+                (group.keys.as_slice(), group.sums.as_slice())
+            {
+                let own = found.entry(part.as_ref_id()).or_default();
+                own.insert(*account, debit.sub(*credit)?);
+            }
+        }
+        Ok(Split {
+            books,
+            whole,
+            by: by.to_string(),
+            accounts,
+            found,
+        })
+    }
+
+    /// The records that have an amount, and `None` if lines without one do. With each how much has gone through its
+    /// accounts, to tell the big ones from the small ones.
+    pub fn sizes(&self) -> Res<Vec<(Option<i64>, Dec)>> {
+        let mut found = Vec::new();
+        for (key, own) in &self.found {
+            let mut size = Dec::ZERO;
+            for amount in own.values() {
+                size = size.add(amount.abs()?)?;
+            }
+            if !size.is_zero() {
+                found.push((*key, size));
+            }
+        }
+        Ok(found)
+    }
+
+    /// The days that it is about.
+    pub fn days(&self) -> (Date, Date) {
+        (self.whole.since, self.whole.until)
+    }
+
+    /// `all` are the lines that the last column is about, and `sum` is what it is called.
+    pub fn report(&self, parts: &[Part], all: Domain, sum: &str) -> Res<Report> {
+        let whole = self.books.posted().and(self.whole.condition());
+        let mut columns = Vec::new();
+        for part in parts {
+            let mut balances = BTreeMap::new();
+            for key in &part.keys {
+                for (account, amount) in self.found.get(key).into_iter().flatten() {
+                    let sum = balances.entry(*account).or_insert(Dec::ZERO);
+                    *sum = sum.add(*amount)?;
+                }
+            }
+            let ids: Vec<i64> = part.keys.iter().flatten().copied().collect();
+            let mut own = field(&self.by).is_in(ids);
+            if part.keys.contains(&None) {
+                own = own.or(field(&self.by).is_empty());
+            }
+            columns.push(Figures {
+                label: part.label.clone(),
+                lines: whole.clone().and(own),
+                balances,
+            });
+        }
+        let all = whole.and(all);
+        let accounts = &self.accounts;
+        let mut report = table(self.books, accounts, &columns, Last::Sum, sum, &all)?;
+        report.note = days(&self.whole);
+        Ok(report)
+    }
+}
+
+/// The rows, the same for all ways to cut the columns. `all` are the lines of the columns together.
+fn table(
+    books: Books,
+    accounts: &[Account],
+    columns: &[Figures],
+    last: Last,
+    last_label: &str,
+    all: &Domain,
+) -> Res<Report> {
+    let mut report = Report::new(headings(columns, last, last_label));
+    let count = columns.len();
     let mut result = vec![Dec::ZERO; count];
     for (kind, title, sum_title) in PARTS {
         let is_income = matches!(kind, "revenue" | "other_income");
@@ -77,22 +213,23 @@ fn run(tx: &mut Tx, params: &Vals) -> Res<Report> {
         let mut rows = Vec::new();
         for account in accounts.iter().filter(|account| account.kind == kind) {
             let mut amounts = Vec::new();
-            for balances in &found {
-                let balance = balances.get(&account.id).copied().unwrap_or(Dec::ZERO);
+            for column in columns {
+                let balance = column.balances.get(&account.id);
+                let balance = balance.copied().unwrap_or(Dec::ZERO);
                 amounts.push(if is_income { balance.neg()? } else { balance });
             }
             if amounts.iter().all(|amount| amount.is_zero()) {
                 continue;
             }
             add(&mut sums, &amounts)?;
-            let own = books.posted().and(field("account_id").eq(account.id));
             let label = format!("{INDENT}{}", account.label);
-            let cells = row(books, &layout, &label, &amounts, true)?;
-            rows.push(opening(cells, &layout, whole, own, &account.label));
+            let cells = row(books, last, &label, &amounts, true)?;
+            let own = field("account_id").eq(account.id);
+            rows.push(opening(cells, columns, all, own, &account.label));
         }
-        let own = books.posted().and(field("account_type").eq(kind));
-        let head = row(books, &layout, title, &sums, false)?.tone(Tone::Info);
-        report.row(opening(head, &layout, whole, own, title));
+        let head = row(books, last, title, &sums, false)?.tone(Tone::Info);
+        let own = field("account_type").eq(kind);
+        report.row(opening(head, columns, all, own, title));
         for row in rows {
             report.row(row);
         }
@@ -106,15 +243,9 @@ fn run(tx: &mut Tx, params: &Vals) -> Res<Report> {
             add(&mut result, &less)?;
         }
         if !sum_title.is_empty() {
-            report.row(row(books, &layout, sum_title, &result, false)?.tone(Tone::Good));
+            report.row(row(books, last, sum_title, &result, false)?.tone(Tone::Good));
         }
     }
-    report.note = match layout.columns.as_slice() {
-        [(_, now), (_, other)] if layout.last == Last::Change => {
-            format!("{}, 비교 {}", days(now), days(other))
-        }
-        _ => days(&whole),
-    };
     Ok(report)
 }
 
@@ -173,25 +304,18 @@ fn used(accounts: &[Account], months: &Months, whole: Span, pieces: Vec<Span>) -
     pieces.into_iter().filter(is_used).collect()
 }
 
-fn headings(layout: &Layout) -> Vec<ReportColumn> {
-    let mut columns = vec![ReportColumn::text("과목")];
-    let labels = layout.columns.iter().map(|(label, _)| label);
-    columns.extend(labels.map(|label| ReportColumn::money(label)));
-    match layout.last {
-        Last::Sum => columns.push(ReportColumn::money("합계")),
-        Last::Change => columns.push(ReportColumn::money("늘고 줄음")),
+fn headings(columns: &[Figures], last: Last, last_label: &str) -> Vec<ReportColumn> {
+    let mut found = vec![ReportColumn::text("과목")];
+    found.extend(columns.iter().map(|own| ReportColumn::money(&own.label)));
+    match last {
+        Last::Sum => found.push(ReportColumn::money(last_label)),
+        Last::Change => found.push(ReportColumn::money("늘고 줄음")),
         Last::Nothing => {}
     }
-    columns
+    found
 }
 
-fn row(
-    books: Books,
-    layout: &Layout,
-    label: &str,
-    amounts: &[Dec],
-    is_account: bool,
-) -> Res<ReportRow> {
+fn row(books: Books, last: Last, label: &str, amounts: &[Dec], is_account: bool) -> Res<ReportRow> {
     let mut cells = vec![text(label)];
     for amount in amounts {
         cells.push(if is_account {
@@ -200,7 +324,7 @@ fn row(
             books.money(*amount)
         });
     }
-    let last = match layout.last {
+    let last = match last {
         Last::Sum => Some(Dec::sum(amounts)?),
         Last::Change => match amounts {
             [now, before] => Some(now.sub(*before)?),
@@ -212,12 +336,18 @@ fn row(
     Ok(ReportRow::new(cells))
 }
 
-/// The row opens the lines of all days, and a figure those of its own.
-fn opening(row: ReportRow, layout: &Layout, whole: Span, own: Domain, title: &str) -> ReportRow {
-    let mut row = row.opens(lines(own.clone().and(whole.condition()), title));
-    for (place, (label, span)) in layout.columns.iter().enumerate() {
-        let title = format!("{title} · {label}");
-        let within = lines(own.clone().and(span.condition()), &title);
+/// The row opens the lines of all columns, and a figure those of its own.
+fn opening(
+    row: ReportRow,
+    columns: &[Figures],
+    all: &Domain,
+    own: Domain,
+    title: &str,
+) -> ReportRow {
+    let mut row = row.opens(lines(all.clone().and(own.clone()), title));
+    for (place, column) in columns.iter().enumerate() {
+        let title = format!("{title} · {}", column.label);
+        let within = lines(column.lines.clone().and(own.clone()), &title);
         row = row.cell_opens(place.saturating_add(1), within);
     }
     row

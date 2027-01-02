@@ -13,8 +13,9 @@ fn none<T>() -> Res<T> {
 }
 
 /// Selling, buying, ways back, refunds, dollars, counts, projects, reversals, moves and new settings by chance. The
-/// segments together are always the company, and the income of a delivery is where its cost is.
-fn run(mut seed: u64, turns: usize, shifts: bool) -> Res<[usize; KINDS]> {
+/// segments together are always the company, and the income of a delivery is where its cost is. A company that refuses
+/// what has no segment refuses only what somebody writes.
+fn run(mut seed: u64, turns: usize, shifts: bool, blocks: bool) -> Res<[usize; KINDS]> {
     let (mut db, views) = db()?;
     let mut dice = move |sides: usize| {
         seed = seed
@@ -43,10 +44,14 @@ fn run(mut seed: u64, turns: usize, shifts: bool) -> Res<[usize; KINDS]> {
         )?;
         receive(tx, start, &["50", "50"])?;
         let goods = [firm.bolt, tape, firm.work];
+        if blocks {
+            crate::block::block(tx)?;
+        }
         Ok((firm, goods, [own, bare], job, list, [maker, clerk]))
     })?;
     let segments = [firm.machines, firm.parts, firm.common];
     let mut done = [0usize; KINDS];
+    let mut refused = 0usize;
     for turn in 0..turns {
         let what = dice(KINDS);
         if what == SHIFT && !shifts {
@@ -210,8 +215,15 @@ fn run(mut seed: u64, turns: usize, shifts: bool) -> Res<[usize; KINDS]> {
         match db.run(&ctx, |tx| tx.sudo(work)) {
             Ok(()) => done[what] = done[what].saturating_add(1),
             Err(Error::Invalid(text)) => {
-                // Only a move may be refused for its segment. Nothing of the daily work is.
-                assert!(what == SHIFT || !text.contains("부문"), "{what}: {text}");
+                // Only a move may be refused for its segment, and what people write where the company wants it so.
+                // Nothing of the rest of the daily work is.
+                let is_asked = blocks && [2, 5, 10].contains(&what);
+                let is_missing = text.contains("줄에 '부문'이 없습니다");
+                assert!(
+                    what == SHIFT || !text.contains("부문") || is_asked && is_missing,
+                    "{what}: {text}"
+                );
+                refused = refused.saturating_add(usize::from(is_missing));
                 continue;
             }
             Err(other) => return Err(other),
@@ -219,38 +231,74 @@ fn run(mut seed: u64, turns: usize, shifts: bool) -> Res<[usize; KINDS]> {
         if turn % 10 == 0 {
             step(&mut db, |tx| agrees(tx, &views))?;
         }
+        if turn % 100 == 0 {
+            step(&mut db, |tx| {
+                crate::income::check(tx, &views, "2026-12-01", "2026-12-31")
+            })?;
+        }
     }
     step(&mut db, |tx| {
         agrees(tx, &views)?;
+        crate::income::check(tx, &views, "2026-12-01", "2026-12-31")?;
         if !shifts {
             let pairs = goes_together(tx)?;
             assert!(pairs > 50, "{pairs}");
         }
         app_stock::check::invariants(tx)
     })?;
+    assert_eq!(refused > 0, blocks, "{refused}");
     db.audit()?;
     Ok(done)
 }
 
 #[test]
 fn the_segments_are_the_company_by_chance() -> Res<()> {
-    let done = run(20_270_102, 1200, true)?;
+    let done = run(20_270_102, 1200, true, false)?;
     assert!(done.iter().all(|count| *count > 10), "{done:?}");
     Ok(())
 }
 
 #[test]
 fn income_and_cost_stay_together_by_chance() -> Res<()> {
-    run(20_270_103, 1200, false)?;
+    run(20_270_103, 1200, false, false)?;
+    Ok(())
+}
+
+#[test]
+fn goods_and_money_never_wait_for_a_segment_by_chance() -> Res<()> {
+    let done = run(20_270_104, 1200, true, true)?;
+    assert!(done.iter().all(|count| *count > 5), "{done:?}");
+    Ok(())
+}
+
+fn seeds(from: u64) -> Res<()> {
+    for seed in from..from.saturating_add(5) {
+        let done = run(seed, 1200, seed % 2 == 0, seed % 4 > 1)?;
+        println!("{seed}: {done:?}");
+    }
     Ok(())
 }
 
 #[test]
 #[ignore = "many seeds, for a change of the rules"]
 fn many_seeds() -> Res<()> {
-    for seed in 1..=20 {
-        let done = run(seed, 1200, seed % 2 == 0)?;
-        println!("{seed}: {done:?}");
-    }
-    Ok(())
+    seeds(1)
+}
+
+#[test]
+#[ignore = "many seeds, for a change of the rules"]
+fn more_seeds() -> Res<()> {
+    seeds(6)
+}
+
+#[test]
+#[ignore = "many seeds, for a change of the rules"]
+fn still_more_seeds() -> Res<()> {
+    seeds(11)
+}
+
+#[test]
+#[ignore = "many seeds, for a change of the rules"]
+fn the_last_seeds() -> Res<()> {
+    seeds(16)
 }

@@ -91,7 +91,10 @@ fn row_id(number: usize, row: &ReportRow) -> String {
     if !row.is_open() {
         return number.to_string();
     }
-    let opens = format!("{:?} {:?} {}", row.opens, row.cells_open, row.leads_to);
+    let opens = format!(
+        "{:?} {:?} {:?} {}",
+        row.opens, row.cells_open, row.cells_lead, row.leads_to
+    );
     let mark = crypto::to_hex(&crypto::sha256(opens.as_bytes()));
     let mark: String = mark.chars().take(16).collect();
     format!("{number}-{mark}")
@@ -113,6 +116,10 @@ pub fn opened(report: Report, id: &str, cell: &str) -> Option<Opened> {
             .split_once('-')
             .is_some_and(|(_, mark)| mark == wanted)
         {
+            let mut leads = row.cells_lead.into_iter();
+            if let Some((_, location)) = leads.find(|(place, _)| name(*place) == cell) {
+                return Some(Opened::Screen(location));
+            }
             let own = row.cells_open.into_iter();
             let mut own = own.filter(|(place, _)| name(*place) == cell);
             return match own.next() {

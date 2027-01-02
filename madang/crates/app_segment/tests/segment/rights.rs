@@ -96,3 +96,73 @@ fn the_screens_open_and_move() -> Res<()> {
     assert!(format!("{:?}", boss.data("main", "")).contains("부품사업부"));
     Ok(())
 }
+
+#[test]
+fn whoever_reads_the_books_reads_it_and_opens_what_is_missing() -> Res<()> {
+    let app = open(&MODULES)?;
+    let reader = user(&app, "reader", &[app_account::READER])?;
+    let dealer = user(&app, "dealer", &[app_crm::OWN])?;
+    let missing = app.run(&Ctx::system(), |tx| {
+        let firm = firm(tx)?;
+        let mut missing = 0;
+        for own in [Some(firm.parts), None] {
+            let made = cost(tx, "6010", 700, own, TODAY)?;
+            entry::post(tx, &[made])?;
+            missing = counted(tx, made)?[0];
+        }
+        Ok(missing)
+    })?;
+    let mut other = Browser::of(&app, dealer)?;
+    other.visit("report/segment.income")?;
+    let shown = format!("{:?}", other.data("main", ""));
+    assert!(
+        !shown.contains("부품사업부") && !shown.contains("회사"),
+        "{shown}"
+    );
+
+    let mut reader = Browser::of(&app, reader)?;
+    reader.visit("report/segment.income")?;
+    reader.save(FOLDER, "report_segment.income")?;
+    assert!(format!("{:?}", reader.components("main")).contains(NOTHING));
+    let rows = reader.data("main", "/rows");
+    let rows = rows.as_arr().unwrap();
+    let id = rows.last().unwrap().str("id")?.to_string();
+    let cell = ("field", "c0");
+    reader.press("main", "table", "onOpen", &[("id", &id), cell])?;
+    let found = reader.data("main", "/rows");
+    let found = found.as_arr().unwrap();
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(found[0].str("id")?, missing.to_string());
+    reader.visit("list/account.move.line?facets=no_segment")?;
+    assert_eq!(reader.data("main", "/rows").as_arr().unwrap().len(), 1);
+    Ok(())
+}
+
+#[test]
+fn a_column_with_others_below_leads_into_them() -> Res<()> {
+    let app = open(&MODULES)?;
+    let reader = user(&app, "reader", &[app_account::READER])?;
+    let above = app.run(&Ctx::system(), |tx| {
+        firm(tx)?;
+        let company = tx.xid("base.company")?;
+        let above = segment(tx, "가")?;
+        for place in 0..13i64 {
+            let vals = vals! {
+                "name" => format!("가 {place:02}"), "company_id" => company, "parent_id" => above,
+            };
+            let own = tx.create(SEGMENT, vals)?;
+            let made = cost(tx, "6010", 100, Some(own), TODAY)?;
+            entry::post(tx, &[made])?;
+        }
+        Ok(above)
+    })?;
+    let mut reader = Browser::of(&app, reader)?;
+    reader.visit("report/segment.income")?;
+    let rows = reader.data("main", "/rows");
+    let id = rows.as_arr().unwrap()[0].str("id")?.to_string();
+    reader.press("main", "table", "onOpen", &[("id", &id), ("field", "c1")])?;
+    let place = reader.location();
+    assert!(place.contains(&format!("segment={above}")), "{place}");
+    assert!(format!("{:?}", reader.components("main")).contains("그 밖의 부문 2곳"));
+    Ok(())
+}

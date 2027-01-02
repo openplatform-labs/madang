@@ -80,6 +80,8 @@ pub struct ReportRow {
     pub opens: Option<Outcome>,
     /// What a press on one of its cells shows instead, by the number of the column.
     pub cells_open: Vec<(usize, Outcome)>,
+    /// The address of a screen that a press on one of its cells shows instead.
+    pub cells_lead: Vec<(usize, String)>,
     /// The address of a screen that a press shows instead, such as this report for a shorter period.
     pub leads_to: String,
 }
@@ -235,6 +237,7 @@ impl ReportRow {
             tone: None,
             opens: None,
             cells_open: Vec::new(),
+            cells_lead: Vec::new(),
             leads_to: String::new(),
         }
     }
@@ -259,8 +262,17 @@ impl ReportRow {
         self
     }
 
+    /// For a figure that another report takes apart, such as this one for a part of the company.
+    pub fn cell_leads_to(mut self, column: usize, location: &str) -> ReportRow {
+        self.cells_lead.push((column, location.to_string()));
+        self
+    }
+
     /// Whether a press on it does anything.
     pub fn is_open(&self) -> bool {
-        self.opens.is_some() || !self.cells_open.is_empty() || !self.leads_to.is_empty()
+        self.opens.is_some()
+            || !self.cells_open.is_empty()
+            || !self.cells_lead.is_empty()
+            || !self.leads_to.is_empty()
     }
 }
