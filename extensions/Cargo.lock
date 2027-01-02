@@ -24,6 +24,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "app_commerce"
+version = "0.1.0"
+dependencies = [
+ "app_account",
+ "app_base",
+ "app_crm",
+ "app_sale",
+ "app_stock",
+ "mbase",
+ "mkernel",
+ "mui",
+]
+
+[[package]]
 name = "app_crm"
 version = "0.1.0"
 dependencies = [
@@ -84,6 +98,23 @@ dependencies = [
  "app_stock",
  "mbase",
  "mcalc",
+ "mkernel",
+ "mui",
+]
+
+[[package]]
+name = "app_segment"
+version = "0.1.0"
+dependencies = [
+ "app_account",
+ "app_base",
+ "app_hr",
+ "app_job",
+ "app_purchase",
+ "app_sale",
+ "app_stock",
+ "app_valuation",
+ "mbase",
  "mkernel",
  "mui",
 ]
@@ -262,11 +293,13 @@ version = "0.1.0"
 dependencies = [
  "app_account",
  "app_base",
+ "app_commerce",
  "app_crm",
  "app_hr",
  "app_job",
  "app_purchase",
  "app_sale",
+ "app_segment",
  "app_stock",
  "app_valuation",
  "mbase",

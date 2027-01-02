@@ -32,7 +32,9 @@ const wrongNumber = partner.number.replace(/\d$/, digit => (Number(digit) + 1) %
 
 // All lists of the administration. What a synchronization has written down is for nobody to change, and employees are changed
 // in the office.
-const ADMINISTERED = ['hr.directory', 'ir.access', 'ir.connection', 'ir.outgoing', 'ir.sequence', 'res.company', 'res.country', 'res.currency', 'res.groups', 'res.users'];
+const ADMINISTERED = ['hr.directory', 'ir.access', 'ir.connection', 'ir.extra', 'ir.outgoing', 'ir.sequence', 'res.company', 'res.country', 'res.currency', 'res.groups', 'res.users'];
+// What the invented company does without until somebody begins with it.
+const NOT_BEGUN = ['commerce.site', 'job.grade', 'segment.first', 'segment.segment'];
 const ONLY_READ = ['hr.employee', 'hr.sync.held', 'hr.sync.run'];
 
 /** Opens a stage of the rail with all its groups. Gives the addresses below it. */
@@ -48,13 +50,20 @@ async function walk(person, folder, stages) {
   const places = [];
   for (const stage of stages) places.push(...await openStage(person, stage));
   await person.shot(`${folder}rail-open`, {full: false});
-  const changed = new Set(), read = new Set();
+  const changed = new Set(), read = new Set(), empty = [];
   for (const place of places) {
     const [kind, name] = place.split('?')[0].split('/');
     await person.visit(place);
     await person.shot(`${folder}${name}/${kind}`);
     if (kind !== 'list') continue;
-    assert.ok(await person.count('tr[data-id]'), `${name} is empty`);
+    if (!(await person.count('tr[data-id]'))) {
+      empty.push(name);
+      changed.add(name);
+      await person.press('new');
+      await person.shot(`${folder}${name}/new`);
+      await person.press('discard');
+      continue;
+    }
     await person.click('tr[data-id] td:not(.check)');
     await person.shot(`${folder}${name}/read`);
     if (!(await person.count(person.at('edit')))) {
@@ -73,7 +82,7 @@ async function walk(person, folder, stages) {
     await person.press('discard');
   }
   person.quiet();
-  return {changed: [...changed].sort(), read: [...read].sort()};
+  return {changed: [...changed].sort(), read: [...read].sort(), empty: empty.sort()};
 }
 
 await office.work({
@@ -99,6 +108,7 @@ await office.work({
     assert.equal(await boss.count('.rail .rail-group[aria-expanded="true"]'), 1, 'only the group of this screen is open');
     const daily = await walk(boss, '', [base]);
     assert.deepEqual(daily.read, []);
+    assert.deepEqual(daily.empty, NOT_BEGUN);
     assert.ok(daily.changed.length >= 13, `only ${daily.changed}`);
     assert.deepEqual(daily.changed.filter(name => ADMINISTERED.includes(name)), []);
     assert.ok(daily.changed.includes('res.currency.rate'));
@@ -127,9 +137,10 @@ await office.work({
     await root.fill({model: 'sale.order', field: 'note'});
     await root.save();
     await root.saved('ir.outgoing');
-    const {changed, read} = await walk(root, 'admin/', [2, 3, 4, 5].map(n => `.rail > ul > li:nth-child(${n})`));
+    const {changed, read, empty} = await walk(root, 'admin/', [2, 3, 4, 5].map(n => `.rail > ul > li:nth-child(${n})`));
     assert.deepEqual(changed, ADMINISTERED);
     assert.deepEqual(read, ONLY_READ);
+    assert.deepEqual(empty, ['ir.extra']);
     assert.equal(await root.count('.rail > ul > li'), 6, 'the last one has the modules, which have their own check');
     assert.equal(await root.page.js('document.title.endsWith("마당 관리")'), true);
     assert.equal(await boss.page.js('document.title.endsWith("마당")'), true);

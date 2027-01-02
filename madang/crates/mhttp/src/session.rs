@@ -76,12 +76,18 @@ impl Sessions {
 
     /// Starts a session after a successful login and ends the one that `request` came with. The text is for `Set-Cookie`.
     pub fn create(&self, request: &Request, user: i64) -> Res<(Session, String)> {
+        if let Some(old) = request.cookie(&self.cookie_name()) {
+            lock(&self.table).by_hash.remove(&sha256(old.as_bytes()));
+        }
+        let (session, token) = self.open(user)?;
+        Ok((session, self.cookie(&token, self.rules.total_secs)))
+    }
+
+    /// The same for a program that keeps the token itself. The text is the token.
+    pub fn open(&self, user: i64) -> Res<(Session, String)> {
         let token = to_hex(&random_bytes(TOKEN_BYTES)?);
         let now = self.clock.now();
         let mut table = lock(&self.table);
-        if let Some(old) = request.cookie(&self.cookie_name()) {
-            table.by_hash.remove(&sha256(old.as_bytes()));
-        }
         table.by_hash.retain(|_, record| self.is_alive(record, now));
         table.make_room(user);
         table.last_id = table.last_id.saturating_add(1);
@@ -95,12 +101,17 @@ impl Sessions {
             seen: now,
         };
         table.by_hash.insert(sha256(token.as_bytes()), record);
-        Ok((session, self.cookie(&token, self.rules.total_secs)))
+        Ok((session, token))
     }
 
     /// The live session of `request`, which counts as used now.
     pub fn find(&self, request: &Request) -> Option<Session> {
-        let hash = sha256(request.cookie(&self.cookie_name())?.as_bytes());
+        self.of_token(request.cookie(&self.cookie_name())?)
+    }
+
+    /// The same by a token of `open`.
+    pub fn of_token(&self, token: &str) -> Option<Session> {
+        let hash = sha256(token.as_bytes());
         let now = self.clock.now();
         let mut table = lock(&self.table);
         let record = table.by_hash.get_mut(&hash)?;

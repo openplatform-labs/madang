@@ -44,6 +44,8 @@ mod seasons;
 #[cfg(test)]
 mod selling;
 #[cfg(test)]
+mod shopping;
+#[cfg(test)]
 mod start;
 #[cfg(test)]
 mod storing;

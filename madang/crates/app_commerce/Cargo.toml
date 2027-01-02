@@ -1,0 +1,20 @@
+[package]
+name = "app_commerce"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+mbase = { path = "../mbase" }
+mkernel = { path = "../mkernel" }
+mui = { path = "../mui" }
+app_base = { path = "../app_base" }
+app_crm = { path = "../app_crm" }
+app_stock = { path = "../app_stock" }
+app_account = { path = "../app_account" }
+app_sale = { path = "../app_sale" }

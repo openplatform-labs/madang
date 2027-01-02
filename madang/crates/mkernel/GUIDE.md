@@ -244,7 +244,7 @@ fn inspect_returned(tx: &mut Tx, ids: &[i64]) -> Res<()> {
 
 ### 창구
 
-`Ctx::user(id)`는 업무 창구의 사용자이고 `base.system`이 없다. `Ctx::admin(id)`은 관리 창구의 사용자이고 `base.system`과 `base.user`만 있다. 시스템 관리자가 아니면 거래를 열지 못한다. `permit`, `groups`, `tx.has_group`이 모두 이렇게 줄어든 그룹을 본다. 창구와 상관없이 그 사람이 관리자인지는 `tx.is_admin(id)`로 묻는다. `base.system`에만 허락한 일은 `Ctx::admin`으로 시험한다.
+`Ctx::user(id)`는 업무 창구의 사용자이고 `base.system`이 없다. `Ctx::admin(id)`은 관리 창구의 사용자이고 `base.system`과 `base.user`만 있다. 시스템 관리자가 아니면 거래를 열지 못한다. `Ctx::at(Channel::Customer, id)`는 고객 창구이고 그룹이 하나도 없다. `고객의 계정`(`is_outsider`) 표시가 있는 계정은 여기로만, 없는 계정은 나머지로만 거래를 연다. `permit`, `groups`, `tx.has_group`이 모두 이렇게 줄어든 그룹을 본다. 창구와 상관없이 그 사람이 관리자인지는 `tx.is_admin(id)`로 묻는다. `base.system`에만 허락한 일은 `Ctx::admin`으로 시험한다.
 
 ## 3. 시험
 

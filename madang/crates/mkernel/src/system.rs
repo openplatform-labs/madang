@@ -73,6 +73,8 @@ fn register_people(b: &mut Builder) {
             many2many("일하는 회사", "res.company").default(my_company()),
         )
         .field("group_ids", many2many("그룹", "res.groups"))
+        // Of a customer. Only a module makes such an account, and it stays one.
+        .field("is_outsider", boolean("고객의 계정").readonly().no_copy())
         .order("name")
         .search_by(&["name", "login"])
         .unique(&["login"], "'로그인'이 같은 사용자가 이미 있습니다.")
@@ -81,6 +83,8 @@ fn register_people(b: &mut Builder) {
         .constraint(&["company_id", "company_ids"], check_companies)
         .permit("base.user", "r", Domain::All)
         .permit("base.system", "crud", Domain::All)
+        // They are none of us, so nobody finds them where somebody of us is chosen or given rights.
+        .restrict("crud", field("is_outsider").eq(false))
         .end();
     b.model("res.groups", "그룹")
         .field("code", text("코드").required().indexed().no_copy())

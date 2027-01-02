@@ -167,6 +167,24 @@ fn connections_have_a_port_only_when_it_is_asked_for() {
 }
 
 #[test]
+fn customers_have_a_port_only_when_it_is_asked_for() {
+    assert_eq!(config(&[], &[]).commerce, None);
+    let vars = [
+        ("MADANG_COMMERCE_PORT", "8903"),
+        ("MADANG_BIND", "0.0.0.0"),
+        ("MADANG_HOSTS", "erp.local"),
+    ];
+    let door = config(&[], &vars).commerce.unwrap();
+    assert!(door.bind.is_loopback() && door.hosts.is_empty());
+    assert_eq!(door.port, 8903);
+    for port in ["8900", "8901", "8902", "x"] {
+        let args = ["--api-port", "8902", "--commerce-port", port];
+        assert!(with(&args, &[]).is_err(), "{port}");
+    }
+    assert!(with(&["--commerce-bind", "0.0.0.0"], &[]).is_err());
+}
+
+#[test]
 fn the_way_to_the_other_channel_is_an_address_and_nothing_else() {
     let vars = [("MADANG_ADMIN_URL", "https://admin.erp.local/")];
     let both = config(&["--office-url", "http://erp.local:8900/"], &vars);

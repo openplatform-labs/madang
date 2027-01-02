@@ -78,6 +78,7 @@ impl Tx<'_> {
             None => {}
             Some(Channel::Office) => groups.retain(|_, code| code != ADMINS),
             Some(Channel::Admin) => groups.retain(|_, code| code == ADMINS || code == EVERYBODY),
+            Some(Channel::Customer) => groups.clear(),
         }
         Ok(groups)
     }

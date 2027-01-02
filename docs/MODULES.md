@@ -5,10 +5,10 @@
 ## 1. 모듈과 순서
 
 ```
-app_base ← app_hr, app_crm, app_stock, app_account ← app_sale, app_purchase, app_valuation ← app_job ← app_segment ← madang
+app_base ← app_hr, app_crm, app_stock, app_account ← app_sale(← app_commerce), app_purchase, app_valuation ← app_job ← app_segment ← madang
 ```
 
-- 앞의 넷은 서로를 모른다. 뒤의 셋도 서로를 모른다. `app_job`은 그 모두를 알고, `app_segment`는 `app_job`까지 안다. 앞의 모듈은 뒤의 것을 모른다.
+- 앞의 넷은 서로를 모른다. 판매, 구매, 재고 금액도 서로를 모른다. `app_commerce`는 판매까지만 알고, 그 뒤의 모듈은 그것을 모른다. `app_job`은 `app_commerce`를 뺀 앞의 모두를 알고, `app_segment`는 `app_job`까지 안다. 앞의 모듈은 뒤의 것을 모른다.
 - 뒤 모듈이 앞 모듈에 필드, 검사, 반응, 화면 줄을 더한다. 앞 모듈은 그럴 자리(이름 있는 섹션, 행동, 함수)를 마련하고 `API.md`에 적는다.
 - 각 모듈은 `MODULE`, `demo::load(tx)`, `API.md`를 내놓는다. 체험 자료의 날짜는 `tx.today()`에서 센다.
 - **사람이 복사한 문서는 원래 주문의 것이 아니다.** 주문과 잇는 필드에는 `.carried()`를 붙인다. 그런 필드는 나머지, 반품, 환불처럼 하던 일을 이어 가는 복사(`tx.carry_on`)에만 따라가고, 사람이 누르는 "복사"(`tx.copy`)에는 따라가지 않는다. 그러지 않으면 복사한 송장과 출고가 주문의 청구와 출고로 두 번 세어진다.
@@ -23,6 +23,7 @@ app_base ← app_hr, app_crm, app_stock, app_account ← app_sale, app_purchase,
 | app_crm (판매와 함께 쓴다) | `sales.own` 본인 영업 ⊂ `sales.all` 전체 영업 ⊂ `sales.manager` 영업 관리 |
 | app_stock | `stock.user` 창고 ⊂ `stock.manager` 창고 관리 |
 | app_account | `account.reader` 장부 조회 ⊂ `account.user` 회계 ⊂ `account.manager` 회계 관리 |
+| app_commerce | 새 그룹이 없다. 매장과 고객 계정은 `sales.manager`가 정한다. 고객의 계정에는 아무 그룹도 없고, 있어도 듣지 않는다 |
 | app_purchase | `purchase.user` 구매 ⊂ `purchase.manager` 구매 관리 |
 | app_job | `job.user` 수주 프로젝트 ⊂ `job.owner` 수주 프로젝트 책임 ⊂ `job.manager` 수주 프로젝트 관리 |
 | app_segment | `base.cost` ⊂ `segment.owner` 부문 책임: 맡은 부문과 그 아래의 손익과 그 줄. 부문과 그 규칙은 `account.manager`가 정하고, 부문의 이름은 모두가 본다 |
@@ -42,6 +43,7 @@ app_base ← app_hr, app_crm, app_stock, app_account ← app_sale, app_purchase,
 | app_stock | `stock.warehouse`, `stock.location`, `stock.lot`, `stock.quant`, `stock.transfer`, `stock.move`, `stock.move.line`, `stock.count`, `stock.reorder`, `stock.value` | `Transfer` |
 | app_account | `account.account`, `account.journal`, `account.tax`, `account.payment.term`, `account.move`, `account.move.line`, `account.payment`, `account.match`, `account.settings` | `Entry` |
 | app_sale | `sale.order`, `sale.order.line`, `sale.deposit` | `Sale` |
+| app_commerce | `commerce.site`, `commerce.catalog`, `commerce.member`, `commerce.cart`, `commerce.cart.line`, `commerce.mark` | 없음 |
 | app_purchase | `purchase.order`, `purchase.order.line` | `Purchase` |
 | app_valuation | 없음(분류와 `stock.value`에 더한다) | |
 | app_job | `job.job`, `job.element`, `job.kind`, `job.cost`, `job.budget`, `job.budget.line`, `job.overrun`, `job.claim`, `job.claim.line`, `job.progress`, `job.step`, `job.link`, `job.time`, `job.grade`, `job.rate`, `job.outlook`, `job.snapshot`, `job.snapshot.line` | 없음. `job.job`은 `open`, `done`, 예산은 `budget::{DRAFT, WAITING, APPROVED}`, 기성은 `claim::{DRAFT, ASKED, ACCEPTED}` |

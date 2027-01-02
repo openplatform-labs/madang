@@ -14,6 +14,7 @@ pub const MODULES: &[Module] = &[
     app_stock::MODULE,
     app_account::MODULE,
     app_sale::MODULE,
+    app_commerce::MODULE,
     app_purchase::MODULE,
     app_valuation::MODULE,
     app_job::MODULE,
@@ -81,6 +82,12 @@ const MARKS: &[Mark] = &[
         "판매",
         "견적과 주문, 출고와 청구",
         ("sale.order", "name"),
+    ),
+    mark(
+        "app_commerce",
+        "고객 창구",
+        "고객사가 직접 보고 주문하기",
+        ("commerce.member", "email"),
     ),
     mark(
         "app_purchase",

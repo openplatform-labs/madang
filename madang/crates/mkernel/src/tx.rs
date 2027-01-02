@@ -75,13 +75,16 @@ pub use search::Query;
 /// How deep writes, hooks and functions may call each other.
 const MAX_NESTING: usize = 32;
 
-/// Where a user has logged in. Each side has only its own part of the user's groups.
+/// Where somebody has logged in. Each side has only its own part of the groups.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Channel {
     /// The daily work: every group but the one of the administrators.
     Office,
     /// The administration: the groups of the administrators and of all users, and no other.
     Admin,
+    /// The people of our customers. No group counts there, so no rule opens anything, and what a module answers them it has
+    /// to read for them itself.
+    Customer,
 }
 
 /// Who asks, from where, and in which company they work.
@@ -254,6 +257,12 @@ impl<'a> Tx<'a> {
         }
         if !ctx.sudo && !self.flag("res.users", ctx.uid, "active")? {
             return Err(Error::Access("사용할 수 없는 계정입니다.".to_string()));
+        }
+        // Nobody of a customer comes in where we work, whatever groups they have been given, and none of us where they do.
+        if let Some(channel) = ctx.channel
+            && (channel == Channel::Customer) != self.flag("res.users", ctx.uid, "is_outsider")?
+        {
+            return Err(Error::Access("여기서 쓸 수 없는 계정입니다.".to_string()));
         }
         if ctx.channel == Some(Channel::Admin) && !self.is_admin(ctx.uid)? {
             return Err(Error::Access("시스템 관리자만 할 수 있습니다.".to_string()));

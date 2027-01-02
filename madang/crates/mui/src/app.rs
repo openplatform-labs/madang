@@ -172,8 +172,9 @@ impl App {
 
     fn views(&self) -> &Views {
         match self.channel {
-            Channel::Office => &self.channels.office,
             Channel::Admin => &self.channels.admin,
+            // Nobody opens a screen as a customer: `Tx` refuses them here.
+            Channel::Office | Channel::Customer => &self.channels.office,
         }
     }
 

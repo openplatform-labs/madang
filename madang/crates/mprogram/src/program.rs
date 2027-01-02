@@ -1,7 +1,9 @@
 //! A program from its modules to its end.
 
+use crate::commerce::Customers;
 use crate::config::{self, Bundle, Chore, Config, Data, Door, Wish};
 use crate::{connect, first_start, serve, standard};
+use app_commerce::member;
 use app_hr::directory;
 use mbase::platform::{log, spawn_named};
 use mbase::{Clock, Error, Res, Zone};
@@ -146,6 +148,9 @@ impl Program {
             if let (Some(door), Some(server)) = (&mut config.api, &started.api) {
                 door.port = server.address().port();
             }
+            if let (Some(door), Some(server)) = (&mut config.commerce, &started.commerce) {
+                door.port = server.address().port();
+            }
             let has_just_settled = undo.take().is_some() || failed.take().is_some();
             let app = started.app.admin();
             // From before the program was stopped.
@@ -202,6 +207,15 @@ impl Program {
             Some(door) => Some(Server::bind(serve::settings(door), Assets::none())?),
             None => None,
         };
+        let commerce = match &config.commerce {
+            Some(door) => Some(Server::bind(serve::settings(door), Assets::none())?),
+            None => None,
+        };
+        if commerce.is_some() && !loaded.registry.has_model(member::MODEL) {
+            return Err(Error::Invalid(
+                "이 프로그램에는 고객 창구가 없어 --commerce-port를 쓸 수 없습니다.".to_string(),
+            ));
+        }
         loaded.approvals.save(folder)?;
         let db = match home.open(loaded.registry, Clock::system()) {
             Ok(db) => db,
@@ -233,6 +247,7 @@ impl Program {
             office,
             admin,
             api,
+            commerce,
         })
     }
 
@@ -272,10 +287,11 @@ impl Program {
                 let (mut db, _) = self.open_quietly(&home)?;
                 let count = db.run(&Ctx::system(), |tx| {
                     let connections = tx.close_connections()?;
-                    Ok(connections.saturating_add(directory::drop_tokens(tx)?))
+                    let tokens = connections.saturating_add(directory::drop_tokens(tx)?);
+                    Ok(tokens.saturating_add(member::drop_invites(tx)?))
                 })?;
                 format!(
-                    "토큰 {count}개를 없앴습니다. 연결을 다시 쓰려면 관리 창구에서 토큰을 새로 만드십시오.\n\
+                    "토큰과 고객 초대 {count}개를 없앴습니다. 연결을 다시 쓰려면 관리 창구에서 토큰을 새로 만드십시오.\n\
                      백업 뒤에 바꾼 비밀번호와 막은 계정도 옛것으로 돌아갔습니다. 사용자 목록을 확인하십시오.\n"
                 )
             }
@@ -327,6 +343,7 @@ struct Started {
     office: Server,
     admin: Option<Server>,
     api: Option<Server>,
+    commerce: Option<Server>,
 }
 
 impl Started {
@@ -345,6 +362,13 @@ impl Started {
             let address = server.address();
             api_thread = Some(start_api(server, app.admin(), stop, tell.clone())?);
             log("info", &format!("connections at http://{address}/"));
+        }
+        let mut commerce_thread = None;
+        if let Some(server) = self.commerce {
+            let address = server.address();
+            let customers = Customers::new(app.admin(), Clock::system(), Rules::default());
+            commerce_thread = Some(start_commerce(server, customers, stop, tell.clone())?);
+            log("info", &format!("customers at http://{address}/"));
         }
         if let (Some(server), Some(door)) = (self.admin, &config.admin) {
             warn_if_open(door, "the administration: ");
@@ -375,6 +399,13 @@ impl Started {
         {
             return Err(Error::Bug(
                 "the port of the connections has failed".to_string(),
+            ));
+        }
+        if let Some(thread) = commerce_thread
+            && thread.join().is_err()
+        {
+            return Err(Error::Bug(
+                "the port of the customers has failed".to_string(),
             ));
         }
         if let Some(thread) = trial
@@ -444,6 +475,24 @@ fn start_api(
     let stop = stop.clone();
     let thread = spawn_named("api", FRONT_STACK_BYTES, move || {
         let answer = move |request: Request| connect::answer(&app, &request);
+        if let Err(error) = server.run(Box::new(answer), &stop) {
+            let _ = tell.send(error);
+        }
+        stop.stop();
+    })?;
+    Ok(thread)
+}
+
+/// The same at the port of the program in front of the customers.
+fn start_commerce(
+    server: Server,
+    customers: Customers,
+    stop: &StopFlag,
+    tell: Sender<Error>,
+) -> Res<JoinHandle<()>> {
+    let stop = stop.clone();
+    let thread = spawn_named("commerce", FRONT_STACK_BYTES, move || {
+        let answer = move |request: Request| customers.answer(&request);
         if let Err(error) = server.run(Box::new(answer), &stop) {
             let _ = tell.send(error);
         }

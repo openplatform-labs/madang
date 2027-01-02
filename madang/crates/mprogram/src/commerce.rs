@@ -1,0 +1,239 @@
+//! What the program in front of the customers calls, at a port of its own. It brings no right with it: who somebody is, only
+//! their token says, and that comes from here after the right password. `app_commerce::desk` answers the rest. Nobody of us
+//! logs in here, and guessing here takes nothing from those who log in where we work.
+
+use app_commerce::{desk, member};
+use mbase::platform::log;
+use mbase::{Clock, Error, Json, Res};
+use mhttp::{LoginGuard, Method, Request, Response, Session, Sessions};
+use mkernel::{Ctx, Tx};
+use mui::password::{Gate, check_new, hash, matches};
+use mui::{App, Rules};
+use std::net::IpAddr;
+use std::sync::Arc;
+
+const WRONG: &str = "이메일이나 비밀번호가 맞지 않습니다.";
+const EXPIRED: &str = "초대가 맞지 않거나 기한이 지났습니다. 담당자에게 다시 부탁하십시오.";
+const START: &str = "/commerce/";
+/// How many passwords are checked at the same time. Those of our people have other places.
+const MAX_HASHING: usize = 2;
+
+pub struct Customers {
+    app: App,
+    /// Of members, not of users.
+    sessions: Sessions,
+    guard: LoginGuard,
+    gate: Gate,
+    rounds: u32,
+}
+
+impl Customers {
+    pub fn new(app: App, clock: Clock, rules: Rules) -> Customers {
+        let clock = Arc::new(clock);
+        Customers {
+            app,
+            sessions: Sessions::new(Arc::clone(&clock), rules.sessions),
+            guard: LoginGuard::new(clock),
+            gate: Gate::new(MAX_HASHING),
+            rounds: rules.hash_rounds,
+        }
+    }
+
+    pub fn answer(&self, request: &Request) -> Response {
+        let path = request.path.strip_prefix(START);
+        let (Method::Post, Some(path)) = (request.method, path) else {
+            return refuse(404, "찾을 수 없습니다.");
+        };
+        let body = match request.json() {
+            Ok(body) => body,
+            Err(error) => return failed(&error),
+        };
+        let result = match path {
+            "login" => self.login(request, &body),
+            "join" => self.join(&body),
+            _ => match self.who(request) {
+                Ok(Some((session, ctx))) => self.inside(session, &ctx, path, request, &body),
+                Ok(None) => Ok(refuse(401, "로그인이 필요합니다.")),
+                Err(error) => Err(error),
+            },
+        };
+        result.unwrap_or_else(|error| failed(&error))
+    }
+
+    /// The session of the token, if its member may still come in.
+    fn who(&self, request: &Request) -> Res<Option<(Session, Ctx)>> {
+        let session = request
+            .bearer()
+            .and_then(|token| self.sessions.of_token(token));
+        let Some(session) = session else {
+            return Ok(None);
+        };
+        let found = self.run(|tx| member::entrance(tx, session.user))?;
+        if found.is_none() {
+            self.sessions.revoke(session.id);
+        }
+        Ok(found.map(|(ctx, _)| (session, ctx)))
+    }
+
+    fn inside(
+        &self,
+        session: Session,
+        ctx: &Ctx,
+        path: &str,
+        request: &Request,
+        body: &Json,
+    ) -> Res<Response> {
+        match path {
+            "logout" => {
+                self.sessions.revoke(session.id);
+                Ok(Response::json(200, "{}".to_string()))
+            }
+            "password" => self.new_password(session, request, body),
+            _ => {
+                let told = self.app.run(ctx, |tx| desk::answer(tx, path, body))?;
+                Ok(Response::json(200, told.to_string()))
+            }
+        }
+    }
+
+    /// `{"email", "password", "from"}`. The last is the address of the browser, as the program in front sees it: all its
+    /// calls come from the same one.
+    fn login(&self, request: &Request, body: &Json) -> Res<Response> {
+        let email = member::spelling(body.str("email").map_err(|_| unreadable("email"))?);
+        let password = body.str("password").map_err(|_| unreadable("password"))?;
+        let peer = peer(request, body)?;
+        // First the gate, so a full one doesn't count as a wrong password.
+        let Ok(_pass) = self.gate.enter() else {
+            return Ok(busy());
+        };
+        if let Err(error) = self.guard.attempt(&email, peer) {
+            return Ok(refuse(429, &error.user_message()));
+        }
+        let known = self.run(|tx| member::by_email(tx, &email))?;
+        let hash = known.as_ref().map(|(_, hash)| hash.as_str());
+        let fits = matches(password, hash, self.rounds)?;
+        let Some((id, hash)) = known.filter(|_| fits) else {
+            return Ok(refuse(401, WRONG));
+        };
+        self.guard.succeeded(&email, peer);
+        self.open(id, &member::seal(&hash))
+    }
+
+    /// `{"code", "password"}`, of somebody who was invited.
+    fn join(&self, body: &Json) -> Res<Response> {
+        let code = body.str("code").map_err(|_| unreadable("code"))?;
+        let password = body.str("password").map_err(|_| unreadable("password"))?;
+        check_new(password)?;
+        if self.run(|tx| member::invited(tx, code))?.is_none() {
+            return Ok(refuse(401, EXPIRED));
+        }
+        let Ok(_pass) = self.gate.enter() else {
+            return Ok(busy());
+        };
+        let hash = hash(password, self.rounds)?;
+        // Somebody else may have used it in the meantime.
+        let joined = self.run(|tx| {
+            let found = member::invited(tx, code)?;
+            if let Some(id) = found {
+                member::set_password(tx, id, &hash)?;
+            }
+            Ok(found)
+        })?;
+        let Some(id) = joined else {
+            return Ok(refuse(401, EXPIRED));
+        };
+        self.sessions.revoke_user(id, None);
+        self.open(id, &member::seal(&hash))
+    }
+
+    /// `{"old", "new"}`. The other sessions of this person end.
+    fn new_password(&self, session: Session, request: &Request, body: &Json) -> Res<Response> {
+        let old = body.str("old").map_err(|_| unreadable("old"))?;
+        let new = body.str("new").map_err(|_| unreadable("new"))?;
+        let peer = peer(request, body)?;
+        check_new(new)?;
+        let Ok(_pass) = self.gate.enter() else {
+            return Ok(busy());
+        };
+        // No email has a space in front.
+        let account = format!(" member {}", session.user);
+        if let Err(error) = self.guard.attempt(&account, peer) {
+            return Ok(refuse(429, &error.user_message()));
+        }
+        let member = session.user;
+        let known = self.run(|tx| tx.text(member::MODEL, member, "password"))?;
+        if !matches(old, Some(&known), self.rounds)? {
+            return Ok(refuse(422, "지금 비밀번호가 맞지 않습니다."));
+        }
+        self.guard.succeeded(&account, peer);
+        let hash = hash(new, self.rounds)?;
+        let is_same = self.run(|tx| {
+            // An invitation or another change came first.
+            if tx.text(member::MODEL, member, "password")? != known {
+                return Ok(false);
+            }
+            member::set_password(tx, member, &hash)?;
+            Ok(true)
+        })?;
+        if !is_same {
+            return Ok(refuse(409, "비밀번호가 그 사이에 바뀌었습니다."));
+        }
+        self.sessions.revoke_user(member, Some(session.id));
+        Ok(Response::json(200, "{}".to_string()))
+    }
+
+    /// A new session, unless the password that it is for has changed by now: whoever changes it ends the sessions that are
+    /// there, and this one could come right after.
+    fn open(&self, member: i64, seal: &str) -> Res<Response> {
+        let (session, token) = self.sessions.open(member)?;
+        let now = self.run(|tx| member::entrance(tx, member))?;
+        if now.is_none_or(|(_, now)| now != seal) {
+            self.sessions.revoke(session.id);
+            return Ok(refuse(401, WRONG));
+        }
+        let told = Json::obj(vec![("token", Json::from(token.as_str()))]);
+        Ok(Response::json(200, told.to_string()))
+    }
+
+    fn run<T, F: FnOnce(&mut Tx) -> Res<T>>(&self, work: F) -> Res<T> {
+        self.app.run(&Ctx::system(), work)
+    }
+}
+
+fn peer(request: &Request, body: &Json) -> Res<IpAddr> {
+    match body.get("from") {
+        None | Some(Json::Null) => Ok(request.peer),
+        Some(from) => from
+            .as_str()
+            .and_then(|from| from.parse().ok())
+            .ok_or_else(|| unreadable("from")),
+    }
+}
+
+fn unreadable(name: &str) -> Error {
+    Error::Invalid(format!("요청의 '{name}'을(를) 읽을 수 없습니다."))
+}
+
+fn busy() -> Response {
+    refuse(503, "지금 로그인이 많습니다. 잠시 뒤에 다시 하십시오.")
+}
+
+fn refuse(status: u16, text: &str) -> Response {
+    let body = Json::obj(vec![("error", Json::from(text))]);
+    Response::json(status, body.to_string())
+}
+
+/// What `desk` has written for the customer goes out. Of anything else only the log hears.
+fn failed(error: &Error) -> Response {
+    match error {
+        Error::NotFound(text) => refuse(404, text),
+        Error::Conflict(text) => refuse(409, text),
+        Error::Invalid(text) => refuse(422, text),
+        Error::Overflow => refuse(422, "수가 너무 큽니다."),
+        Error::Access(text) => refuse(403, text),
+        Error::Storage(_) | Error::Bug(_) => {
+            log("error", &format!("commerce: {error}"));
+            refuse(503, "지금은 처리하지 못했습니다. 잠시 뒤에 다시 하십시오.")
+        }
+    }
+}

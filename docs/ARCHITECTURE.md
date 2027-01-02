@@ -26,6 +26,7 @@ madang/
     app_base/     사용자·그룹·회사·통화·국가·거래처·단위·상품·가격표
     app_hr/  app_crm/  app_stock/  app_account/      서로를 모르는 업무 모듈
     app_sale/  app_purchase/  app_valuation/  그 위의 업무 모듈 (`docs/MODULES.md`)
+    app_commerce/ 고객이 직접 주문하는 창구. 판매의 뒤 (`docs/COMMERCE.md`)
     app_job/      프로젝트. 위의 모든 업무 모듈 뒤 (`docs/PROJECTS.md`)
     app_segment/  부문. 프로젝트의 뒤 (`docs/SEGMENTS.md`)
     mpackage/     파일로 온 모듈: 읽기, 검사, 실행, 허락 (`docs/PACKAGES.md`)
@@ -36,7 +37,7 @@ madang/
   tools/          subset 검사, Rattle 프런트엔드 검사, 쌍둥이 검사, 실행 스크립트
 ```
 
-의존 방향: `ledger_core ← mcalc`, `mbase ← 모두`, `mpg ← mkernel`, `mkernel ← mui ← app_*`, `app_base ← app_hr, app_stock, app_account, app_crm ← app_sale, app_purchase, app_valuation ← app_job ← app_segment ← mprogram ← madang`, `mui ← mpackage ← mprogram`. 밖의 프로그램은 `madang` 대신 `mprogram`에 붙는다(`extensions/`). 거꾸로 부르지 않는다. 아래 모듈이 위 모듈의 일을 알아야 하면 kernel의 확장(`extend`)과 hook으로 푼다.
+의존 방향: `ledger_core ← mcalc`, `mbase ← 모두`, `mpg ← mkernel`, `mkernel ← mui ← app_*`, `app_base ← app_hr, app_stock, app_account, app_crm ← app_sale(← app_commerce), app_purchase, app_valuation ← app_job ← app_segment ← mprogram ← madang`, `mui ← mpackage ← mprogram`. 밖의 프로그램은 `madang` 대신 `mprogram`에 붙는다(`extensions/`). 거꾸로 부르지 않는다. 아래 모듈이 위 모듈의 일을 알아야 하면 kernel의 확장(`extend`)과 hook으로 푼다.
 
 ## 3. 코딩 규칙
 

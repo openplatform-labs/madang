@@ -14,6 +14,7 @@ const WITHOUT: &[Module] = &[
     app_stock::MODULE,
     app_account::MODULE,
     app_sale::MODULE,
+    app_commerce::MODULE,
     app_purchase::MODULE,
     app_valuation::MODULE,
     mpackage::manage::MODULE,

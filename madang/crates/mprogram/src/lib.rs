@@ -19,6 +19,7 @@
 //! the checks of `madang`. They may change with any version.
 
 pub mod api;
+pub mod commerce;
 pub mod config;
 pub mod connect;
 pub mod first_start;

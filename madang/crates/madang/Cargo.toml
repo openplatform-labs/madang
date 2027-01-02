@@ -21,6 +21,7 @@ app_base = { path = "../app_base" }
 app_hr = { path = "../app_hr" }
 app_stock = { path = "../app_stock" }
 app_account = { path = "../app_account" }
+app_commerce = { path = "../app_commerce" }
 app_crm = { path = "../app_crm" }
 app_sale = { path = "../app_sale" }
 app_purchase = { path = "../app_purchase" }

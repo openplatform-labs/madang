@@ -30,6 +30,9 @@ pub const USAGE: &str = " [옵션]
   --no-admin         관리 창구를 열지 않는다.
   --api-port 번호    바깥 연결 프로그램이 부르는 포트를 연다. 적지 않으면 열지 않는다. 이 컴퓨터에서만 부를 수 있고, 다른
                      컴퓨터의 프로그램은 SSH 터널로 온다. (MADANG_API_PORT)
+  --commerce-port 번호
+                     고객 사이트의 프로그램이 부르는 포트를 연다. 적지 않으면 열지 않는다. 이 컴퓨터에서만 부를 수 있다.
+                     (MADANG_COMMERCE_PORT)
   --demo             처음 시작할 때 지어낸 회사의 자료를 넣는다. 쓰던 자료에는 넣지 않는다.
   --approve-module 이름:SHA-256
                      자료 폴더의 modules/이름.mod나 이름.madang을 허락하고 시작한다. 여러 번 적을 수 있다. 허락하지 않은 파일은
@@ -111,6 +114,9 @@ pub struct Config {
     pub admin: Option<Door>,
     /// Where connectors call, unless it stays closed. Only this computer reaches it.
     pub api: Option<Door>,
+    /// Where the program in front of the customers calls, unless it stays closed. Only this computer reaches it, and no
+    /// option changes that.
+    pub commerce: Option<Door>,
     /// Whether a new installation begins with an invented company, to try the program out.
     pub wants_demo: bool,
     pub stops_with_stdin: bool,
@@ -159,6 +165,7 @@ pub fn read<F: Fn(&str) -> Res<Option<String>>>(args: &[String], var: F) -> Res<
             hosts: Vec::new(),
         },
         api_port: var("MADANG_API_PORT")?,
+        commerce_port: var("MADANG_COMMERCE_PORT")?,
         has_admin: true,
         wants_demo: false,
         stops_with_stdin: false,
@@ -270,6 +277,7 @@ struct Texts {
     office: DoorTexts,
     admin: DoorTexts,
     api_port: Option<String>,
+    commerce_port: Option<String>,
     has_admin: bool,
     wants_demo: bool,
     stops_with_stdin: bool,
@@ -336,6 +344,7 @@ impl Texts {
             "--admin-bind" => Place::One(&mut self.admin.bind),
             "--admin-port" => Place::One(&mut self.admin.port),
             "--api-port" => Place::One(&mut self.api_port),
+            "--commerce-port" => Place::One(&mut self.commerce_port),
             "--admin-host" => Place::Many(&mut self.admin.hosts),
             _ => return None,
         })
@@ -382,6 +391,20 @@ impl Texts {
                 api.port
             )));
         }
+        let commerce = match self.commerce_port.take() {
+            Some(port) => Some(DoorTexts::own(port).check(0, "")?),
+            None => None,
+        };
+        let others = [Some(&office), admin.as_ref(), api.as_ref()];
+        if let Some(commerce) = &commerce
+            && commerce.port != 0
+            && others.iter().flatten().any(|it| it.port == commerce.port)
+        {
+            return Err(refuse(&format!(
+                "{}: 커머스 창구의 포트가 다른 창구와 같습니다. --commerce-port를 바꾸십시오.",
+                commerce.port
+            )));
+        }
         let mut approved = Vec::new();
         for text in &self.approved {
             approved.push(approval(text)?);
@@ -392,6 +415,7 @@ impl Texts {
             office,
             admin,
             api,
+            commerce,
             wants_demo: self.wants_demo,
             stops_with_stdin: self.stops_with_stdin,
             approved,

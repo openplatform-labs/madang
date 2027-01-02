@@ -95,7 +95,7 @@ impl App {
         let _pass = self.shared.gate.enter()?;
         self.shared.guard.attempt(account, request.peer)?;
         let known = lock(&self.shared.db).run(&Ctx::system(), |tx| {
-            let active = field("active").eq(true);
+            let active = field("active").eq(true).and(field("is_outsider").eq(false));
             let Some(id) = tx.find("res.users", field("login").eq(account).and(active))? else {
                 return Ok(None);
             };

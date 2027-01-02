@@ -75,7 +75,7 @@ cargo run --release -p madang -- --data ~/madang-data --new-admin-password
 | `--database-password-file` | `MADANG_DATABASE_PASSWORD_FILE` | 없음 | 그 비밀번호가 적힌 파일. 나만 읽을 수 있어야 한다(0600). 비밀번호를 환경 변수 `MADANG_DATABASE_PASSWORD`로 줄 수도 있다 |
 | `--move-to-postgres`, `--move-to-files` | | | 자료를 그쪽으로 옮기고 견준 뒤 끝낸다. 서버를 멈추고 하며, `--database`를 함께 적는다. 원래 자료는 지우지 않는다 |
 | `--check-data` | | | 자료를 모두 읽어 계산과 제약이 맞는지 확인하고 끝낸다. 서버를 멈추고 한다. 파일에도 쓸 수 있다 |
-| `--after-restore` | | | 백업을 되돌린 뒤 처음 켜기 전에 한 번 돌리고 끝낸다. 바깥 연결과 사원 동기화의 토큰을 모두 없애고, 기다리던 편지를 저절로 보내지 않게 한다. 파일과 PostgreSQL에 모두 쓴다 |
+| `--after-restore` | | | 백업을 되돌린 뒤 처음 켜기 전에 한 번 돌리고 끝낸다. 바깥 연결과 사원 동기화의 토큰, 고객의 초대를 모두 없애고, 기다리던 편지를 저절로 보내지 않게 한다. 파일과 PostgreSQL에 모두 쓴다 |
 | `--assets` | `MADANG_ASSETS` | `assets` | 화면 파일. 시작할 때 읽으므로 바꾸면 다시 시작한다 |
 | `--bind` | `MADANG_BIND` | `127.0.0.1` | 접속을 받을 IP 주소 |
 | `--port` | `MADANG_PORT` | `8900` | 포트. 0이면 빈 포트를 고르고 기록에 알린다 |
@@ -87,6 +87,7 @@ cargo run --release -p madang -- --data ~/madang-data --new-admin-password
 | `--admin-url` | `MADANG_ADMIN_URL` | 없음 | 브라우저에서 관리 창구를 여는 주소. 적으면 업무 창구에서 시스템 관리자의 사용자 메뉴에만 링크가 생긴다 |
 | `--no-admin` | | | 관리 창구를 열지 않는다. 다시 열려면 이것 없이 다시 시작한다 |
 | `--api-port` | `MADANG_API_PORT` | 없음 | 바깥 연결 프로그램이 부르는 포트. 적지 않으면 열지 않는다. 언제나 127.0.0.1에만 열린다. 0이면 빈 포트를 고른다 |
+| `--commerce-port` | `MADANG_COMMERCE_PORT` | 없음 | 고객 사이트의 앞단이 부르는 포트([묻는 법](../app_commerce/API.md)). 적지 않으면 열지 않는다. 언제나 127.0.0.1에만 열린다. 0이면 빈 포트를 고른다 |
 | `--demo` | | | 처음 시작할 때 지어낸 회사의 자료를 넣고, 그 사람들에게 관리자의 첫 비밀번호를 준다. 써 보기용이다. 쓰던 자료에는 넣지 않는다 |
 | `--new-admin-password` | | | 관리자의 비밀번호를 새로 만들어 `admin-password`에 적고 끝낸다 |
 | `--approve-module 이름:SHA-256` | | | 자료 폴더의 `modules/이름.mod`나 `이름.madang`을 허락하고 시작한다. 여러 번 적을 수 있다. 허락하지 않은 파일은 쓰지 않고, 필요한 권한과 여기에 적을 값을 시작할 때 보인다. 허락은 `modules.approved`에 남는다([파일 모듈](../../../docs/PACKAGES.md)). 관리 창구의 "모듈"에서 파일을 올려 허락하는 것이 보통이다. 그 화면에서 지운 모듈은 이 옵션에서도 빼야 한다 |
@@ -158,9 +159,10 @@ Rattle의 표준 라이브러리에는 신호를 받는 방법이 없어서, 신
 | `src/first_start.rs` | 관리자의 첫 비밀번호와 잊었을 때의 새 비밀번호, 써 보기용 자료 |
 | `src/serve.rs` | `/a2ui`, `/health`, 관리 창구의 `/api` |
 | `src/connect.rs` | 바깥 연결 프로그램이 부르는 포트([규칙](../../../docs/CONNECTIONS.md#1-2의-결과)) |
+| `src/commerce.rs` | 고객의 로그인과 커머스 창구 |
 | `src/api.rs` | 다른 프로그램이 토큰으로 부르는 [관리 API](../../../docs/ADMIN.md) |
 
-모듈의 순서는 `app_base`, `app_hr`, `app_crm`, `app_stock`, `app_account`, `app_sale`, `app_purchase`, `app_valuation`, `app_job`, `app_segment`이다. 첫 관리자는 모든
+모듈의 순서는 `app_base`, `app_hr`, `app_crm`, `app_stock`, `app_account`, `app_sale`, `app_commerce`, `app_purchase`, `app_valuation`, `app_job`, `app_segment`이다. 첫 관리자는 모든
 모듈의 관리자 그룹을 받는다.
 
 ```

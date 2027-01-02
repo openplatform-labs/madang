@@ -5,7 +5,7 @@
 import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
-const PARTS = ['sell', 'buy', 'back', 'deposit', 'parts', 'dollar', 'people', 'sync', 'connect', 'todo', 'job', 'budget', 'claim', 'outlook', 'related', 'segment'];
+const PARTS = ['sell', 'buy', 'back', 'deposit', 'parts', 'dollar', 'people', 'sync', 'connect', 'todo', 'job', 'budget', 'claim', 'outlook', 'related', 'segment', 'shop'];
 /** Each part has a server and three or four browsers. */
 const AT_ONCE = 2;
 
