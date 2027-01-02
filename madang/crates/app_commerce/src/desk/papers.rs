@@ -1,9 +1,9 @@
 //! Their orders, what has gone out for them, and what was billed.
 
 use super::{amount, bad, day, denied, own, page, rows, words};
-use crate::mark;
 use crate::member::Me;
-use crate::order::MEMBER;
+use crate::order::{CHANNEL, MEMBER};
+use crate::{channel, mark};
 use app_account::entry;
 use app_sale::{line, order};
 use app_stock::transfer;
@@ -13,12 +13,21 @@ use mkernel::*;
 /// Newest first.
 const NEWEST: &str = "id desc";
 
+/// What came in at another site of ours stays there, also for the same customer. What one of us wrote down, and what is from
+/// before there were channels, belongs to no site.
+fn elsewhere(me: &Me) -> Domain {
+    field("channel_id.kind")
+        .eq(channel::SITE)
+        .and(field(CHANNEL).ne(me.channel))
+}
+
 /// What they have sent, also while we look at it again, and what was an order at some time. A quotation of ours is neither.
 fn of_orders(me: &Me) -> Domain {
     field("commercial_id")
         .eq(me.customer)
         .and(field("company_id").eq(me.company))
         .and(field("confirmed_on").is_set().or(field(MEMBER).is_set()))
+        .and(elsewhere(me).negate())
 }
 
 fn of_shipments(me: &Me) -> Domain {
@@ -26,14 +35,19 @@ fn of_shipments(me: &Me) -> Domain {
         .eq(me.customer)
         .and(field("company_id").eq(me.company))
         .and(field("state").eq("done"))
+        .and(field("sale_id").any(elsewhere(me)).negate())
 }
 
+/// One invoice may be for orders from two sites. Each of them shows it, or nobody would see what they owe.
 fn of_invoices(me: &Me) -> Domain {
+    let none_elsewhere = field("sale_order_ids").any(elsewhere(me)).negate();
+    let some_here = field("sale_order_ids").any(elsewhere(me).negate());
     field("commercial_id")
         .eq(me.customer)
         .and(field("company_id").eq(me.company))
         .and(field("kind").is_in(["sale_invoice", "sale_refund"]))
         .and(field("state").eq("posted"))
+        .and(none_elsewhere.or(some_here))
 }
 
 /// Our words for it are not theirs.

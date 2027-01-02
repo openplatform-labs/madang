@@ -5,8 +5,10 @@ use mbase::platform::{lock, now_millis};
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-/// Bytes of all answers. Beyond that whoever has been quiet longest loses theirs.
+/// Bytes of all answers and their questions. Beyond that whoever has been quiet longest loses theirs.
 const MOST_BYTES: usize = 64 * 1024 * 1024;
+/// A longer question is asked again each time. One about fifty goods has less than half of it.
+const LONGEST: usize = 8 * 1024;
 /// Answers of one session.
 const MOST_EACH: usize = 200;
 /// So long the goods may be shown when Madang doesn't answer.
@@ -38,11 +40,15 @@ pub struct Memory {
 impl All {
     fn drop_session(&mut self, name: &str) {
         if let Some(session) = self.sessions.remove(name) {
-            for kept in session.answers.values() {
-                self.bytes = self.bytes.saturating_sub(kept.body.len());
+            for (question, kept) in &session.answers {
+                self.bytes = self.bytes.saturating_sub(size(question, &kept.body));
             }
         }
     }
+}
+
+fn size(question: &str, body: &str) -> usize {
+    question.len().saturating_add(body.len())
 }
 
 fn oldest<'a, T: Iterator<Item = (&'a String, i64)>>(all: T) -> Option<String> {
@@ -66,6 +72,9 @@ impl Memory {
     }
 
     pub fn keep(&self, session: &str, question: &str, body: &str) {
+        if question.len() > LONGEST {
+            return;
+        }
         let now = now_millis();
         let mut guard = lock(&self.all);
         let all = &mut *guard;
@@ -75,13 +84,15 @@ impl Memory {
             at: now,
             body: body.to_string(),
         };
-        all.bytes = all.bytes.saturating_add(body.len());
-        let mut gone = own.answers.insert(question.to_string(), kept);
-        if gone.is_none() && own.answers.len() > MOST_EACH {
+        all.bytes = all.bytes.saturating_add(size(question, body));
+        let old = own.answers.insert(question.to_string(), kept);
+        let mut freed = old.as_ref().map_or(0, |it| size(question, &it.body));
+        if old.is_none() && own.answers.len() > MOST_EACH {
             let oldest = oldest(own.answers.iter().map(|(name, it)| (name, it.at)));
-            gone = oldest.and_then(|name| own.answers.remove(&name));
+            if let Some((name, it)) = oldest.and_then(|name| own.answers.remove_entry(&name)) {
+                freed = size(&name, &it.body);
+            }
         }
-        let freed = gone.map_or(0, |it| it.body.len());
         all.bytes = all.bytes.saturating_sub(freed);
         while all.bytes > MOST_BYTES && all.sessions.len() > 1 {
             let quiet = oldest(all.sessions.iter().map(|(name, it)| (name, it.used)));
@@ -120,6 +131,11 @@ impl Memory {
             }
         }
         found.into_values().collect()
+    }
+
+    /// Bytes that are kept now.
+    pub fn bytes(&self) -> usize {
+        lock(&self.all).bytes
     }
 
     pub fn forget(&self, session: &str) {

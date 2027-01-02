@@ -10,7 +10,7 @@ import {work} from '../../../crates/madang/tests/running.mjs';
 import {launch} from '../cdp.mjs';
 import {OVERFLOW} from '../overflow.mjs';
 import {openOffice} from '../real/office.mjs';
-import {finish, openTeamOf} from './team.mjs';
+import {finish, openChannel, openTeamOf} from './team.mjs';
 
 const free = () => new Promise(done => {
   const probe = createServer().listen(0, '127.0.0.1', () => {
@@ -23,11 +23,11 @@ const office = await openOffice('flow/market', ['--demo', '--commerce-port', Str
 const {admin, stock, account} = await openTeamOf(office, ['admin', 'stock', 'account']);
 
 /** The program in front of the customers, without or with the look of a company. */
-async function openShop(options = []) {
+async function openShop(code, options = []) {
   const program = join(dirname(resolve(process.argv[2] ?? 'target/release/madang')), 'madang_shop');
-  const child = spawn(program, ['--port', '0', '--madang-port', String(port), ...options], {stdio: ['ignore', 'ignore', 'pipe']});
+  const child = spawn(program, ['--port', '0', '--madang-port', String(port), '--code', code, ...options], {stdio: ['ignore', 'ignore', 'pipe']});
   process.on('exit', () => child.kill('SIGKILL'));
-  const shop = {log: ''};
+  const shop = {log: '', code};
   shop.address = await new Promise((done, fail) => {
     child.stderr.on('data', bytes => {
       shop.log += bytes;
@@ -38,7 +38,6 @@ async function openShop(options = []) {
   });
   return shop;
 }
-const shop = await openShop();
 
 /** A customer at a browser of their own. */
 async function customer(label, address) {
@@ -90,7 +89,8 @@ async function customer(label, address) {
   await page.open(`${address}/`);
   return it;
 }
-const gap = await customer('gap', shop.address), eul = await customer('eul', shop.address);
+/** The sites of two channels: for those with a contract, and for dealers. */
+let shop, dealers, gap, eul;
 const GOODS = '링바인더 5cm';
 const PRICE = `li:has(input[aria-label="${GOODS} 수량"]) .price`;
 const made = {};
@@ -108,9 +108,9 @@ async function makeList(name, rules) {
   return id;
 }
 
-async function makeCustomer(name, list, {email}, role) {
+async function makeCustomer(name, list, {email}, more) {
   await admin.visit('form/res.partner/new');
-  await admin.fill({name, type: 'company', pricelist_id: list});
+  await admin.fill({name, type: 'company', ...(list && {pricelist_id: list})});
   await admin.save();
   await admin.saved('res.partner');
   await admin.visit('form/res.partner/new');
@@ -118,7 +118,7 @@ async function makeCustomer(name, list, {email}, role) {
   await admin.save();
   await admin.saved('res.partner');
   await admin.visit('form/commerce.member/new');
-  await admin.fill({partner_id: `${name} 담당`, email, site_id: '고객 매장', ...role});
+  await admin.fill({partner_id: `${name} 담당`, email, channel_ids: '고객 매장', ...more});
   await admin.save();
   await admin.saved('commerce.member');
   await admin.press('run_invite');
@@ -130,13 +130,13 @@ async function makeCustomer(name, list, {email}, role) {
 }
 
 await office.work({
-  async 'a manager opens the shop and invites two customers with prices of their own'() {
+  async 'a manager opens two channels and invites two customers with prices of their own'() {
     await admin.arrive();
-    await admin.visit('form/commerce.site/new');
-    await admin.fill({name: '고객 매장'});
-    await admin.addLine('catalog_ids', {name: '사무용품', category_ids: '사무용품'});
-    await admin.save();
-    await admin.saved('commerce.site');
+    shop = await openShop(await openChannel(admin, '고객 매장', {}, {name: '사무용품', category_ids: '사무용품'}));
+    await makeList('대리점 단가', [{price: '950'}]);
+    dealers = await openShop(await openChannel(admin, '대리점', {pricelist_id: '대리점 단가'}, '사무용품'), ['--face', 'web/shop/example']);
+    gap = await customer('gap', shop.address);
+    eul = await customer('eul', shop.address);
     made.list = await makeList('갑의 단가', [{price: '850'}, {price: '800', quantity: '100'}]);
     await makeList('을의 단가', [{price: '900'}]);
     gap.code = await makeCustomer('모의상사 갑', '갑의 단가', gap);
@@ -299,6 +299,52 @@ await office.work({
     assert.equal(await eul.count('.papers td'), 0);
   },
 
+  async 'the same person at the site of another channel: refused, then let in, with another basket and other orders'() {
+    const other = await customer('dealer', dealers.address);
+    Object.assign(other, {email: gap.email, password: gap.password});
+    await other.login('wrong-one-here');
+    await other.shows('.wrong');
+    const wrong = await other.text('.wrong');
+    await other.login();
+    await other.calm();
+    assert.equal(await other.text('.wrong'), wrong);
+    assert.equal(await other.count('.shelf'), 0);
+    await admin.visit('list/commerce.member');
+    await admin.openRow(gap.email);
+    await admin.press('edit');
+    await admin.fill({channel_ids: '대리점'});
+    await admin.save();
+    await other.login();
+    await other.shows('.shelf li', 15000);
+    await other.calm();
+    // The price of their contract goes before that of the channel.
+    await other.put(GOODS, '5');
+    assert.match(await other.text('.row .basket'), /링바인더 5cm 5/);
+    assert.match(await other.text('body'), /850원/);
+    await other.go('orders');
+    assert.equal(await other.count('.papers tbody tr'), 0);
+    await other.shot('1-none');
+    await gap.go('orders', '.papers td a');
+    assert.equal(await gap.count('.papers tbody tr'), 1);
+    assert.equal(await gap.count('.count'), 0);
+    other.quiet(/status of 401/);
+    await other.page.close();
+    // And somebody without a contract pays what the channel says.
+    const jeong = await customer('jeong', dealers.address);
+    jeong.code = await makeCustomer('모의상사 정', '', jeong, {channel_ids: '대리점'});
+    await jeong.page.click('a[href="#/join"]');
+    await jeong.fill('[name=code]', jeong.code);
+    await jeong.fill('[name=new]', jeong.password);
+    await jeong.fill('[name=again]', jeong.password);
+    await jeong.page.key('Enter');
+    await jeong.shows('.shelf li', 15000);
+    await jeong.calm();
+    assert.match(await jeong.text('body'), /950원/);
+    await jeong.shot('1-goods');
+    jeong.quiet();
+    await jeong.page.close();
+  },
+
   async 'without Madang the goods stay, and no order goes'() {
     await gap.go('goods', '.shelf li');
     await gap.put(GOODS, '3');
@@ -392,7 +438,7 @@ await office.work({
   },
 
   async 'a company has its own look without another program'() {
-    const own = await openShop(['--face', 'web/shop/example']);
+    const own = await openShop(shop.code, ['--face', 'web/shop/example']);
     const buyer = await customer('example', own.address);
     Object.assign(buyer, {email: gap.email});
     await buyer.login(gap.password);

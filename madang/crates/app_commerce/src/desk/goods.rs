@@ -2,15 +2,18 @@
 
 use super::{MOST, amount, bad, denied, maybe, missing, own, page, rows, words};
 use crate::member::Me;
-use crate::{mark, site};
+use crate::{channel, mark};
 use app_base::pricelist::{self, Want};
 use app_base::product;
 use app_stock::levels;
 use mbase::{Dec, Json, Res};
 use mkernel::*;
 
+/// How long what they look for may be.
+const LONGEST: usize = 200;
+
 pub(super) fn visible(tx: &mut Tx, me: &Me) -> Res<Domain> {
-    tx.sudo(|tx| site::visible(tx, me.site, me.company, me.customer))
+    tx.sudo(|tx| channel::visible(tx, me.channel, me.company, me.customer))
 }
 
 pub(super) fn products(tx: &mut Tx, me: &Me, body: &Json) -> Res<Json> {
@@ -19,6 +22,9 @@ pub(super) fn products(tx: &mut Tx, me: &Me, body: &Json) -> Res<Json> {
         && !text.trim().is_empty()
     {
         let text = text.trim();
+        if text.chars().count() > LONGEST {
+            return Err(bad("text"));
+        }
         wanted = wanted.and(
             field("full_name")
                 .contains(text)
@@ -82,11 +88,12 @@ pub(super) fn prices(tx: &mut Tx, me: &Me, body: &Json) -> Res<Json> {
     let ids: Vec<i64> = wants.iter().map(|(id, _)| *id).collect();
     let marks = mark::of_all(tx, product::MODEL, &ids)?;
     tx.sudo(|tx| {
-        let list = pricelist::for_partner(tx, me.partner)?;
+        let list = channel::prices(tx, me.channel, me.partner)?;
         let currency = pricelist::currency_of(tx, list)?;
         let currency = tx.label("res.currency", currency)?;
-        let tells_stock = tx.flag(site::MODEL, me.site, "tells_stock")?;
-        let stock = levels::of_all(tx, &ids, None)?;
+        let tells_stock = tx.flag(channel::MODEL, me.channel, "tells_stock")?;
+        let place = channel::warehouse(tx, me.channel, me.company)?;
+        let stock = levels::of_all(tx, &ids, Some(place))?;
         let today = tx.today();
         let mut found = Vec::new();
         for (id, quantity) in wants {

@@ -45,7 +45,7 @@ node web/test/e2e-trade.mjs target/release/examples/trade         # 업무 문�
 | `parts` | 외주와 용역을 금액으로 나누어 청구받고 청구하기, 남은 금액 |
 | `dollar` | 달러 송장과 환차 |
 
-고객 사이트는 `node web/test/flow/market.mjs target/release/madang`으로 시험한다. 옆에 `madang_shop`이 있어야 한다. 초대부터 주문, 출고와 청구 조회까지 가고, 답을 잃거나 마당이 멈춘 때도 본다.
+고객 사이트는 `node web/test/flow/market.mjs target/release/madang`으로 시험한다. 옆에 `madang_shop`이 있어야 한다. 두 채널의 사이트를 열고, 초대부터 주문, 출고와 청구 조회까지 가고, 답을 잃거나 마당이 멈춘 때도 본다.
 
 새 업무 모듈의 시험은 `e2e-trade.mjs`나 `test/flow/`를 본떠 `test/real/office.mjs`(서버와 사람), `test/real/hands.mjs`(누르기, 적기, 줄
 더하기, 읽기, 그림), `test/flow/team.mjs`(데모 회사의 사람들과 할 일, 장부 맞추기)로 만든다.

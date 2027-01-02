@@ -138,3 +138,25 @@ export function finish(office, people) {
     office.clean();
   };
 }
+
+/** A channel with these goods, or with those of a catalog that is there, and the site that opens it. Gives the code of the site. */
+export async function openChannel(admin, name, terms, catalog) {
+  if (typeof catalog === 'object') {
+    await admin.visit('form/commerce.catalog/new');
+    await admin.fill(catalog);
+    await admin.save();
+    await admin.saved('commerce.catalog');
+  }
+  await admin.visit('form/commerce.channel/new');
+  await admin.fill({name, ...terms, catalog_ids: catalog.name ?? catalog});
+  await admin.save();
+  await admin.saved('commerce.channel');
+  await admin.visit('form/commerce.site/new');
+  await admin.fill({name, channel_id: name});
+  await admin.save();
+  await admin.saved('commerce.site');
+  const code = await admin.value(`${admin.at('code')} input`) ?? await admin.text(admin.at('code'));
+  const [found] = code.match(/[0-9a-f]{16}/) ?? [];
+  if (!found) throw new Error(`no code in '${code}'`);
+  return found;
+}

@@ -1,12 +1,17 @@
-//! The sales order that a customer has sent, and what it was when they did.
+//! In which channel an order came in, and what it was when a customer has sent it.
 
 use crate::member::{self, Me};
+use crate::{channel, refuse};
 use app_base::partner;
 use app_crm::sellers;
 use app_sale::order;
 use mbase::{Dec, Res};
 use mkernel::*;
 
+/// Where it came in. It is written once.
+pub const CHANNEL: &str = "channel_id";
+/// The same once more, so that another one in `CHANNEL` is noticed. Nobody sees it.
+const SEALED: &str = "channel_sealed_id";
 /// Who has sent it.
 pub const MEMBER: &str = "member_id";
 pub const ACCEPTED: &str = "accepted_at";
@@ -21,7 +26,56 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
         )
         .field(ACCEPTED, datetime("고객이 보낸 때").readonly().no_copy())
         .field(SUM, decimal("고객이 본 합계").readonly().no_copy())
+        .field(
+            CHANNEL,
+            many2one("판매 채널", channel::MODEL)
+                .check_company()
+                .on_delete_restrict()
+                .readonly()
+                .no_copy()
+                .indexed(),
+        )
+        .field(
+            SEALED,
+            many2one("적힌 채널", channel::MODEL)
+                .on_delete_restrict()
+                .groups(&[])
+                .readonly()
+                .no_copy(),
+        )
+        .on_create(take_in)
+        .on_change(&[CHANNEL], keep_channel)
         .done()
+}
+
+/// What a customer sends says its channel. Everything else was written down by one of us.
+fn take_in(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    for id in ids {
+        let mut own = tx.link(order::MODEL, *id, CHANNEL)?;
+        if own.is_none() && tx.link(order::MODEL, *id, MEMBER)?.is_none() {
+            let company = tx.link(order::MODEL, *id, "company_id")?;
+            own = channel::of_staff(tx, company)?;
+            tx.set(order::MODEL, *id, CHANNEL, own)?;
+        }
+        tx.set(order::MODEL, *id, SEALED, own)?;
+    }
+    Ok(())
+}
+
+/// One from before there were channels may still get one.
+fn keep_channel(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    for id in ids {
+        if tx.is_new(order::MODEL, *id)? {
+            continue;
+        }
+        let now = tx.link(order::MODEL, *id, CHANNEL)?;
+        match tx.link(order::MODEL, *id, SEALED)? {
+            None => tx.set(order::MODEL, *id, SEALED, now)?,
+            Some(sealed) if now == Some(sealed) => {}
+            Some(_) => return Err(refuse("주문의 판매 채널은 바꿀 수 없습니다.")),
+        }
+    }
+    Ok(())
 }
 
 /// What goes with the goods.
@@ -44,8 +98,13 @@ pub(crate) fn make(tx: &mut Tx, me: &Me, goods: &[(i64, Dec)], wish: &Wish) -> R
         "user_id" => seller(tx, me)?,
         "customer_ref" => &wish.reference,
         MEMBER => me.id,
+        CHANNEL => me.channel,
+        "warehouse_id" => channel::warehouse(tx, me.channel, me.company)?,
         "line_ids" => goods.iter().map(line).collect::<Vec<Cmd>>(),
     };
+    if let Some(list) = channel::prices(tx, me.channel, me.partner)? {
+        vals.put("pricelist_id", list);
+    }
     if let Some(address) = wish.address {
         vals.put("delivery_partner_id", address);
     }

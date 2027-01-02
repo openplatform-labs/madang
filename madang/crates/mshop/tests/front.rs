@@ -24,12 +24,13 @@ fn config(text: &str) -> Config {
 
 #[test]
 fn options() {
-    let plain = config("--port=0 --madang-port 8903");
+    let plain = config("--port=0 --madang-port 8903 --code 0a1b");
+    assert_eq!(plain.code, "0a1b");
     assert_eq!((plain.port, plain.madang, plain.host), (0, 8903, None));
-    let site = config("--site https://Shop.example.com/");
+    let site = config("--code 1 --site https://Shop.example.com/");
     assert_eq!(site.host.as_deref(), Some("shop.example.com"));
     assert!(site.is_https);
-    assert!(!config("--site http://shop.test:8080").is_https);
+    assert!(!config("--code 1 --site http://shop.test:8080").is_https);
     for bad in [
         "--prot 1",
         "--port",
@@ -38,9 +39,12 @@ fn options() {
         "--site https://a/b",
         "--site https://",
         "--face no/such/folder",
+        "--code a-b",
+        "--code a\r\nX:1",
     ] {
-        assert!(read(&words(bad)).is_err(), "{bad}");
+        assert!(read(&words(&format!("--code 1 {bad}"))).is_err(), "{bad}");
     }
+    assert!(read(&words("--port 0")).is_err());
 }
 
 #[test]
@@ -313,4 +317,25 @@ fn a_busy_door_is_tried_again_and_an_invitation_goes_once() -> Res<()> {
     assert!(told.has("로그인하십시오"));
     assert_eq!(stand.calls().iter().filter(|it| *it == "join").count(), 1);
     Ok(())
+}
+
+/// Whoever is logged in may ask for anything, and the questions take room too.
+#[test]
+fn the_memory_counts_what_it_keeps() {
+    let memory = mshop::memory::Memory::default();
+    memory.keep("a", "products long", "12345");
+    assert_eq!(memory.bytes(), 18);
+    memory.keep("a", "products long", "1");
+    assert_eq!(memory.bytes(), 14);
+    for no in 0..250 {
+        memory.keep("a", &format!("products {no:04}"), "1");
+    }
+    assert_eq!(memory.bytes(), 200 * 14);
+    memory.keep("a", &"x".repeat(200_000), "1");
+    assert_eq!(memory.bytes(), 200 * 14);
+    memory.keep("b", "me", "{}");
+    memory.forget("a");
+    assert_eq!(memory.bytes(), 4);
+    memory.forget("b");
+    assert_eq!(memory.bytes(), 0);
 }

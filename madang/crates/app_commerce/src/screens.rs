@@ -1,7 +1,7 @@
-//! What we decide about the shops, and the orders that came from there.
+//! What we decide about the channels and their sites, and the orders that came from there.
 
-use crate::order::{ACCEPTED, MEMBER, SUM};
-use crate::{member, site};
+use crate::order::{ACCEPTED, CHANNEL, MEMBER, SUM};
+use crate::{channel, member, site};
 use app_base::product;
 use app_crm::{MANAGER, OWN};
 use app_sale::order;
@@ -15,34 +15,86 @@ const SETUP: &str = "sales.setup";
 const QUOTES: &str = "sale.quote";
 
 pub(crate) fn screens(s: &mut Screens) {
+    channels(s);
     sites(s);
     members(s);
     documents(s);
 }
 
-fn sites(s: &mut Screens) {
+fn channels(s: &mut Screens) {
     s.list(
-        ListView::new(site::MODEL, "고객 매장")
+        ListView::new(channel::MODEL, "판매 채널")
             .stage(SETUP)
             .groups(&[MANAGER])
-            .columns(&["name", "confirms_itself", "tells_stock"])
+            .columns(&["name", "kind", "pricelist_id", "warehouse_id"])
+            .column(Column::new("confirms_itself").hide_narrow())
             .column(Column::new("company_id").hide_narrow())
             .facet(Facet::new("archived", "보관됨", field("active").eq(false)))
-            .new_button("새 매장")
-            .empty("매장이 없습니다. 고객사가 직접 주문하게 할 때만 만드십시오."),
+            .new_button("새 채널")
+            .empty("채널이 없습니다. 고객이 직접 주문하게 하거나, 전화 주문을 따로 세려 할 때 만드십시오."),
+    );
+    let at_site = || field("kind").eq(channel::SITE);
+    s.form(
+        FormView::new(channel::MODEL)
+            .section(
+                Section::new("main", "판매 채널")
+                    .note("상품과 재고, 장부는 한 벌이고, 채널은 누구에게 어떤 조건으로 파는지를 정합니다.")
+                    .fields(&["name", "kind", "company_id"]),
+            )
+            .section(
+                Section::new("terms", "파는 조건")
+                    .when(at_site())
+                    .note("초대한 고객만 들어오고, 외상으로 주문합니다.")
+                    .fields(&["pricelist_id", "warehouse_id", "confirms_itself", "tells_stock"])
+                    .item(Item::new(channel::CATALOGS).wide()),
+            ),
+    );
+    s.list(
+        ListView::new(channel::CATALOG, "상품 묶음")
+            .stage(SETUP)
+            .groups(&[MANAGER])
+            .columns(&["name", "category_ids", "partner_ids", "is_closed"])
+            .column(Column::new("company_id").hide_narrow())
+            .facet(Facet::new("archived", "보관됨", field("active").eq(false)))
+            .new_button("새 상품 묶음")
+            .empty("상품 묶음이 없습니다. 고객에게 보일 상품을 모아 채널에 넣습니다."),
+    );
+    s.form(
+        FormView::new(channel::CATALOG).section(
+            Section::new("main", "상품 묶음")
+                .note("채널에 넣어야 보입니다. 상품 하나씩은 상품 화면에서 넣습니다.")
+                .fields(&[
+                    "name",
+                    "company_id",
+                    "category_ids",
+                    "partner_ids",
+                    "is_closed",
+                ]),
+        ),
+    );
+}
+
+fn sites(s: &mut Screens) {
+    s.list(
+        ListView::new(site::MODEL, "고객 사이트")
+            .stage(SETUP)
+            .groups(&[MANAGER])
+            .columns(&["name", "channel_id", "code"])
+            .column(Column::new("company_id").hide_narrow())
+            .facet(Facet::new("archived", "보관됨", field("active").eq(false)))
+            .new_button("새 사이트")
+            .empty("사이트가 없습니다. 판매 채널을 먼저 만들고, 그것을 고객에게 열 때 만드십시오."),
     );
     s.form(
         FormView::new(site::MODEL)
             .section(
-                Section::new("main", "매장")
-                    .note("초대한 고객만 들어오고, 가격은 그 고객의 가격표를 따르며, 외상으로 주문합니다.")
-                    .fields(&["name", "company_id", "confirms_itself", "tells_stock"]),
+                Section::new("main", "고객 사이트")
+                    .note("채널을 고객에게 여는 화면입니다. 주소와 로고, 색은 고객 사이트의 프로그램을 켤 때 정합니다.")
+                    .fields(&["name"])
+                    .item(Item::new("code").when(field("code").is_set())),
             )
-            .lines(
-                Lines::new("catalog_ids", "보이는 상품")
-                    .columns(&["name", "category_ids", "partner_ids", "is_closed"])
-                    .empty("상품 묶음이 없어 고객에게 아무 상품도 보이지 않습니다."),
-            ),
+            // Often has the same name, which the first section would not say again.
+            .section(Section::new("channel", "여는 채널").fields(&["channel_id"])),
     );
 }
 
@@ -51,7 +103,7 @@ fn members(s: &mut Screens) {
         ListView::new(member::MODEL, "고객 계정")
             .stage(SALE)
             .groups(&[MANAGER])
-            .columns(&["email", "partner_id", "site_id", "role"])
+            .columns(&["email", "partner_id", "channel_ids", "role"])
             .column(Column::new("joined").hide_narrow())
             .facet(Facet::new(
                 "waiting",
@@ -59,7 +111,7 @@ fn members(s: &mut Screens) {
                 field("joined").is_empty(),
             ))
             .facet(Facet::new("archived", "보관됨", field("active").eq(false)))
-            .group_by(&["customer_id", "site_id"])
+            .group_by(&["customer_id"])
             .new_button("새 고객 계정")
             .empty("고객 계정이 없습니다. 거래처의 담당자를 골라 만들고 초대합니다."),
     );
@@ -74,7 +126,14 @@ fn members(s: &mut Screens) {
                     .note(
                         "이 계정으로는 고객 창구에만 들어갑니다. 업무 화면에는 들어올 수 없습니다.",
                     )
-                    .fields(&["partner_id", "email", "site_id", "role", "sees_prices"])
+                    .fields(&[
+                        "partner_id",
+                        "email",
+                        "channel_ids",
+                        "role",
+                        "sees_prices",
+                        "company_id",
+                    ])
                     .item(Item::new("invited_until").when(field("invited_until").is_set())),
             ),
     );
@@ -98,9 +157,17 @@ fn documents(s: &mut Screens) {
                 .when(field(MEMBER).is_set())
                 .fields(&[MEMBER, ACCEPTED, SUM]),
         )
+        .section(
+            Section::new("channel", "판매 채널")
+                .when(field(CHANNEL).is_set().or(field(MEMBER).is_set()))
+                .fields(&[CHANNEL]),
+        )
     });
     s.change_list(order::MODEL, |list| {
+        let unknown = field(MEMBER).is_set().and(field(CHANNEL).is_empty());
         list.facet(Facet::new("member", "고객이 보낸 주문", field(MEMBER).is_set()).group("source"))
+            .facet(Facet::new("no_channel", "어느 채널인지 모름", unknown))
+            .group_by(&[CHANNEL])
     });
     s.change_list(QUOTES, |list| {
         let waiting = field(MEMBER).is_set().and(field("state").eq("sent"));
@@ -119,9 +186,9 @@ fn documents(s: &mut Screens) {
     );
     s.change_form(product::TEMPLATE, |form| {
         form.section(
-            Section::new("commerce", "고객 매장")
+            Section::new("commerce", "고객에게 보이기")
                 .groups(&[MANAGER, app_base::PRODUCT_MANAGER])
-                .item(Item::new(site::CATALOGS).wide()),
+                .item(Item::new(channel::CATALOGS).wide()),
         )
     });
 }

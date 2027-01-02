@@ -1,8 +1,9 @@
-//! What the program in front of the customers calls, at a port of its own. It brings no right with it: who somebody is, only
-//! their token says, and that comes from here after the right password. `app_commerce::desk` answers the rest. Nobody of us
+//! What the programs in front of the customers call, at a port of its own. They bring no right with them: who somebody is, only
+//! their token says, and that comes from here after the right password. Each says whose site it is, and that only narrows: a
+//! token is good in the channel where its owner has logged in, and nowhere else. `app_commerce::desk` answers the rest. Nobody of us
 //! logs in here, and guessing here takes nothing from those who log in where we work.
 
-use app_commerce::{desk, member};
+use app_commerce::{desk, member, site};
 use mbase::platform::log;
 use mbase::{Clock, Error, Json, Res};
 use mhttp::{LoginGuard, Method, Request, Response, Session, Sessions};
@@ -14,6 +15,9 @@ use std::sync::Arc;
 
 const WRONG: &str = "이메일이나 비밀번호가 맞지 않습니다.";
 const EXPIRED: &str = "초대가 맞지 않거나 기한이 지났습니다. 담당자에게 다시 부탁하십시오.";
+const CLOSED: &str = "이 사이트는 지금 열려 있지 않습니다. 담당자에게 문의하십시오.";
+/// With the code of the site.
+const SITE: &str = "x-madang-site";
 const START: &str = "/commerce/";
 /// How many passwords are checked at the same time. Those of our people have other places.
 const MAX_HASHING: usize = 2;
@@ -48,27 +52,36 @@ impl Customers {
             Ok(body) => body,
             Err(error) => return failed(&error),
         };
-        let result = match path {
-            "login" => self.login(request, &body),
-            "join" => self.join(&body),
-            _ => match self.who(request) {
-                Ok(Some((session, ctx))) => self.inside(session, &ctx, path, request, &body),
-                Ok(None) => Ok(refuse(401, "로그인이 필요합니다.")),
-                Err(error) => Err(error),
-            },
-        };
-        result.unwrap_or_else(|error| failed(&error))
+        self.at(request, path, &body)
+            .unwrap_or_else(|error| failed(&error))
     }
 
-    /// The session of the token, if its member may still come in.
-    fn who(&self, request: &Request) -> Res<Option<(Session, Ctx)>> {
+    fn at(&self, request: &Request, path: &str, body: &Json) -> Res<Response> {
+        let code = request.header(SITE).unwrap_or_default();
+        let Some(channel) = self.run(|tx| site::opens(tx, code))? else {
+            log("warn", "commerce: a call from no site that is open");
+            return Ok(refuse(401, CLOSED));
+        };
+        match path {
+            "login" => self.login(channel, request, body),
+            "join" => self.join(channel, body),
+            _ => match self.who(channel, request)? {
+                Some((session, ctx)) => self.inside(session, &ctx, path, request, body),
+                None => Ok(refuse(401, "로그인이 필요합니다.")),
+            },
+        }
+    }
+
+    /// The session of the token, if it is of this channel and its member may still come in.
+    fn who(&self, channel: i64, request: &Request) -> Res<Option<(Session, Ctx)>> {
         let session = request
             .bearer()
-            .and_then(|token| self.sessions.of_token(token));
+            .and_then(|token| self.sessions.of_token(token))
+            .filter(|session| session.place == channel);
         let Some(session) = session else {
             return Ok(None);
         };
-        let found = self.run(|tx| member::entrance(tx, session.user))?;
+        let found = self.run(|tx| member::entrance(tx, session.user, channel))?;
         if found.is_none() {
             self.sessions.revoke(session.id);
         }
@@ -90,7 +103,9 @@ impl Customers {
             }
             "password" => self.new_password(session, request, body),
             _ => {
-                let told = self.app.run(ctx, |tx| desk::answer(tx, path, body))?;
+                let told = self
+                    .app
+                    .run(ctx, |tx| desk::answer(tx, session.place, path, body))?;
                 Ok(Response::json(200, told.to_string()))
             }
         }
@@ -98,7 +113,7 @@ impl Customers {
 
     /// `{"email", "password", "from"}`. The last is the address of the browser, as the program in front sees it: all its
     /// calls come from the same one.
-    fn login(&self, request: &Request, body: &Json) -> Res<Response> {
+    fn login(&self, channel: i64, request: &Request, body: &Json) -> Res<Response> {
         let email = member::spelling(body.str("email").map_err(|_| unreadable("email"))?);
         let password = body.str("password").map_err(|_| unreadable("password"))?;
         let peer = peer(request, body)?;
@@ -109,22 +124,22 @@ impl Customers {
         if let Err(error) = self.guard.attempt(&email, peer) {
             return Ok(refuse(429, &error.user_message()));
         }
-        let known = self.run(|tx| member::by_email(tx, &email))?;
+        let known = self.run(|tx| member::by_email(tx, channel, &email))?;
         let hash = known.as_ref().map(|(_, hash)| hash.as_str());
         let fits = matches(password, hash, self.rounds)?;
         let Some((id, hash)) = known.filter(|_| fits) else {
             return Ok(refuse(401, WRONG));
         };
         self.guard.succeeded(&email, peer);
-        self.open(id, &member::seal(&hash))
+        self.open(id, channel, &member::seal(&hash))
     }
 
     /// `{"code", "password"}`, of somebody who was invited.
-    fn join(&self, body: &Json) -> Res<Response> {
+    fn join(&self, channel: i64, body: &Json) -> Res<Response> {
         let code = body.str("code").map_err(|_| unreadable("code"))?;
         let password = body.str("password").map_err(|_| unreadable("password"))?;
         check_new(password)?;
-        if self.run(|tx| member::invited(tx, code))?.is_none() {
+        if self.run(|tx| member::invited(tx, channel, code))?.is_none() {
             return Ok(refuse(401, EXPIRED));
         }
         let Ok(_pass) = self.gate.enter() else {
@@ -133,7 +148,7 @@ impl Customers {
         let hash = hash(password, self.rounds)?;
         // Somebody else may have used it in the meantime.
         let joined = self.run(|tx| {
-            let found = member::invited(tx, code)?;
+            let found = member::invited(tx, channel, code)?;
             if let Some(id) = found {
                 member::set_password(tx, id, &hash)?;
             }
@@ -143,7 +158,7 @@ impl Customers {
             return Ok(refuse(401, EXPIRED));
         };
         self.sessions.revoke_user(id, None);
-        self.open(id, &member::seal(&hash))
+        self.open(id, channel, &member::seal(&hash))
     }
 
     /// `{"old", "new"}`. The other sessions of this person end.
@@ -184,9 +199,9 @@ impl Customers {
 
     /// A new session, unless the password that it is for has changed by now: whoever changes it ends the sessions that are
     /// there, and this one could come right after.
-    fn open(&self, member: i64, seal: &str) -> Res<Response> {
-        let (session, token) = self.sessions.open(member)?;
-        let now = self.run(|tx| member::entrance(tx, member))?;
+    fn open(&self, member: i64, channel: i64, seal: &str) -> Res<Response> {
+        let (session, token) = self.sessions.open(member, channel)?;
+        let now = self.run(|tx| member::entrance(tx, member, channel))?;
         if now.is_none_or(|(_, now)| now != seal) {
             self.sessions.revoke(session.id);
             return Ok(refuse(401, WRONG));

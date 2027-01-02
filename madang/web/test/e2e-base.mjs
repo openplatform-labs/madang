@@ -34,7 +34,7 @@ const wrongNumber = partner.number.replace(/\d$/, digit => (Number(digit) + 1) %
 // in the office.
 const ADMINISTERED = ['hr.directory', 'ir.access', 'ir.connection', 'ir.extra', 'ir.outgoing', 'ir.sequence', 'res.company', 'res.country', 'res.currency', 'res.groups', 'res.users'];
 // What the invented company does without until somebody begins with it.
-const NOT_BEGUN = ['commerce.site', 'job.grade', 'segment.first', 'segment.segment'];
+const NOT_BEGUN = ['commerce.catalog', 'commerce.channel', 'commerce.site', 'job.grade', 'segment.first', 'segment.segment'];
 const ONLY_READ = ['hr.employee', 'hr.sync.held', 'hr.sync.run'];
 
 /** Opens a stage of the rail with all its groups. Gives the addresses below it. */

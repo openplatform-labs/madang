@@ -1,6 +1,6 @@
 //! What a customer is going to order. `version` grows with each change, so that an order can say which one was meant.
 
-use crate::member;
+use crate::{channel, member};
 use app_base::{partner, product};
 use app_crm::{ALL, OWN};
 use app_sale::order;
@@ -18,6 +18,12 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
             "member_id",
             many2one("담은 사람", member::MODEL)
                 .required()
+                .on_delete_cascade()
+                .indexed(),
+        )
+        .field(
+            "channel_id",
+            many2one("판매 채널", channel::MODEL)
                 .on_delete_cascade()
                 .indexed(),
         )
@@ -62,10 +68,11 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
         .done()
 }
 
-/// Those of this member that are no order yet, or also those that are.
+/// Those of this member in this channel that are no order yet, or also those that are.
 pub(crate) fn of(me: &member::Me) -> Domain {
     field("member_id")
         .eq(me.id)
+        .and(field("channel_id").eq(me.channel))
         .and(field("customer_id").eq(me.customer))
 }
 
@@ -82,7 +89,8 @@ pub(crate) fn make(tx: &mut Tx, me: &member::Me, goods: &[(i64, Dec)]) -> Res<i6
     let old: Vec<i64> = old.into_iter().skip(MOST.saturating_sub(1)).collect();
     tx.delete(MODEL, &old)?;
     let vals = vals! {
-        "member_id" => me.id, "customer_id" => me.customer, "line_ids" => lines(goods),
+        "member_id" => me.id, "channel_id" => me.channel, "customer_id" => me.customer,
+        "line_ids" => lines(goods),
     };
     tx.create(MODEL, vals)
 }

@@ -1,7 +1,7 @@
 //! The people of two customers at the port of their own, in the invented company with everything that it has.
 
 use app_base::{partner, product};
-use app_commerce::{member, site};
+use app_commerce::{channel, member, site};
 use app_sale::order;
 use mbase::platform::{lock, spawn_named};
 use mbase::{Clock, DateTime, Error, Json, Res};
@@ -23,20 +23,29 @@ struct Market {
     app: App,
     door: Arc<Customers>,
     members: [i64; 2],
+    /// The channels of two sites, and what their programs say.
+    channels: [i64; 2],
+    codes: [String; 2],
     bolt: i64,
 }
 
 fn market() -> Res<Market> {
     let app = open(standard::MODULES)?;
     app.run(&Ctx::system(), standard::load_demo)?;
-    let (members, bolt) = app.run(&Ctx::system(), |tx| {
-        let site = tx.create(site::MODEL, vals! { "name" => "매장" })?;
-        let catalog = vals! { "name" => "모두", "site_id" => site };
-        let catalog = tx.create(site::CATALOG, catalog)?;
+    let (members, channels, codes, bolt) = app.run(&Ctx::system(), |tx| {
+        let catalog = tx.create(channel::CATALOG, vals! { "name" => "모두" })?;
+        let (mut channels, mut codes) = ([0; 2], [String::new(), String::new()]);
+        for (no, name) in ["매장", "딴 매장"].into_iter().enumerate() {
+            let vals = vals! { "name" => name, "catalog_ids" => vec![catalog] };
+            channels[no] = tx.create(channel::MODEL, vals)?;
+            let vals = vals! { "name" => name, "channel_id" => channels[no] };
+            let site = tx.create(site::MODEL, vals)?;
+            codes[no] = tx.text(site::MODEL, site, "code")?;
+        }
         let vals = vals! { "name" => "볼트", "list_price" => 1000 };
         let bolt = tx.create(product::MODEL, vals)?;
         let template = tx.link(product::MODEL, bolt, "template_id")?.unwrap();
-        tx.set(product::TEMPLATE, template, site::CATALOGS, vec![catalog])?;
+        tx.set(product::TEMPLATE, template, channel::CATALOGS, vec![catalog])?;
         let mut members = [0; 2];
         for (place, name) in members.iter_mut().zip(["gap", "eul"]) {
             let vals = vals! { "name" => name, "type" => "company" };
@@ -44,11 +53,11 @@ fn market() -> Res<Market> {
             let vals = vals! { "name" => name, "type" => "contact", "parent_id" => company };
             let person = tx.create(partner::MODEL, vals)?;
             let vals = vals! {
-                "partner_id" => person, "site_id" => site, "email" => format!("{name}@example.com"),
+                "partner_id" => person, "channel_ids" => vec![channels[0]], "email" => format!("{name}@example.com"),
             };
             *place = tx.create(member::MODEL, vals)?;
         }
-        Ok((members, bolt))
+        Ok((members, channels, codes, bolt))
     })?;
     let rules = Rules {
         hash_rounds: HASH_ROUNDS,
@@ -60,13 +69,20 @@ fn market() -> Res<Market> {
         app,
         door,
         members,
+        channels,
+        codes,
         bolt,
     })
 }
 
 impl Market {
     fn call(&self, token: &str, path: &str, body: &str) -> (u16, Json) {
+        self.call_at(&self.codes[0], token, path, body)
+    }
+
+    fn call_at(&self, code: &str, token: &str, path: &str, body: &str) -> (u16, Json) {
         let mut request = Request::new(Method::Post, &format!("/commerce/{path}"), body);
+        request.headers.add("X-Madang-Site", code);
         if !token.is_empty() {
             let value = format!("Bearer {token}");
             request.headers.add("Authorization", &value);
@@ -206,6 +222,72 @@ fn only_customers_come_in_and_only_here() -> Res<()> {
     Ok(())
 }
 
+/// Each program in front says whose site it is. That opens nothing, and keeps the customers of one channel out of another.
+#[test]
+fn a_login_is_good_at_the_site_where_it_was_made() -> Res<()> {
+    let market = market()?;
+    let [here, there] = &market.codes;
+    let login =
+        |email: &str, password: &str| format!(r#"{{"email":"{email}","password":"{password}"}}"#);
+    // An invitation is not used up at the wrong site.
+    let code = market.invite(0)?;
+    let joining = joining(&code, PASSWORD);
+    let (status, unknown) = market.call_at(there, "", "join", &joining);
+    assert_eq!(status, 401);
+    let other = joining.replace("madang_i", "madang_x");
+    assert_eq!(market.call_at(there, "", "join", &other), (401, unknown));
+    assert_eq!(market.call_at(here, "", "join", &joining).0, 200);
+
+    // Right at the other site sounds like wrong here, and like somebody who isn't there.
+    let right = market.call_at(there, "", "login", &login("gap@example.com", PASSWORD));
+    assert_eq!(right.0, 401);
+    for (at, email, password) in [
+        (here, "gap@example.com", "wrong-one"),
+        (there, "gap@example.com", "wrong-one"),
+        (there, "nobody@example.com", PASSWORD),
+    ] {
+        assert_eq!(
+            market.call_at(at, "", "login", &login(email, password)),
+            right
+        );
+    }
+
+    // Somebody in both has a login for each.
+    let both = market.channels.to_vec();
+    let id = market.members[0];
+    market.app.run(&Ctx::system(), |tx| {
+        tx.set(member::MODEL, id, "channel_ids", both)
+    })?;
+    let mut tokens = Vec::new();
+    for at in [here, there] {
+        let (status, told) = market.call_at(at, "", "login", &login("gap@example.com", PASSWORD));
+        assert_eq!(status, 200);
+        tokens.push(told.str("token")?.to_string());
+    }
+    let paths = ["me", "products", "orders", "logout", "password"];
+    for (at, token) in [
+        (there, &tokens[0]),
+        (here, &tokens[1]),
+        (&String::new(), &tokens[0]),
+    ] {
+        for path in paths {
+            assert_eq!(market.call_at(at, token, path, "{}").0, 401, "{path}");
+        }
+    }
+    // That has ended neither.
+    for (at, token) in [(here, &tokens[0]), (there, &tokens[1])] {
+        assert_eq!(market.call_at(at, token, "me", "{}").0, 200);
+    }
+    // Out of one channel, at once, and not out of the other.
+    let rest = vec![market.channels[1]];
+    market.app.run(&Ctx::system(), |tx| {
+        tx.set(member::MODEL, id, "channel_ids", rest)
+    })?;
+    assert_eq!(market.call_at(here, &tokens[0], "me", "{}").0, 401);
+    assert_eq!(market.call_at(there, &tokens[1], "me", "{}").0, 200);
+    Ok(())
+}
+
 /// Guessing at the door of the customers costs the guesser, and nobody else.
 #[test]
 fn a_guesser_keeps_nobody_out() -> Res<()> {
@@ -238,11 +320,11 @@ fn a_guesser_keeps_nobody_out() -> Res<()> {
     Ok(())
 }
 
-fn post(to: SocketAddr, token: &str, path: &str, body: &str) -> (u16, String) {
+fn post(to: SocketAddr, code: &str, token: &str, path: &str, body: &str) -> (u16, String) {
     let mut stream = TcpStream::connect(to).unwrap();
     let length = body.len();
     let text = format!(
-        "POST /commerce/{path} HTTP/1.1\r\nHost: localhost\r\nX-Madang: 1\r\nContent-Type: application/json\r\n\
+        "POST /commerce/{path} HTTP/1.1\r\nHost: localhost\r\nX-Madang: 1\r\nX-Madang-Site: {code}\r\nContent-Type: application/json\r\n\
          Authorization: Bearer {token}\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{body}"
     );
     stream.write_all(text.as_bytes()).unwrap();
@@ -279,10 +361,11 @@ fn an_order_sent_a_hundred_times_at_once_is_one() -> Res<()> {
     let answers = Arc::new(Mutex::new(Vec::new()));
     let mut callers = Vec::new();
     for _ in 0..50 {
-        let (token, body, answers) = (token.clone(), body.clone(), Arc::clone(&answers));
+        let (code, token, body) = (market.codes[0].clone(), token.clone(), body.clone());
+        let answers = Arc::clone(&answers);
         let call = move || {
             for _ in 0..2 {
-                let answer = post(to, &token, "orders/new", &body);
+                let answer = post(to, &code, &token, "orders/new", &body);
                 lock(&answers).push(answer);
             }
         };
@@ -388,10 +471,10 @@ fn open_ways(app: &App, ctx: &Ctx) -> Res<(usize, usize, Vec<String>)> {
 fn no_model_is_open_to_a_customer() -> Res<()> {
     let market = market()?;
     market.join(0)?;
-    let id = market.members[0];
+    let (id, channel) = (market.members[0], market.channels[0]);
     let (ctx, _) = market
         .app
-        .run(&Ctx::system(), |tx| member::entrance(tx, id))?
+        .run(&Ctx::system(), |tx| member::entrance(tx, id, channel))?
         .unwrap();
     let (models, tries, found) = open_ways(&market.app, &ctx)?;
     assert!(found.is_empty(), "{found:?}");

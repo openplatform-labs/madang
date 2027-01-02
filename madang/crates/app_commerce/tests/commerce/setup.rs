@@ -1,12 +1,12 @@
 use app_base::{partner, pricelist, product};
-use app_commerce::{desk, mark, member, site};
+use app_commerce::{channel, desk, mark, member};
 use app_stock::plan::{Plan, Want, create};
 use app_stock::{complete, transfer};
 use mbase::{Clock, DateTime, Dec, Error, Json, Res};
 use mkernel::*;
 use mui::Module;
 
-const MODULES: [Module; 6] = [
+pub const MODULES: [Module; 6] = [
     app_base::MODULE,
     app_crm::MODULE,
     app_stock::MODULE,
@@ -34,7 +34,7 @@ pub struct Shop {
     pub bolt: i64,
     pub mark: String,
     pub seller: i64,
-    pub site: i64,
+    pub channel: i64,
     pub catalog: i64,
 }
 
@@ -52,7 +52,7 @@ pub fn goods(tx: &mut Tx, name: &str, price: i64, catalog: Option<i64>) -> Res<i
     let id = tx.create(product::MODEL, vals)?;
     let template = tx.link(product::MODEL, id, "template_id")?.unwrap();
     let catalogs: Vec<i64> = catalog.into_iter().collect();
-    tx.set(product::TEMPLATE, template, site::CATALOGS, catalogs)?;
+    tx.set(product::TEMPLATE, template, channel::CATALOGS, catalogs)?;
     Ok(id)
 }
 
@@ -63,8 +63,8 @@ fn rule(product: i64, price: i64, from: i64) -> Cmd {
     })
 }
 
-pub fn join(tx: &mut Tx, site: i64, person: i64, email: &str) -> Res<i64> {
-    let vals = vals! { "partner_id" => person, "site_id" => site, "email" => email };
+pub fn join(tx: &mut Tx, channel: i64, person: i64, email: &str) -> Res<i64> {
+    let vals = vals! { "partner_id" => person, "channel_ids" => vec![channel], "email" => email };
     let id = tx.create(member::MODEL, vals)?;
     member::set_password(tx, id, "hash")?;
     Ok(id)
@@ -96,6 +96,34 @@ pub fn registry() -> Res<Registry> {
 }
 
 impl Shop {
+    /// The same shop twice: with one channel, and as the second of two that have the same goods and people. What holds in
+    /// the first has to hold there as well.
+    pub fn each() -> Res<[Shop; 2]> {
+        Ok([Shop::new()?, Shop::beside()?])
+    }
+
+    fn beside() -> Res<Shop> {
+        let mut shop = Shop::new()?;
+        let (here, catalog, bolt) = (shop.channel, shop.catalog, shop.bolt);
+        let members = [shop.gap.member, shop.eul.member];
+        shop.channel = shop.work(|tx| {
+            // Nobody here should ever pay this: each has a list of their own.
+            let vals = vals! {
+                "name" => format!("{SECRET} 옆 가격표"), "rule_ids" => vec![rule(bolt, 777, 0)],
+                "sequence" => 999,
+            };
+            let list = tx.create(pricelist::MODEL, vals)?;
+            let vals = vals! {
+                "name" => "옆 매장", "pricelist_id" => list, "catalog_ids" => vec![catalog],
+            };
+            let channel = tx.create(channel::MODEL, vals)?;
+            let both = vals! { "channel_ids" => vec![here, channel] };
+            tx.write(member::MODEL, &members, both)?;
+            Ok(channel)
+        })?;
+        Ok(shop)
+    }
+
     pub fn new() -> Res<Shop> {
         let now = DateTime::from_secs(1_798_070_400)?;
         let mut db = Db::for_tests(registry()?, Clock::fixed(now))?;
@@ -103,16 +131,16 @@ impl Shop {
             let all = group(tx, app_crm::ALL)?;
             let vals = vals! { "name" => "담당", "login" => "seller", "group_ids" => vec![all] };
             let seller = tx.create("res.users", vals)?;
-            let site = tx.create(site::MODEL, vals! { "name" => "매장" })?;
-            let vals = vals! { "name" => "모두", "site_id" => site };
-            let catalog = tx.create(site::CATALOG, vals)?;
+            let catalog = tx.create(channel::CATALOG, vals! { "name" => "모두" })?;
+            let vals = vals! { "name" => "매장", "catalog_ids" => vec![catalog] };
+            let channel = tx.create(channel::MODEL, vals)?;
             let bolt = goods(tx, "볼트", 1000, Some(catalog))?;
             let rules = vec![rule(bolt, 850, 0), rule(bolt, 800, 100)];
             let gap = side(tx, "갑회사", rules, seller)?;
             let eul = side(tx, "을회사", vec![rule(bolt, 900, 0)], seller)?;
             let mut enter = |(customer, person), email: &str| {
-                let id = join(tx, site, person, email)?;
-                let (ctx, _) = member::entrance(tx, id)?.unwrap();
+                let id = join(tx, channel, person, email)?;
+                let (ctx, _) = member::entrance(tx, id, channel)?.unwrap();
                 Ok::<Side, Error>(Side {
                     member: id,
                     ctx,
@@ -125,16 +153,16 @@ impl Shop {
                 enter(eul, "eul@example.com")?,
             );
             let mark = mark::of(tx, product::MODEL, bolt)?;
-            Ok((gap, eul, bolt, mark, seller, site, catalog))
+            Ok((gap, eul, bolt, mark, seller, channel, catalog))
         })
-        .map(|(gap, eul, bolt, mark, seller, site, catalog)| Shop {
+        .map(|(gap, eul, bolt, mark, seller, channel, catalog)| Shop {
             db,
             gap,
             eul,
             bolt,
             mark,
             seller,
-            site,
+            channel,
             catalog,
         })
     }
@@ -144,8 +172,13 @@ impl Shop {
     }
 
     pub fn ask(&mut self, side: &Side, path: &str, body: &str) -> Res<Json> {
+        self.ask_at(side, self.channel, path, body)
+    }
+
+    pub fn ask_at(&mut self, side: &Side, channel: i64, path: &str, body: &str) -> Res<Json> {
         let body = Json::parse(body)?;
-        self.db.run(&side.ctx, |tx| desk::answer(tx, path, &body))
+        self.db
+            .run(&side.ctx, |tx| desk::answer(tx, channel, path, &body))
     }
 
     /// The mark of a new cart and what it comes to.
@@ -174,6 +207,15 @@ pub fn placing(cart: &str, version: i64, total: &str) -> String {
     format!(r#"{{"cart":"{cart}","version":{version},"total":"{total}"}}"#)
 }
 
+/// Puts a catalog into a channel.
+pub fn put(tx: &mut Tx, channel: i64, catalog: i64) -> Res<()> {
+    tx.write(
+        channel::MODEL,
+        &[channel],
+        vals! { "catalog_ids" => vec![Cmd::Link(catalog)] },
+    )
+}
+
 /// What the program would send.
 pub fn said(answer: &Res<Json>) -> String {
     match answer {
@@ -189,6 +231,11 @@ pub fn said(answer: &Res<Json>) -> String {
 /// Puts some of it into the stock.
 pub fn give(tx: &mut Tx, product: i64, quantity: &str) -> Res<()> {
     let company = tx.company().unwrap();
+    let place = app_stock::warehouse::of_company(tx, company)?;
+    give_at(tx, place, product, quantity)
+}
+
+pub fn give_at(tx: &mut Tx, warehouse: i64, product: i64, quantity: &str) -> Res<()> {
     let want = Want {
         product,
         quantity: dec(quantity),
@@ -197,7 +244,7 @@ pub fn give(tx: &mut Tx, product: i64, quantity: &str) -> Res<()> {
     };
     let plan = Plan {
         kind: transfer::Kind::In,
-        warehouse: app_stock::warehouse::of_company(tx, company)?,
+        warehouse,
         partner: None,
         date: tx.today(),
         origin: String::new(),

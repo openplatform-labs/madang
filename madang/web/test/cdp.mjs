@@ -12,6 +12,10 @@ const KEYS = {
 const LIMIT = 8000;
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 
+/** A check that fails ends this process without closing anything, so the browsers end with it. */
+const browsers = new Set();
+process.prependListener('exit', () => { for (const chrome of browsers) chrome.kill('SIGKILL'); });
+
 /** In every page: what a person can read in an element, also in the parts of Carbon that keep their words to themselves.
  *  Leaves out what is not drawn, such as the labels of a table that only a telephone shows. */
 const READ = `window.readable = element => {
@@ -36,6 +40,8 @@ export async function launch(profile) {
   rmSync(profile, {recursive: true, force: true});
   mkdirSync(profile, {recursive: true});
   const chrome = spawn(CHROME, [...FLAGS, `--user-data-dir=${profile}`, 'about:blank'], {stdio: 'ignore'});
+  browsers.add(chrome);
+  chrome.on('exit', () => browsers.delete(chrome));
   const portFile = `${profile}/DevToolsActivePort`;
   for (let i = 0; i < 300 && !(existsSync(portFile) && readFileSync(portFile, 'utf8').includes('\n')); i++) await sleep(100);
   const port = readFileSync(portFile, 'utf8').split('\n')[0];

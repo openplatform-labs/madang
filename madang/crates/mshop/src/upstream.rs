@@ -25,15 +25,18 @@ pub struct Told {
 
 pub struct Upstream {
     place: SocketAddr,
+    /// Which site asks.
+    code: String,
     idle: Mutex<Vec<TcpStream>>,
     /// Nobody answered the last time, so the next one doesn't try long.
     is_lost: AtomicBool,
 }
 
 impl Upstream {
-    pub fn new(place: SocketAddr) -> Upstream {
+    pub fn new(place: SocketAddr, code: &str) -> Upstream {
         Upstream {
             place,
+            code: code.to_string(),
             idle: Mutex::new(Vec::new()),
             is_lost: AtomicBool::new(false),
         }
@@ -67,8 +70,9 @@ impl Upstream {
             format!("Authorization: Bearer {token}\r\n")
         };
         let request = format!(
-            "POST /commerce/{path} HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Madang: 1\r\nContent-Type: application/json\r\n\
+            "POST /commerce/{path} HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Madang: 1\r\nX-Madang-Site: {}\r\nContent-Type: application/json\r\n\
              {bearer}Content-Length: {}\r\n\r\n{body}",
+            self.code,
             body.len()
         );
         // One that was idle may have been closed in the meantime, before it read anything.

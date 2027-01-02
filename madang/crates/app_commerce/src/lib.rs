@@ -3,9 +3,11 @@
 //! order. Nothing before this module knows it. `API.md` lists the models, the questions and what always holds.
 
 mod cart;
+pub mod channel;
 pub mod desk;
 pub mod mark;
 pub mod member;
+mod moving;
 pub mod order;
 mod screens;
 pub mod site;
@@ -22,11 +24,14 @@ pub const MODULE: Module = Module {
 
 pub fn register(b: &mut Builder) -> Res<()> {
     mark::register(b)?;
+    channel::register(b)?;
     site::register(b)?;
     member::register(b)?;
     cart::register(b)?;
     order::register(b)?;
-    b.seed(site::seed);
+    moving::register(b)?;
+    b.seed(channel::seed);
+    b.seed(moving::seed);
     Ok(())
 }
 

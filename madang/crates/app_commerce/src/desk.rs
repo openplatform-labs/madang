@@ -15,9 +15,9 @@ use mkernel::*;
 /// How many things one call may ask for.
 pub const MOST: usize = 50;
 
-/// `body` is what came with the call. The transaction has to be of the customer, see `member::entrance`.
-pub fn answer(tx: &mut Tx, path: &str, body: &Json) -> Res<Json> {
-    let me = me(tx)?;
+/// `body` is what came with the call, in this channel. The transaction has to be of the customer, see `member::entrance`.
+pub fn answer(tx: &mut Tx, channel: i64, path: &str, body: &Json) -> Res<Json> {
+    let me = me(tx, channel)?;
     match path {
         "me" => myself(tx, &me),
         "products" => goods::products(tx, &me, body),

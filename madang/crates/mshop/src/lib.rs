@@ -82,7 +82,7 @@ impl Site {
         let madang = SocketAddr::from((Ipv4Addr::LOCALHOST, config.madang));
         Ok(Site {
             door: Door {
-                madang: Upstream::new(madang),
+                madang: Upstream::new(madang, &config.code),
                 memory: Memory::default(),
                 is_https: config.is_https,
                 is_behind_proxy: config.host.is_some(),

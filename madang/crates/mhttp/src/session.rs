@@ -41,6 +41,8 @@ impl Default for SessionRules {
 pub struct Session {
     pub id: u64,
     pub user: i64,
+    /// Where this login is good, for a server with more than one door. 0 for one that has no such thing.
+    pub place: i64,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -79,12 +81,12 @@ impl Sessions {
         if let Some(old) = request.cookie(&self.cookie_name()) {
             lock(&self.table).by_hash.remove(&sha256(old.as_bytes()));
         }
-        let (session, token) = self.open(user)?;
+        let (session, token) = self.open(user, 0)?;
         Ok((session, self.cookie(&token, self.rules.total_secs)))
     }
 
     /// The same for a program that keeps the token itself. The text is the token.
-    pub fn open(&self, user: i64) -> Res<(Session, String)> {
+    pub fn open(&self, user: i64, place: i64) -> Res<(Session, String)> {
         let token = to_hex(&random_bytes(TOKEN_BYTES)?);
         let now = self.clock.now();
         let mut table = lock(&self.table);
@@ -94,6 +96,7 @@ impl Sessions {
         let session = Session {
             id: table.last_id,
             user,
+            place,
         };
         let record = Record {
             session,

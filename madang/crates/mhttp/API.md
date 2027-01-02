@@ -68,10 +68,11 @@ status(&self) -> u16;  body(&self) -> &[u8];  header_value(&self, name: &str) ->
 ## 세션
 
 ```rust
-pub struct Session { pub id: u64, pub user: i64 }
+pub struct Session { pub id: u64, pub user: i64, pub place: i64 }    // place: 로그인한 곳. 쿠키로 만든 것은 0
 pub struct SessionRules { pub cookie: &'static str, pub idle_secs: i64, pub total_secs: i64, pub is_https: bool }    // 기본 madang_session, 8시간, 24시간, false
 Sessions::new(Arc<Clock>, SessionRules) -> Sessions
 create(&self, &Request, user: i64) -> Res<(Session, String)>    // 로그인 성공 뒤. 요청에 딸려 온 이전 세션은 끝낸다
+open(&self, user: i64, place: i64) -> Res<(Session, String)>    // 쿠키 없이 token만. 부른 쪽이 place를 견준다
 find(&self, &Request) -> Option<Session>                        // 사용 시각도 갱신한다
 rotate(&self, id: u64) -> Res<Option<String>>                   // 새 token. 이전 것은 바로 무효
 revoke(&self, id: u64);  revoke_user(&self, user: i64, keep: Option<u64>)

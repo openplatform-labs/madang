@@ -2,7 +2,7 @@
 //! can show its customers what was there before.
 
 use app_base::{partner, product};
-use app_commerce::{desk, member, site};
+use app_commerce::{channel, desk, member};
 use app_sale::order;
 use mbase::{Clock, DateTime, Error, Json, Res};
 use mkernel::*;
@@ -107,32 +107,33 @@ fn a_company_that_gets_the_module_later() -> Res<()> {
 
     let mut db = Db::open(place, registry(standard::MODULES)?, clock()?)?;
     db.audit()?;
-    let (ctx, old) = step(&mut db, |tx| {
+    let (ctx, channel, old) = step(&mut db, |tx| {
         let old = tx.search(order::MODEL, field("state").eq("confirmed"))?;
         let order = one(old.first().copied())?;
         let customer = one(tx.link(order::MODEL, order, "commercial_id")?)?;
         // The people of ours are what they were.
         let people = tx.search("res.users", app_crm::sellers())?;
         assert!(!people.is_empty());
-        let site = tx.create(site::MODEL, vals! { "name" => "매장" })?;
         let goods = tx.search(product::CATEGORY, field("parent_id").is_empty())?;
-        let vals = vals! { "name" => "모두", "site_id" => site, "category_ids" => goods };
-        tx.create(site::CATALOG, vals)?;
+        let vals = vals! { "name" => "모두", "category_ids" => goods };
+        let catalog = tx.create(channel::CATALOG, vals)?;
+        let vals = vals! { "name" => "매장", "catalog_ids" => vec![catalog] };
+        let own = tx.create(channel::MODEL, vals)?;
         let vals = vals! { "name" => "구매 담당", "type" => "contact", "parent_id" => customer };
         let person = tx.create(partner::MODEL, vals)?;
-        let vals = vals! { "partner_id" => person, "site_id" => site, "email" => "a@example.com" };
+        let vals = vals! { "partner_id" => person, "channel_ids" => vec![own], "email" => "a@example.com" };
         let id = tx.create(member::MODEL, vals)?;
         member::set_password(tx, id, "hash")?;
-        let found = member::entrance(tx, id)?;
+        let found = member::entrance(tx, id, own)?;
         let (ctx, _) = found.ok_or_else(|| Error::Bug("closed".into()))?;
         let theirs = field("commercial_id")
             .eq(customer)
             .and(field("confirmed_on").is_set());
-        Ok((ctx, tx.count(order::MODEL, theirs)?))
+        Ok((ctx, own, tx.count(order::MODEL, theirs)?))
     })?;
     let mut ask = |path: &str, body: &str| {
         let body = Json::parse(body)?;
-        db.run(&ctx, |tx| desk::answer(tx, path, &body))
+        db.run(&ctx, |tx| desk::answer(tx, channel, path, &body))
     };
     let told = ask("orders", "{}")?;
     let rows = told.arr("rows")?;
@@ -155,7 +156,7 @@ fn a_company_that_gets_the_module_later() -> Res<()> {
     // And it is all there after another start.
     let mut db = Db::open(place, registry(standard::MODULES)?, clock()?)?;
     let body = Json::parse("{}")?;
-    let again = db.run(&ctx, |tx| desk::answer(tx, "orders", &body))?;
+    let again = db.run(&ctx, |tx| desk::answer(tx, channel, "orders", &body))?;
     assert_eq!(again.to_string(), told.to_string());
     drop(db);
     fs::remove_dir_all(place)?;

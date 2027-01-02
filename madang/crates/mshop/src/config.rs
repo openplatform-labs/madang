@@ -7,6 +7,7 @@ pub const USAGE: &str = "사용법: madang_shop [옵션]
 
   --port 번호        고객의 브라우저를 받을 포트. 이 컴퓨터에서만 부를 수 있다. 0이면 빈 포트를 고른다. (기본값 8910)
   --madang-port 번호 마당의 --commerce-port. 마당이 다른 컴퓨터에 있으면 SSH 터널의 이쪽 포트를 적는다. (기본값 8903)
+  --code 표          마당의 '고객 사이트' 화면에 적힌 사이트의 표. 꼭 적는다. 그 사이트의 판매 채널만 열린다.
   --web 폴더         화면 파일이 있는 폴더. (기본값 shop)
   --face 폴더        회사의 모양이 있는 폴더. 안의 face/와 screens/에 있는 것만 바뀐다.
   --site 주소        앞에 HTTPS 프록시를 둘 때 고객이 여는 주소. 예: https://shop.example.com
@@ -26,6 +27,8 @@ pub struct Config {
     pub port: u16,
     /// Where the port for customers of Madang is.
     pub madang: u16,
+    /// Which site of Madang this is.
+    pub code: String,
     pub web: String,
     pub face: Option<String>,
     /// The name in `--site`. Then there is a proxy in front.
@@ -51,6 +54,7 @@ pub fn read(args: &[String]) -> Res<Wish> {
     let mut config = Config {
         port: 8910,
         madang: 8903,
+        code: String::new(),
         web: "shop".to_string(),
         face: None,
         host: None,
@@ -69,7 +73,7 @@ pub fn read(args: &[String]) -> Res<Wish> {
                 config.stops_with_stdin = true;
                 continue;
             }
-            ("--port" | "--madang-port" | "--web" | "--face" | "--site", _) => {}
+            ("--port" | "--madang-port" | "--code" | "--web" | "--face" | "--site", _) => {}
             _ => {
                 return Err(refuse(&format!(
                     "{arg}: 모르는 옵션입니다. --help로 옵션을 볼 수 있습니다."
@@ -81,6 +85,7 @@ pub fn read(args: &[String]) -> Res<Wish> {
         match name {
             "--port" => config.port = port(name, &value)?,
             "--madang-port" => config.madang = port(name, &value)?,
+            "--code" => config.code = code(&value)?,
             "--web" => config.web = value,
             "--face" => {
                 if !Path::new(&value).is_dir() {
@@ -91,7 +96,20 @@ pub fn read(args: &[String]) -> Res<Wish> {
             _ => (config.host, config.is_https) = site(&value)?,
         }
     }
+    if config.code.is_empty() {
+        return Err(refuse(
+            "--code 뒤에 사이트의 표를 적으십시오. 마당의 '고객 사이트' 화면에 있습니다.",
+        ));
+    }
     Ok(Wish::Serve(config))
+}
+
+/// It goes into a header.
+fn code(text: &str) -> Res<String> {
+    if text.is_empty() || text.len() > 64 || !text.chars().all(|it| it.is_ascii_alphanumeric()) {
+        return Err(refuse(&format!("--code {text}: 사이트의 표가 아닙니다.")));
+    }
+    Ok(text.to_string())
 }
 
 fn port(name: &str, text: &str) -> Res<u16> {

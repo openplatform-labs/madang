@@ -53,6 +53,7 @@ fn respond(heard: &Mutex<Heard>, request: &Request) -> (u16, String) {
         heard.busy = heard.busy.saturating_sub(1);
         return (503, "{}".to_string());
     }
+    assert_eq!(request.header("x-madang-site"), Some("0a1b"));
     let said = |name: &str| body.str(name).unwrap_or_default().to_string();
     let refuse = |status: u16, text: &str| (status, format!(r#"{{"error":"{text}"}}"#));
     match path.as_str() {
@@ -124,7 +125,7 @@ impl Stand {
             };
             server.run(Box::new(answer), &flag).unwrap();
         })?;
-        let options = format!("--web ../../shop --madang-port {port} {options}");
+        let options = format!("--web ../../shop --code 0a1b --madang-port {port} {options}");
         let options: Vec<String> = options.split(' ').map(str::to_string).collect();
         let Wish::Serve(config) = read(&options)? else {
             return Err(mbase::Error::Bug("no config".to_string()));
