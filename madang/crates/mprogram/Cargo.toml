@@ -24,3 +24,4 @@ app_sale = { path = "../app_sale" }
 app_purchase = { path = "../app_purchase" }
 app_valuation = { path = "../app_valuation" }
 app_job = { path = "../app_job" }
+app_segment = { path = "../app_segment" }

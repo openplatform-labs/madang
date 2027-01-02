@@ -17,6 +17,7 @@ pub const MODULES: &[Module] = &[
     app_purchase::MODULE,
     app_valuation::MODULE,
     app_job::MODULE,
+    app_segment::MODULE,
     mpackage::manage::MODULE,
 ];
 
@@ -98,6 +99,12 @@ const MARKS: &[Mark] = &[
         "수주 프로젝트",
         "수주한 일의 작업, 작업마다의 약정과 실적",
         ("job.job", "name"),
+    ),
+    mark(
+        "app_segment",
+        "부문",
+        "장부의 줄마다 어느 사업부의 손익인지",
+        ("segment.segment", "name"),
     ),
 ];
 

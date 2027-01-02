@@ -1,0 +1,26 @@
+[package]
+name = "app_segment"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+mbase = { path = "../mbase" }
+mkernel = { path = "../mkernel" }
+mui = { path = "../mui" }
+app_base = { path = "../app_base" }
+app_hr = { path = "../app_hr" }
+app_stock = { path = "../app_stock" }
+app_account = { path = "../app_account" }
+app_sale = { path = "../app_sale" }
+app_purchase = { path = "../app_purchase" }
+app_valuation = { path = "../app_valuation" }
+app_job = { path = "../app_job" }
+
+[dev-dependencies]
+app_crm = { path = "../app_crm" }

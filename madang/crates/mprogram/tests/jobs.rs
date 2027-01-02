@@ -6,7 +6,7 @@ use mkernel::*;
 use mprogram::standard;
 use mui::Module;
 
-/// The modules of the program, but for `app_job`.
+/// The modules of the program, but for `app_job` and `app_segment`, which stands on it.
 const WITHOUT: &[Module] = &[
     app_base::MODULE,
     app_hr::MODULE,
@@ -55,7 +55,7 @@ fn books(modules: &[Module]) -> Res<Vec<String>> {
 
 #[test]
 fn without_a_project_the_books_are_the_same() -> Res<()> {
-    assert_eq!(WITHOUT.len() + 1, standard::MODULES.len());
+    assert_eq!(WITHOUT.len() + 2, standard::MODULES.len());
     let registry = mui::declare_models(WITHOUT, |_: &mut Builder| Ok(()))?;
     assert!(registry.field("job.job", "name").is_err());
     let with = books(standard::MODULES)?;

@@ -5,10 +5,10 @@
 ## 1. 모듈과 순서
 
 ```
-app_base ← app_hr, app_crm, app_stock, app_account ← app_sale, app_purchase, app_valuation ← app_job ← madang
+app_base ← app_hr, app_crm, app_stock, app_account ← app_sale, app_purchase, app_valuation ← app_job ← app_segment ← madang
 ```
 
-- 앞의 넷은 서로를 모른다. 뒤의 셋도 서로를 모른다. `app_job`은 그 모두를 알고, 아무도 `app_job`을 모른다.
+- 앞의 넷은 서로를 모른다. 뒤의 셋도 서로를 모른다. `app_job`은 그 모두를 알고, `app_segment`는 `app_job`까지 안다. 앞의 모듈은 뒤의 것을 모른다.
 - 뒤 모듈이 앞 모듈에 필드, 검사, 반응, 화면 줄을 더한다. 앞 모듈은 그럴 자리(이름 있는 섹션, 행동, 함수)를 마련하고 `API.md`에 적는다.
 - 각 모듈은 `MODULE`, `demo::load(tx)`, `API.md`를 내놓는다. 체험 자료의 날짜는 `tx.today()`에서 센다.
 - **사람이 복사한 문서는 원래 주문의 것이 아니다.** 주문과 잇는 필드에는 `.carried()`를 붙인다. 그런 필드는 나머지, 반품, 환불처럼 하던 일을 이어 가는 복사(`tx.carry_on`)에만 따라가고, 사람이 누르는 "복사"(`tx.copy`)에는 따라가지 않는다. 그러지 않으면 복사한 송장과 출고가 주문의 청구와 출고로 두 번 세어진다.
@@ -25,6 +25,7 @@ app_base ← app_hr, app_crm, app_stock, app_account ← app_sale, app_purchase,
 | app_account | `account.reader` 장부 조회 ⊂ `account.user` 회계 ⊂ `account.manager` 회계 관리 |
 | app_purchase | `purchase.user` 구매 ⊂ `purchase.manager` 구매 관리 |
 | app_job | `job.user` 수주 프로젝트 ⊂ `job.owner` 수주 프로젝트 책임 ⊂ `job.manager` 수주 프로젝트 관리 |
+| app_segment | 없음. 부문과 그 규칙은 `account.manager`가 정하고, 부문의 이름은 모두가 본다 |
 
 `sales.own`은 담당자가 자신이거나 비어 있는 문서만 본다. 다른 모듈의 문서를 만들어야 하는 행동(주문 확정 → 출고, 주문 → 송장)은 그 행동 안에서만 `sudo`로 하고, 만들어진 문서를 볼 권리는 따로 따진다.
 
@@ -44,6 +45,7 @@ app_base ← app_hr, app_crm, app_stock, app_account ← app_sale, app_purchase,
 | app_purchase | `purchase.order`, `purchase.order.line` | `Purchase` |
 | app_valuation | 없음(분류와 `stock.value`에 더한다) | |
 | app_job | `job.job`, `job.element`, `job.kind`, `job.cost`, `job.budget`, `job.budget.line`, `job.overrun`, `job.claim`, `job.claim.line`, `job.progress`, `job.step`, `job.link`, `job.time`, `job.grade`, `job.rate`, `job.outlook`, `job.snapshot`, `job.snapshot.line` | 없음. `job.job`은 `open`, `done`, 예산은 `budget::{DRAFT, WAITING, APPROVED}`, 기성은 `claim::{DRAFT, ASKED, ACCEPTED}` |
+| app_segment | `segment.segment`, `segment.first` | 없음 |
 
 ### 모두에게 같은 것
 

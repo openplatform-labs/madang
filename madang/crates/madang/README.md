@@ -160,7 +160,7 @@ Rattle의 표준 라이브러리에는 신호를 받는 방법이 없어서, 신
 | `src/connect.rs` | 바깥 연결 프로그램이 부르는 포트([규칙](../../../docs/CONNECTIONS.md#1-2의-결과)) |
 | `src/api.rs` | 다른 프로그램이 토큰으로 부르는 [관리 API](../../../docs/ADMIN.md) |
 
-모듈의 순서는 `app_base`, `app_hr`, `app_crm`, `app_stock`, `app_account`, `app_sale`, `app_purchase`, `app_valuation`, `app_job`이다. 첫 관리자는 모든
+모듈의 순서는 `app_base`, `app_hr`, `app_crm`, `app_stock`, `app_account`, `app_sale`, `app_purchase`, `app_valuation`, `app_job`, `app_segment`이다. 첫 관리자는 모든
 모듈의 관리자 그룹을 받는다.
 
 ```
