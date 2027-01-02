@@ -75,7 +75,7 @@ cargo run --release -p madang -- --data ~/madang-data
 
 증명의 뜻은 이렇다: 표준 라이브러리의 계약이 맞다면, 이 다섯 함수는 어떤 입력에서도 답을 내고 끝나며 `src/lib.rt`에 적은 조건을 지킨다. 이 함수를 쓰는 나머지 프로그램과 표준 라이브러리는 증명하지 않았다. 나머지는 시험으로 확인한 것이다.
 
-시험은 2026년 12월 31일의 소스로, 실행 파일의 컴파일은 12월 27일의 소스로 확인했다. Rattle로 만든 프로그램의 화면은 12월 26일 11시 44분의 소스로 확인했다. 그 뒤의 소스로는 모듈 화면만 Rattle로 만든 프로그램에서 확인했다. 소스를 고치면 다시 돌려야 한다. 돌리는 방법은 [도구 설명서](madang/tools/README.md)에 있다.
+시험은 2027년 1월 2일의 소스로, 실행 파일의 컴파일은 12월 27일의 소스로 확인했다. Rattle로 만든 프로그램의 화면은 12월 26일 11시 44분의 소스로 확인했다. 그 뒤의 소스로는 모듈 화면만 Rattle로 만든 프로그램에서 확인했다. 소스를 고치면 다시 돌려야 한다. 돌리는 방법은 [도구 설명서](madang/tools/README.md)에 있다.
 
 ## 검사 돌리기
 
@@ -115,6 +115,7 @@ cargo build --release -p madang && node web/test/e2e-flow.mjs   # 문의에서 �
 | [connectors/portal/README.md](connectors/portal/README.md) | 지어낸 고객 창구를 마당에 잇는 예: 수리 접수를 받고 답을 올린다. Node.js이고, 공개 문서만 보고 만들었다 |
 | [connectors/chat/README.md](connectors/chat/README.md), [connectors/ai/README.md](connectors/ai/README.md) | 새 소식을 Slack의 1:1 대화로 알리는 프로그램과, 부탁받은 초안을 Claude에 물어 오는 프로그램. 둘 다 Python 3.11 이상 |
 | [docs/PROJECTS.md](docs/PROJECTS.md) | 수주한 프로젝트가 예산, 발주, 기성, 손익을 이끄는 설계. 예산 통제, 기성 청구, 진척과 일정, 예상 손익까지 만들었다 |
+| [docs/SEGMENTS.md](docs/SEGMENTS.md) | 장부의 줄에 부문을 더해 사업부마다의 손익을 보는 설계. 아직 만들지 않았다 |
 | [docs/POSTGRES.md](docs/POSTGRES.md) | PostgreSQL을 주 저장소로 쓰는 설계. 왜 이렇게 만들었고 무엇을 확인했는지 |
 | [docs/POSTGRES_OPERATION.md](docs/POSTGRES_OPERATION.md) | 장부를 PostgreSQL에 두고 운영하는 안내서: 시작, 옮기기, 백업, 이어받기, SQL로 읽기 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MODULES.md](docs/MODULES.md) | 설계와 업무 모듈의 약속 |
