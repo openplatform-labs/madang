@@ -14,6 +14,8 @@ struct Asset {
     content_type: &'static str,
     etag: String,
     bytes: Arc<Vec<u8>>,
+    /// The same with gzip, from the file beside it with `.gz` at the end.
+    packed: Option<Arc<Vec<u8>>>,
 }
 
 /// The files of a folder, read once. A request can only name a file that is in this list, so no path reaches the disk.
@@ -31,7 +33,7 @@ impl Assets {
     /// Hidden files and links are left out, and so are files of an unknown type, with a warning.
     pub fn load(folder: &str) -> Res<Assets> {
         let mut assets = Assets::default();
-        assets.read_folder(folder, "/", 0)?;
+        assets.read_all(folder, "/")?;
         if !assets.by_path.contains_key("/index.html") {
             return Err(Error::Invalid(format!("{folder}에 index.html이 없습니다.")));
         }
@@ -47,7 +49,30 @@ impl Assets {
         Ok(self)
     }
 
-    fn read_folder(&mut self, folder: &str, prefix: &str, depth: usize) -> Res<()> {
+    /// Adds the files of another folder below `prefix`, which starts and ends with `/`. They replace those of the same name.
+    pub fn with_folder(mut self, folder: &str, prefix: &str) -> Res<Assets> {
+        self.read_all(folder, prefix)?;
+        Ok(self)
+    }
+
+    fn read_all(&mut self, folder: &str, prefix: &str) -> Res<()> {
+        let mut packed = Vec::new();
+        self.read_folder(folder, prefix, 0, &mut packed)?;
+        for (path, bytes) in packed {
+            if let Some(asset) = self.by_path.get_mut(&path) {
+                asset.packed = Some(Arc::new(bytes));
+            }
+        }
+        Ok(())
+    }
+
+    fn read_folder(
+        &mut self,
+        folder: &str,
+        prefix: &str,
+        depth: usize,
+        packed: &mut Vec<(String, Vec<u8>)>,
+    ) -> Res<()> {
         if depth > MAX_DEPTH {
             return Err(Error::Invalid(format!("{prefix} 폴더가 너무 깊습니다.")));
         }
@@ -68,7 +93,11 @@ impl Assets {
             }
             if kind.is_dir() {
                 let deeper = depth.saturating_add(1);
-                self.read_folder(&format!("{folder}/{name}"), &format!("{path}/"), deeper)?;
+                let (folder, path) = (format!("{folder}/{name}"), format!("{path}/"));
+                self.read_folder(&folder, &path, deeper, packed)?;
+            } else if let Some(plain) = path.strip_suffix(".gz") {
+                let bytes = fs::read(entry.path()).map_err(failed)?;
+                packed.push((plain.to_string(), bytes));
             } else if let Some(content_type) = content_type(&name) {
                 let bytes = fs::read(entry.path()).map_err(failed)?;
                 self.add(path, content_type, bytes);
@@ -85,6 +114,7 @@ impl Assets {
             content_type,
             etag: format!("\"{}\"", hash.get(..32).unwrap_or(&hash)),
             bytes: Arc::new(bytes),
+            packed: None,
         };
         self.by_path.insert(path, asset);
     }
@@ -100,18 +130,42 @@ impl Assets {
             request.path.as_str()
         };
         let asset = self.by_path.get(path)?;
-        let response = if has_etag(request.header("if-none-match").unwrap_or(""), &asset.etag) {
+        let packed = asset.packed.as_ref();
+        let is_packed = packed.is_some() && takes_gzip(request);
+        // Two forms of one file are two things to a cache.
+        let etag = match is_packed {
+            true => asset.etag.replacen('"', "\"gz-", 1),
+            false => asset.etag.clone(),
+        };
+        let mut response = if has_etag(request.header("if-none-match").unwrap_or(""), &etag) {
             Response::not_modified()
+        } else if let Some(bytes) = packed.filter(|_| is_packed) {
+            Response::shared(asset.content_type, Arc::clone(bytes))
+                .header("Content-Encoding", "gzip")
         } else {
             Response::shared(asset.content_type, Arc::clone(&asset.bytes))
         };
+        if packed.is_some() {
+            response = response.header("Vary", "Accept-Encoding");
+        }
         // `no-cache` lets the browser keep the file but ask each time, so an update shows at once.
         Some(
             response
-                .header("ETag", &asset.etag)
+                .header("ETag", &etag)
                 .header("Cache-Control", "no-cache"),
         )
     }
+}
+
+/// `gzip` in `Accept-Encoding`, unless with a weight of nothing.
+fn takes_gzip(request: &Request) -> bool {
+    let all = request.headers.all("accept-encoding").join(",");
+    all.split(',').any(|one: &str| {
+        let (name, weight) = one.split_once(';').unwrap_or((one, "q=1"));
+        let weight = weight.trim().strip_prefix("q=").unwrap_or("1");
+        name.trim().eq_ignore_ascii_case("gzip")
+            && weight.chars().any(|digit| ('1'..='9').contains(&digit))
+    })
 }
 
 fn has_etag(wanted: &str, etag: &str) -> bool {

@@ -1,0 +1,10 @@
+{"components": [
+  {"id": "root", "component": "Column", "children": ["top", "news", "word", "search", "side"]},
+  {"id": "top", "component": "Top", "me": {"@path": "/me"}, "basket": {"@path": "/basket"}, "location": {"@path": "/location"}, "onLeave": {"event": {"name": "auth.logout", "context": {}}}, "title": "다온 자재몰"},
+  {"id": "news", "component": "Notice", "text": {"@path": "/notice"}},
+  {"id": "word", "component": "Notice", "title": "새해 납품 안내", "text": "1월 15일까지 주문하시면 설 전에 도착합니다."},
+  {"id": "search", "component": "Search", "text": {"@path": "/goods/text"}, "onFind": {"event": {"name": "list.query", "context": {}}}},
+  {"id": "side", "component": "Row", "children": ["shelf", "brief"]},
+  {"id": "shelf", "component": "Shelf", "goods": {"@path": "/goods"}, "basket": {"@path": "/basket"}, "onChange": {"event": {"name": "form.change", "context": {}}}, "onPage": {"event": {"name": "list.query", "context": {"text": {"@path": "/goods/text"}}}}, "shape": "cards", "codes": false},
+  {"id": "brief", "component": "Basket", "lines": {"@path": "/basket"}, "brief": true}
+]}

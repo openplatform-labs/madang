@@ -46,7 +46,14 @@ pub(super) fn cart(tx: &mut Tx, me: &Me, body: &Json) -> Res<Json> {
 
 pub(super) fn one_cart(tx: &mut Tx, me: &Me, body: &Json) -> Res<Json> {
     let id = of_body(tx, me, body)?;
-    told(tx, id)
+    let mut told = told(tx, id)?;
+    // Whoever lost the answer to their order finds it again with this.
+    if let Some(made) = tx.sudo(|tx| tx.link(carts::MODEL, id, "order_id"))?
+        && let Json::Obj(fields) = &mut told
+    {
+        fields.push(("order".to_string(), papers::order(tx, me, made)?));
+    }
+    Ok(told)
 }
 
 fn told(tx: &mut Tx, cart: i64) -> Res<Json> {
@@ -110,6 +117,10 @@ pub(super) fn total(tx: &mut Tx, me: &Me, body: &Json) -> Res<Json> {
                 ("untaxed", amount(tx.dec(order::MODEL, id, "untaxed")?)),
                 ("tax", amount(tx.dec(order::MODEL, id, "tax")?)),
                 ("total", amount(total)),
+                (
+                    "currency",
+                    words(&tx.link_label(order::MODEL, id, "currency_id")?),
+                ),
             ])
         });
         tx.rollback_to(before)?;

@@ -32,12 +32,14 @@ madang/
     mpackage/     파일로 온 모듈: 읽기, 검사, 실행, 허락 (`docs/PACKAGES.md`)
     mprogram/     모듈을 프로그램으로: 표준 모듈 목록, 옵션, 첫 비밀번호, 지어낸 회사, HTTP 연결
     madang/       실행 파일. 위에 이름과 모듈 목록만 준다
+    mshop/  madang_shop/  고객 사이트의 프로그램. 마당의 커머스 창구만 부른다 (`docs/COMMERCE.md`)
   web/            Angular와 IBM Carbon v12로 만든 화면(공식 @a2ui/angular) + 우리 catalog, 빌드 결과는 assets/
+  shop/           고객 사이트의 화면. web/shop에서 만든다
   assets/         index.html, admin.html, app.js, app.css (서버가 시작할 때 읽는다)
   tools/          subset 검사, Rattle 프런트엔드 검사, 쌍둥이 검사, 실행 스크립트
 ```
 
-의존 방향: `ledger_core ← mcalc`, `mbase ← 모두`, `mpg ← mkernel`, `mkernel ← mui ← app_*`, `app_base ← app_hr, app_stock, app_account, app_crm ← app_sale(← app_commerce), app_purchase, app_valuation ← app_job ← app_segment ← mprogram ← madang`, `mui ← mpackage ← mprogram`. 밖의 프로그램은 `madang` 대신 `mprogram`에 붙는다(`extensions/`). 거꾸로 부르지 않는다. 아래 모듈이 위 모듈의 일을 알아야 하면 kernel의 확장(`extend`)과 hook으로 푼다.
+의존 방향: `ledger_core ← mcalc`, `mbase ← 모두`, `mpg ← mkernel`, `mkernel ← mui ← app_*`, `app_base ← app_hr, app_stock, app_account, app_crm ← app_sale(← app_commerce), app_purchase, app_valuation ← app_job ← app_segment ← mprogram ← madang`, `mui ← mpackage ← mprogram`. 고객 사이트는 `mbase, mhttp ← mshop ← madang_shop`뿐이고 업무 모듈을 모른다. 밖의 프로그램은 `madang` 대신 `mprogram`에 붙는다(`extensions/`). 거꾸로 부르지 않는다. 아래 모듈이 위 모듈의 일을 알아야 하면 kernel의 확장(`extend`)과 hook으로 푼다.
 
 ## 3. 코딩 규칙
 

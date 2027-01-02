@@ -85,7 +85,7 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
         )
         .field("active", boolean("사용").default(true).tracked())
         .on_create(close)
-        .on_change(&["partner_ids"], close)
+        .on_change(&["partner_ids", ONLY], close)
         .order("name, id")
         .logged()
         .permit(USER, "r", Domain::All)

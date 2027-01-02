@@ -10,8 +10,9 @@
   },
   "scripts": {
     "gen": "node tools/gen-catalog.mjs && node tools/gen-docs.mjs && node tools/gen-icons.mjs",
-    "build": "NG_CLI_ANALYTICS=false ng build && node tools/build.mjs",
-    "typecheck": "ngc -p tsconfig.json --noEmit",
+    "build": "NG_CLI_ANALYTICS=false ng build madang && node tools/build.mjs",
+    "build:shop": "node shop/catalog.mjs && NG_CLI_ANALYTICS=false ng build shop && node tools/build-shop.mjs",
+    "typecheck": "ngc -p tsconfig.json --noEmit && ngc -p shop/tsconfig.json --noEmit",
     "check": "node tools/check-messages.mjs",
     "test": "node --test test/unit/ && node test/validate.mjs && node --test --test-concurrency=3 test/browser/",
     "shots": "node test/screenshots.mjs",

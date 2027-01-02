@@ -1,0 +1,349 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:madang:shop:1",
+ "protocolVersion": "1.0",
+ "catalogId": "urn:madang:shop:1",
+ "title": "Shop",
+ "components": {
+  "Column": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "Column"
+    },
+    "children": {
+     "$ref": "common_types.json#/$defs/ChildList"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Row": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "Row"
+    },
+    "children": {
+     "$ref": "common_types.json#/$defs/ChildList"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Title": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "Title"
+    },
+    "text": {
+     "$ref": "common_types.json#/$defs/DynamicString"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Notice": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "Notice"
+    },
+    "title": {
+     "$ref": "common_types.json#/$defs/DynamicString"
+    },
+    "text": {
+     "$ref": "common_types.json#/$defs/DynamicString"
+    },
+    "tone": {
+     "type": "string",
+     "enum": [
+      "info",
+      "warn"
+     ]
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Top": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "Top"
+    },
+    "title": {
+     "$ref": "common_types.json#/$defs/DynamicString"
+    },
+    "me": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    },
+    "basket": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    },
+    "location": {
+     "$ref": "common_types.json#/$defs/DynamicString"
+    },
+    "onLeave": {
+     "$ref": "common_types.json#/$defs/Action"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Login": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "Login"
+    },
+    "error": {
+     "$ref": "common_types.json#/$defs/DynamicString"
+    },
+    "onLogin": {
+     "$ref": "common_types.json#/$defs/Action"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Join": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "Join"
+    },
+    "error": {
+     "$ref": "common_types.json#/$defs/DynamicString"
+    },
+    "onJoin": {
+     "$ref": "common_types.json#/$defs/Action"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Search": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "Search"
+    },
+    "text": {
+     "$ref": "common_types.json#/$defs/DynamicString"
+    },
+    "onFind": {
+     "$ref": "common_types.json#/$defs/Action"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Shelf": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "Shelf"
+    },
+    "goods": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    },
+    "basket": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    },
+    "shape": {
+     "type": "string",
+     "enum": [
+      "rows",
+      "cards"
+     ]
+    },
+    "codes": {
+     "type": "boolean"
+    },
+    "onChange": {
+     "$ref": "common_types.json#/$defs/Action"
+    },
+    "onPage": {
+     "$ref": "common_types.json#/$defs/Action"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Basket": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "Basket"
+    },
+    "lines": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    },
+    "sum": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    },
+    "places": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    },
+    "wish": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    },
+    "brief": {
+     "type": "boolean"
+    },
+    "onSend": {
+     "$ref": "common_types.json#/$defs/Action"
+    },
+    "onDrop": {
+     "$ref": "common_types.json#/$defs/Action"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Orders": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "Orders"
+    },
+    "list": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Order": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "Order"
+    },
+    "it": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Shipments": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "Shipments"
+    },
+    "list": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Invoices": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "Invoices"
+    },
+    "list": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Account": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "Account"
+    },
+    "me": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    },
+    "error": {
+     "$ref": "common_types.json#/$defs/DynamicString"
+    },
+    "onPassword": {
+     "$ref": "common_types.json#/$defs/Action"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  }
+ },
+ "functions": {},
+ "$defs": {
+  "anyComponent": {
+   "oneOf": [
+    {
+     "$ref": "#/components/Column"
+    },
+    {
+     "$ref": "#/components/Row"
+    },
+    {
+     "$ref": "#/components/Title"
+    },
+    {
+     "$ref": "#/components/Notice"
+    },
+    {
+     "$ref": "#/components/Top"
+    },
+    {
+     "$ref": "#/components/Login"
+    },
+    {
+     "$ref": "#/components/Join"
+    },
+    {
+     "$ref": "#/components/Search"
+    },
+    {
+     "$ref": "#/components/Shelf"
+    },
+    {
+     "$ref": "#/components/Basket"
+    },
+    {
+     "$ref": "#/components/Orders"
+    },
+    {
+     "$ref": "#/components/Order"
+    },
+    {
+     "$ref": "#/components/Shipments"
+    },
+    {
+     "$ref": "#/components/Invoices"
+    },
+    {
+     "$ref": "#/components/Account"
+    }
+   ],
+   "discriminator": {
+    "propertyName": "component"
+   }
+  },
+  "anyFunction": {}
+ }
+}

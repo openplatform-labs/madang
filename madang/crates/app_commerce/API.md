@@ -2,7 +2,7 @@
 
 고객사의 사람이 직접 보고 주문한다. 들어온 주문은 보통의 판매 주문이라서 출고, 청구, 손익이 지금처럼 돈다. 설계와 그 까닭은 [docs/COMMERCE.md](../../../docs/COMMERCE.md)에 있다.
 
-판매의 뒤에 있다. 앞의 모듈은 이 모듈을 모른다. 고객이 쓸 화면은 아직 없고, 여기 있는 함수를 부르는 포트만 있다.
+판매의 뒤에 있다. 앞의 모듈은 이 모듈을 모른다. 고객이 쓰는 화면은 따로 도는 프로그램([mshop](../mshop/API.md))이 이 창구를 불러 그린다.
 
 ## 내놓는 것
 
@@ -20,7 +20,7 @@
 ## 모델
 
 - **`commerce.site` 매장.** 파는 우리 회사 하나, 재고를 말로 보일지, 주문을 저절로 확정할지. 끄면 그 매장의 고객은 아무도 들어오지 못한다.
-- **`commerce.catalog` 상품 묶음.** 분류(그 아래까지)와 상품 화면에서 하나씩 넣은 상품. `이 고객에게만`에 거래처를 적으면 `정한 고객에게만`(`is_closed`)이 저절로 켜진다. 켜진 묶음은 적힌 거래처를 모두 지워도 다른 고객에게 열리지 않는다. 이것을 끄고 거래처를 비워야 매장의 모든 고객이 본다. 묶음이 없으면 아무것도 보이지 않는다.
+- **`commerce.catalog` 상품 묶음.** 분류(그 아래까지)와 상품 화면에서 하나씩 넣은 상품. `이 고객에게만`에 거래처를 적으면 `정한 고객에게만`(`is_closed`)이 저절로 켜진다. 켜진 묶음은 적힌 거래처를 모두 지워도 다른 고객에게 열리지 않는다. 거래처가 적혀 있는 동안에는 끌 수 없다. 모든 고객에게 열려면 거래처를 먼저 비우고 이것을 끈다. 묶음이 없으면 아무것도 보이지 않는다.
 - **`commerce.member` 고객 계정.** 거래처의 담당자나 개인 한 사람. 역할은 조회와 구매자다. 저마다 `고객의 계정` 표시가 있는 `res.users`가 하나 생기고, 이력에 그 이름이 남는다.
 - **`commerce.cart`, `commerce.cart.line` 장바구니.** 바꿀 때마다 판이 하나 늘어난다. 한 사람에게 열린 것이 10개까지이고, 넘으면 가장 오래된 것을 지운다. 둘 다 파는 회사를 맡은 사람만 읽는다.
 - **`commerce.mark` 표.** 레코드의 번호 대신 밖에서 부르는 이름. 처음 보일 때 생기고, 아무에게도 열려 있지 않다.
@@ -38,8 +38,8 @@
 | `prices` | `lines`: `mark`, `quantity` (1~50줄) | `currency`, `rows`: `mark`, `price`, `stock`. 단가가 정해지지 않았으면 `null` |
 | `addresses` | `skip` | `rows`: `mark`, `name`, `address` |
 | `cart` | `lines`, 고칠 때는 `cart` | `cart`, `version`, `lines` |
-| `cart/one` | `cart` | 같다 |
-| `cart/total` | `cart` | `untaxed`, `tax`, `total`, `version` |
+| `cart/one` | `cart` | 같다. 이미 주문했으면 그 주문이 `order`에 있다. 답을 잃은 주문을 이것으로 찾는다 |
+| `cart/total` | `cart` | `untaxed`, `tax`, `total`, `currency`, `version` |
 | `orders/new` | `cart`, `version`, `total`, `reference`(100자), `address` | `order`, 또는 합계가 달라졌으면 `changed`에 새 합계만. 이때 주문은 없다 |
 | `orders` | `skip` | `rows`: `mark`, `name`, `date`, `state`, `reference`, `total`, `currency` |
 | `orders/one` | `mark` | `order`, `address`, `lines` |

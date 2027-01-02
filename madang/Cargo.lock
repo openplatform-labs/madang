@@ -175,6 +175,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "madang_shop"
+version = "0.1.0"
+dependencies = [
+ "mshop",
+]
+
+[[package]]
 name = "mbase"
 version = "0.1.0"
 
@@ -237,6 +244,14 @@ dependencies = [
  "mkernel",
  "mpackage",
  "mui",
+]
+
+[[package]]
+name = "mshop"
+version = "0.1.0"
+dependencies = [
+ "mbase",
+ "mhttp",
 ]
 
 [[package]]

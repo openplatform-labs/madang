@@ -87,7 +87,7 @@ cargo run --release -p madang -- --data ~/madang-data --new-admin-password
 | `--admin-url` | `MADANG_ADMIN_URL` | 없음 | 브라우저에서 관리 창구를 여는 주소. 적으면 업무 창구에서 시스템 관리자의 사용자 메뉴에만 링크가 생긴다 |
 | `--no-admin` | | | 관리 창구를 열지 않는다. 다시 열려면 이것 없이 다시 시작한다 |
 | `--api-port` | `MADANG_API_PORT` | 없음 | 바깥 연결 프로그램이 부르는 포트. 적지 않으면 열지 않는다. 언제나 127.0.0.1에만 열린다. 0이면 빈 포트를 고른다 |
-| `--commerce-port` | `MADANG_COMMERCE_PORT` | 없음 | 고객 사이트의 앞단이 부르는 포트([묻는 법](../app_commerce/API.md)). 적지 않으면 열지 않는다. 언제나 127.0.0.1에만 열린다. 0이면 빈 포트를 고른다 |
+| `--commerce-port` | `MADANG_COMMERCE_PORT` | 없음 | 고객 사이트([켜는 법](../mshop/API.md))가 부르는 포트([묻는 법](../app_commerce/API.md)). 적지 않으면 열지 않는다. 언제나 127.0.0.1에만 열린다. 0이면 빈 포트를 고른다 |
 | `--demo` | | | 처음 시작할 때 지어낸 회사의 자료를 넣고, 그 사람들에게 관리자의 첫 비밀번호를 준다. 써 보기용이다. 쓰던 자료에는 넣지 않는다 |
 | `--new-admin-password` | | | 관리자의 비밀번호를 새로 만들어 `admin-password`에 적고 끝낸다 |
 | `--approve-module 이름:SHA-256` | | | 자료 폴더의 `modules/이름.mod`나 `이름.madang`을 허락하고 시작한다. 여러 번 적을 수 있다. 허락하지 않은 파일은 쓰지 않고, 필요한 권한과 여기에 적을 값을 시작할 때 보인다. 허락은 `modules.approved`에 남는다([파일 모듈](../../../docs/PACKAGES.md)). 관리 창구의 "모듈"에서 파일을 올려 허락하는 것이 보통이다. 그 화면에서 지운 모듈은 이 옵션에서도 빼야 한다 |

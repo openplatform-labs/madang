@@ -1,0 +1,5 @@
+{"components": [
+  {"id": "root", "component": "Column", "children": ["top", "login"]},
+  {"id": "top", "component": "Top", "me": {"@path": "/me"}, "basket": {"@path": "/basket"}, "location": {"@path": "/location"}, "onLeave": {"event": {"name": "auth.logout", "context": {}}}},
+  {"id": "login", "component": "Login", "error": {"@path": "/error"}, "onLogin": {"event": {"name": "auth.login", "context": {}}}}
+]}

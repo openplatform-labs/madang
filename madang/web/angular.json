@@ -18,6 +18,23 @@
           }
         }
       }
+    },
+    "shop": {
+      "projectType": "application",
+      "root": "",
+      "sourceRoot": "shop",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "shop/main.ts", "index": false, "tsConfig": "shop/tsconfig.json",
+            "styles": ["shop/shop.scss"], "outputPath": {"base": "dist-shop", "browser": ""},
+            "outputHashing": "none", "sourceMap": false,
+            "optimization": { "scripts": true, "styles": { "minify": true, "inlineCritical": false }, "fonts": false },
+            "extractLicenses": true
+          }
+        }
+      }
     }
   }
 }

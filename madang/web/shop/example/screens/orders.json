@@ -1,0 +1,6 @@
+{"components": [
+  {"id": "root", "component": "Column", "children": ["top", "news", "orders"]},
+  {"id": "top", "component": "Top", "me": {"@path": "/me"}, "basket": {"@path": "/basket"}, "location": {"@path": "/location"}, "onLeave": {"event": {"name": "auth.logout", "context": {}}}, "title": "다온 자재몰"},
+  {"id": "news", "component": "Notice", "text": {"@path": "/notice"}},
+  {"id": "orders", "component": "Orders", "list": {"@path": "/list"}}
+]}

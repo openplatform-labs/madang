@@ -1,0 +1,6 @@
+{"components": [
+  {"id": "root", "component": "Column", "children": ["top", "news", "basket"]},
+  {"id": "top", "component": "Top", "me": {"@path": "/me"}, "basket": {"@path": "/basket"}, "location": {"@path": "/location"}, "onLeave": {"event": {"name": "auth.logout", "context": {}}}, "title": "다온 자재몰"},
+  {"id": "news", "component": "Notice", "text": {"@path": "/notice"}},
+  {"id": "basket", "component": "Basket", "lines": {"@path": "/basket"}, "sum": {"@path": "/sum"}, "places": {"@path": "/places"}, "wish": {"@path": "/wish"}, "onSend": {"event": {"name": "order.send", "context": {"cart": {"@path": "/cart"}, "version": {"@path": "/sum/version"}, "total": {"@path": "/sum/total"}}}}, "onDrop": {"event": {"name": "nav.open", "context": {"location": "basket"}}}}
+]}

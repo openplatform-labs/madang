@@ -12,6 +12,7 @@ Node 26에서 만들고 시험했다(22 이상이면 된다). 패키지 버전�
 npm ci              # 처음 한 번. node_modules가 다른 폴더로 가는 링크이면 먼저 링크를 지운다. 그러지 않으면 그 폴더가 비워진다
 npm run gen         # catalog 정의나 아이콘을 고쳤을 때: src/catalog.json, src/icons.svg, docs/CATALOG.md를 다시 만든다
 npm run build       # ../assets를 비우고 다시 만든다
+npm run build:shop  # ../shop을 다시 만든다: 고객 사이트의 화면. 소스는 shop/에 있다
 npm run typecheck   # TypeScript와 템플릿의 타입
 npm test            # 단위 시험, schema 검증, headless Chrome 시험. assets를 쓰므로 먼저 build
 npm run shots       # test/out에 화면 그림. 요소가 화면 밖으로 나가면 실패한다
@@ -43,6 +44,8 @@ node web/test/e2e-trade.mjs target/release/examples/trade         # 업무 문�
 | `deposit` | 선급금 30%와 마지막 송장 |
 | `parts` | 외주와 용역을 금액으로 나누어 청구받고 청구하기, 남은 금액 |
 | `dollar` | 달러 송장과 환차 |
+
+고객 사이트는 `node web/test/flow/market.mjs target/release/madang`으로 시험한다. 옆에 `madang_shop`이 있어야 한다. 초대부터 주문, 출고와 청구 조회까지 가고, 답을 잃거나 마당이 멈춘 때도 본다.
 
 새 업무 모듈의 시험은 `e2e-trade.mjs`나 `test/flow/`를 본떠 `test/real/office.mjs`(서버와 사람), `test/real/hands.mjs`(누르기, 적기, 줄
 더하기, 읽기, 그림), `test/flow/team.mjs`(데모 회사의 사람들과 할 일, 장부 맞추기)로 만든다.

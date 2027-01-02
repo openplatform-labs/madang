@@ -1,0 +1,8 @@
+{"components": [
+  {"id": "root", "component": "Column", "children": ["top", "news", "title", "search", "shelf"]},
+  {"id": "top", "component": "Top", "me": {"@path": "/me"}, "basket": {"@path": "/basket"}, "location": {"@path": "/location"}, "onLeave": {"event": {"name": "auth.logout", "context": {}}}},
+  {"id": "news", "component": "Notice", "text": {"@path": "/notice"}},
+  {"id": "title", "component": "Title", "text": "상품"},
+  {"id": "search", "component": "Search", "text": {"@path": "/goods/text"}, "onFind": {"event": {"name": "list.query", "context": {}}}},
+  {"id": "shelf", "component": "Shelf", "goods": {"@path": "/goods"}, "basket": {"@path": "/basket"}, "onChange": {"event": {"name": "form.change", "context": {}}}, "onPage": {"event": {"name": "list.query", "context": {"text": {"@path": "/goods/text"}}}}}
+]}

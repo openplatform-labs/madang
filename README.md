@@ -50,7 +50,7 @@ cargo run --release -p madang -- --data ~/madang-data
 
 | 있다 | 없다 |
 |---|---|
-| 기회(CRM), 견적과 주문, 메일로 견적 보내기(연결 프로그램이 따로 돈다), 가격표, 선급금 | 급여와 근태, 제조, POS, 프로젝트, 웹사이트와 쇼핑몰 |
+| 기회(CRM), 견적과 주문, 메일로 견적 보내기(연결 프로그램이 따로 돈다), 가격표, 선급금 | 급여와 근태, 제조, POS, 프로젝트, 웹사이트와 일반 소비자 쇼핑몰 |
 | 견적 요청, 발주와 승인, 보충 제안 | 전자세금계산서, 부가세 신고서, 은행 연결 |
 | 입고와 출고, 로트와 일련번호, 실사, 반품, 이동평균 원가 | 메일에 파일 붙이기, PDF 만들기(브라우저의 인쇄를 쓴다), 첨부 파일 |
 | 송장, 수금과 지급, 외화, 부가세 집계, 재무제표 | 엑셀 가져오기와 내보내기 |
@@ -68,14 +68,14 @@ cargo run --release -p madang -- --data ~/madang-data
 
 | 무엇 | 결과 |
 |---|---|
-| 컴파일 | 서버의 crate 16개 모두와 실행 파일을 진짜 Rattle 컴파일러로 만들었다. **이 빌드는 증명을 검사하지 않는다** |
-| 시험 | Rattle로 컴파일한 시험 1,883개가 모두 통과했다. 일부러 죽여 보는 시험처럼 Rattle로 돌릴 수 없는 몇 개는 빠진다 |
+| 컴파일 | 서버의 crate와 실행 파일을 진짜 Rattle 컴파일러로 만들었다. **이 빌드는 증명을 검사하지 않는다** |
+| 시험 | Rattle로 컴파일한 시험 1,896개가 모두 통과했다. 일부러 죽여 보는 시험처럼 Rattle로 돌릴 수 없는 몇 개는 빠진다 |
 | 화면 | Rattle로 만든 프로그램에서 기본 화면 시험과 업무 흐름 여덟 가지(판매, 구매, 반품과 환불, 선급금, 외화, 입사와 퇴사, 사원 동기화, LDAP 서버에서 로그인까지)가 끝까지 됐다 |
 | **증명** | `ledger_core`의 함수 **다섯 개뿐이다**: 다음 번호(`next_number`), 차변과 대변이 같은가(`is_balanced`), 반올림(`split_half_up`), 남김없는 배분(`allocate`), 허용된 상태 변화(`can_move`) |
 
 증명의 뜻은 이렇다: 표준 라이브러리의 계약이 맞다면, 이 다섯 함수는 어떤 입력에서도 답을 내고 끝나며 `src/lib.rt`에 적은 조건을 지킨다. 이 함수를 쓰는 나머지 프로그램과 표준 라이브러리는 증명하지 않았다. 나머지는 시험으로 확인한 것이다.
 
-시험은 2027년 1월 2일의 소스로, 실행 파일의 컴파일은 12월 27일의 소스로 확인했다. Rattle로 만든 프로그램의 화면은 12월 26일 11시 44분의 소스로 확인했다. 그 뒤의 소스로는 모듈 화면만 Rattle로 만든 프로그램에서 확인했다. 소스를 고치면 다시 돌려야 한다. 돌리는 방법은 [도구 설명서](madang/tools/README.md)에 있다.
+시험은 2027년 1월 2일의 소스로, 실행 파일 `madang`의 컴파일은 12월 27일, 고객 사이트 `madang_shop`의 컴파일은 1월 2일의 소스로 확인했다. Rattle로 만든 프로그램의 화면은 12월 26일 11시 44분의 소스로 확인했다. 그 뒤의 소스로는 모듈 화면만 Rattle로 만든 프로그램에서 확인했다. 소스를 고치면 다시 돌려야 한다. 돌리는 방법은 [도구 설명서](madang/tools/README.md)에 있다.
 
 ## 검사 돌리기
 
@@ -116,7 +116,8 @@ cargo build --release -p madang && node web/test/e2e-flow.mjs   # 문의에서 �
 | [connectors/chat/README.md](connectors/chat/README.md), [connectors/ai/README.md](connectors/ai/README.md) | 새 소식을 Slack의 1:1 대화로 알리는 프로그램과, 부탁받은 초안을 Claude에 물어 오는 프로그램. 둘 다 Python 3.11 이상 |
 | [docs/PROJECTS.md](docs/PROJECTS.md) | 수주한 프로젝트가 예산, 발주, 기성, 손익을 이끄는 설계. 예산 통제, 기성 청구, 진척과 일정, 예상 손익까지 만들었다 |
 | [docs/SEGMENTS.md](docs/SEGMENTS.md) | 장부의 줄에 부문을 더해 사업부마다의 손익을 보는 설계. 부문을 저절로 적고, 부문별 손익계산서로 보고, 빠진 줄을 찾거나 막고, 책임자에게 자기 부문만 보인다. 공통비 나누기와 부문의 예산은 아직 없다 |
-| [docs/COMMERCE.md](docs/COMMERCE.md) | 고객사가 직접 들어와 주문하는 B2B 커머스의 설계. 별도 포트의 고객 사이트, 대외 API, 바뀌지 않았음을 보이는 거래 증거와 이더리움 등록. 고객의 계정과 주문을 받는 포트까지 만들었다. **고객이 쓸 화면은 아직 없다** |
+| [docs/COMMERCE.md](docs/COMMERCE.md) | 고객사가 직접 들어와 주문하는 B2B 커머스의 설계. 별도 포트의 고객 사이트, 대외 API, 바뀌지 않았음을 보이는 거래 증거와 이더리움 등록. 고객 사이트에서 주문하고 출고와 청구를 보는 데까지 만들었다. **인터넷에는 아직 열지 않는다** |
+| [madang/crates/mshop/API.md](madang/crates/mshop/API.md) | 고객 사이트를 켜고 회사의 모양으로 바꾸기 |
 | [docs/POSTGRES.md](docs/POSTGRES.md) | PostgreSQL을 주 저장소로 쓰는 설계. 왜 이렇게 만들었고 무엇을 확인했는지 |
 | [docs/POSTGRES_OPERATION.md](docs/POSTGRES_OPERATION.md) | 장부를 PostgreSQL에 두고 운영하는 안내서: 시작, 옮기기, 백업, 이어받기, SQL로 읽기 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MODULES.md](docs/MODULES.md) | 설계와 업무 모듈의 약속 |

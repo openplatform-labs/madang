@@ -23,6 +23,9 @@ fn a_catalog_for_one_stays_closed_when_that_one_is_deleted() -> Res<()> {
         Ok(shop.ask(&eul, "products", body)?.arr("rows")?.len())
     };
     assert_eq!(seen(&mut shop)?, 0);
+    // Nobody can put it off while somebody is in the list.
+    shop.work(|tx| tx.set(site::CATALOG, catalog, "is_closed", false))?;
+    assert!(shop.work(|tx| tx.flag(site::CATALOG, catalog, "is_closed"))?);
     shop.work(|tx| tx.delete(partner::MODEL, &[other]))?;
     let left = shop.work(|tx| tx.links(site::CATALOG, catalog, "partner_ids"))?;
     assert!(left.is_empty());

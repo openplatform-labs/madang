@@ -94,8 +94,9 @@ def convert(path, module, tests, originals, copies, is_root=False):
 def generate(workspace, out):
     if out.exists():
         shutil.rmtree(out)
-    if (workspace / "web/src").exists():  # Some tests read the catalog.
-        shutil.copytree(workspace / "web/src", out / "web/src")
+    for folder in ("web/src", "web/shop", "shop"):  # Some tests read the catalogs and the screens.
+        if (workspace / folder).exists():
+            shutil.copytree(workspace / folder, out / folder, dirs_exist_ok=True)
     if (workspace / "packages").exists():  # And some a module that is a file.
         shutil.copytree(workspace / "packages", out / "packages")
     manifest, folders = [], folders_of(workspace)

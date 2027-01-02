@@ -1,6 +1,6 @@
 // A customer who orders by themselves: a manager opens a shop, makes an account for somebody at a customer and hands over the
 // invitation, that person comes in at the port of the customers and orders, and who looks after them finds the order in the
-// office and confirms it. There is no page for customers yet, so their side is plain calls. Usage: node web/test/flow/shop.mjs
+// office and confirms it. Their side is plain calls here, and market.mjs does it with the pages. Usage: node web/test/flow/shop.mjs
 // [PROGRAM [ASSETS]], from the workspace. Pictures are left in web/test/out/flow/shop.
 import assert from 'node:assert/strict';
 import {createServer} from 'node:net';

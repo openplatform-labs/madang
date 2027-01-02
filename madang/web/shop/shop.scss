@@ -1,0 +1,38 @@
+// The look of the shop. A company changes the variables that begin with --shop in its own face.css.
+@use '@carbon/styles/scss/config' with ($css--font-face: false);
+@use '@carbon/styles/scss/theme';
+@use '@carbon/styles/scss/themes';
+@use '@carbon/styles/scss/colors';
+:root {
+  @include theme.theme(themes.$white);
+  --shop-accent: #{colors.$blue-60}; --shop-on-accent: #fff; --shop-link: var(--cds-link-primary);
+  --shop-top: #{colors.$gray-100}; --shop-on-top: #fff; --shop-round: 0;
+  --shop-font: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--cds-background); color: var(--cds-text-primary); font: 15px/1.5 var(--shop-font); }
+h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; } h1 { font-size: 26px; font-weight: 600; } h2 { font-size: 18px; font-weight: 600; } h3 { font-size: 15px; font-weight: 600; }
+a { color: var(--shop-link); } button, input, select { font: inherit; }
+:focus-visible { outline: 2px solid var(--cds-focus); outline-offset: 2px; }
+button, .button { min-height: 40px; padding: 8px 16px; border: 0; border-radius: var(--shop-round); background: var(--shop-accent); color: var(--shop-on-accent); cursor: pointer; text-decoration: none; display: inline-block; }
+button:disabled { opacity: .4; cursor: default; } button.plain { background: none; color: inherit; text-decoration: underline; text-underline-offset: 3px; padding: 8px; }
+input, select { width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--cds-border-strong-01); border-radius: var(--shop-round); background: var(--cds-field-01); color: inherit; }
+label { display: grid; gap: 4px; font-size: 13px; } .quiet { color: var(--cds-text-secondary); font-size: 13px; }
+a2ui-surface, a2ui-component-host, a-column, a-row, a-title, a-top, a-login, a-notice, a-search, a-shelf, a-basket, a-orders, a-order, a-join, a-account, a-shipments, a-invoices, shop-app { display: contents; }
+.top { background: var(--shop-top); color: var(--shop-on-top); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 28px; padding: 8px max(20px, calc(50vw - 560px)); min-height: 60px; }
+.top a { color: inherit; text-decoration: none; } .brand { display: flex; align-items: center; gap: 10px; font-size: 17px; font-weight: 600; } .brand img { height: 28px; }
+.top nav { display: flex; gap: 20px; } .top nav a { padding: 8px 0; border-bottom: 2px solid transparent; } .top nav a[aria-current] { border-color: currentColor; }
+.count { margin-left: 6px; padding: 0 7px; border-radius: 10px; background: var(--shop-on-top); color: var(--shop-top); font-size: 12px; } .who { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; }
+main:focus { outline: none; } main { display: block; padding-bottom: 40px; } .column { display: contents; }
+main > h1, a-title h1, shop-login, shop-join, shop-account, shop-notice:has(section), shop-search, shop-shelf, shop-basket, shop-orders, shop-order, shop-shipments, shop-invoices { display: block; width: min(1120px, 100% - 40px); margin: 20px auto 0; }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; width: min(1120px, 100% - 40px); margin: 20px auto 0; } .row > * > *, .row shop-shelf, .row shop-basket { width: 100%; margin-top: 0; }
+.papers td:not(:first-child), .n { white-space: nowrap; } .row .basket { position: sticky; top: 20px; padding: 16px; background: var(--cds-layer-01); border-radius: var(--shop-round); }
+.search { display: flex; gap: 8px; max-width: 520px; } .search button { flex: none; } .note { padding: 12px 16px; border-left: 4px solid var(--shop-accent); background: var(--cds-layer-01); } .note[data-tone=warn] { border-color: #{colors.$yellow-30}; }
+.shelf { list-style: none; } .shelf[data-shape=rows] li { display: grid; grid-template-columns: minmax(0, 1fr) 190px 160px; gap: 16px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--cds-border-subtle-01); }
+.shelf[data-shape=cards] { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; } .shelf[data-shape=cards] li { display: grid; gap: 14px; align-content: space-between; padding: 16px; background: var(--cds-layer-01); border-radius: var(--shop-round); }
+.code { font-size: 12px; color: var(--cds-text-secondary); } .price b { font-size: 17px; font-variant-numeric: tabular-nums; } .stock { display: block; font-size: 13px; color: var(--cds-support-success); } .stock:not([data-stock=있음]) { color: var(--cds-text-secondary); }
+.amount { display: grid; grid-template-columns: 40px 1fr 40px; } .amount button { padding: 0; background: var(--cds-layer-accent-01); color: var(--cds-text-primary); } .amount input { text-align: right; } .pages { display: flex; justify-content: space-between; margin-top: 12px; }
+.basket h1 { font-size: 20px; } .basket { max-width: 620px; display: grid; gap: 14px; } .basket .line { display: flex; gap: 12px; align-items: center; border-bottom: 1px solid var(--cds-border-subtle-01); } .basket .line span { margin-right: auto; }
+.sum, .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 20px; } .sum dd { text-align: right; font-variant-numeric: tabular-nums; } .total { font-size: 20px; font-weight: 600; } .login { max-width: 360px; display: grid; gap: 16px; } .wrong { color: var(--cds-text-error); }
+.papers { display: grid; gap: 16px; } table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--cds-border-subtle-01); } th { font-size: 13px; background: var(--cds-layer-01); } .n { text-align: right; font-variant-numeric: tabular-nums; } .state { font-weight: 600; } .papers > .total { text-align: right; }
+@media (max-width: 720px) { .shelf[data-shape=rows] li { grid-template-columns: 1fr 150px; } .shelf[data-shape=rows] .what { grid-column: 1 / -1; } .row { grid-template-columns: 1fr; } .who { margin-left: 0; } th.wide, td.wide { display: none; } .papers table { font-size: 13px; } th, td { padding: 8px 6px; } }
