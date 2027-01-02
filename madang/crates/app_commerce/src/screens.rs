@@ -40,7 +40,7 @@ fn sites(s: &mut Screens) {
             )
             .lines(
                 Lines::new("catalog_ids", "보이는 상품")
-                    .columns(&["name", "category_ids", "partner_ids"])
+                    .columns(&["name", "category_ids", "partner_ids", "is_closed"])
                     .empty("상품 묶음이 없어 고객에게 아무 상품도 보이지 않습니다."),
             ),
     );

@@ -9,6 +9,8 @@ pub const MODEL: &str = "commerce.site";
 pub const CATALOG: &str = "commerce.catalog";
 /// The catalogs that have a product besides those with its category.
 pub const CATALOGS: &str = "catalog_ids";
+/// A list that got empty, since somebody in it was deleted, must not open the catalog to everybody.
+const ONLY: &str = "is_closed";
 
 pub(crate) fn register(b: &mut Builder) -> Res<()> {
     b.model(MODEL, "매장")
@@ -73,9 +75,17 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
             many2many("이 고객에게만", partner::MODEL)
                 .limit_to(field("parent_id").is_empty())
                 .tracked()
-                .help("비워 두면 이 매장의 모든 고객이 봅니다."),
+                .help("적으면 '정한 고객에게만'이 켜집니다. 거래처를 지워 여기가 비어도 그대로 켜져 있습니다."),
+        )
+        .field(
+            ONLY,
+            boolean("정한 고객에게만")
+                .tracked()
+                .help("끄고 옆을 비우면 이 매장의 모든 고객이 봅니다."),
         )
         .field("active", boolean("사용").default(true).tracked())
+        .on_create(close)
+        .on_change(&["partner_ids"], close)
         .order("name, id")
         .logged()
         .permit(USER, "r", Domain::All)
@@ -88,6 +98,23 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
             many2many("고객에게 보이는 묶음", CATALOG).groups(&[PRODUCT_MANAGER, MANAGER]),
         )
         .done()
+}
+
+/// The catalogs from before there was the flag.
+pub(crate) fn seed(tx: &mut Tx) -> Res<()> {
+    tx.seed_once("commerce.closed", |tx| {
+        let all = tx.page(CATALOG, &Query::new(Domain::All).archived())?;
+        close(tx, &all)
+    })
+}
+
+fn close(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    for id in ids {
+        if !tx.links(CATALOG, *id, "partner_ids")?.is_empty() && !tx.flag(CATALOG, *id, ONLY)? {
+            tx.set(CATALOG, *id, ONLY, true)?;
+        }
+    }
+    Ok(())
 }
 
 fn keep_company(tx: &mut Tx, ids: &[i64]) -> Res<()> {
@@ -103,11 +130,10 @@ fn keep_company(tx: &mut Tx, ids: &[i64]) -> Res<()> {
 
 /// The products that this customer may see and order in the shop.
 pub(crate) fn visible(tx: &mut Tx, site: i64, company: i64, customer: i64) -> Res<Domain> {
-    let open = field("site_id").eq(site).and(
-        field("partner_ids")
-            .is_empty()
-            .or(field("partner_ids").eq(customer)),
-    );
+    let for_all = field(ONLY).eq(false).and(field("partner_ids").is_empty());
+    let open = field("site_id")
+        .eq(site)
+        .and(for_all.or(field("partner_ids").eq(customer)));
     let catalogs = tx.search(CATALOG, open)?;
     let mut categories = Vec::new();
     for catalog in &catalogs {

@@ -87,14 +87,18 @@ fn side(tx: &mut Tx, name: &str, rules: Vec<Cmd>, seller: i64) -> Res<(i64, i64)
     Ok((company, person))
 }
 
+pub fn registry() -> Res<Registry> {
+    let mut builder = Builder::new();
+    for module in MODULES {
+        (module.models)(&mut builder)?;
+    }
+    builder.build()
+}
+
 impl Shop {
     pub fn new() -> Res<Shop> {
-        let mut builder = Builder::new();
-        for module in MODULES {
-            (module.models)(&mut builder)?;
-        }
         let now = DateTime::from_secs(1_798_070_400)?;
-        let mut db = Db::for_tests(builder.build()?, Clock::fixed(now))?;
+        let mut db = Db::for_tests(registry()?, Clock::fixed(now))?;
         db.run(&Ctx::system(), |tx| {
             let all = group(tx, app_crm::ALL)?;
             let vals = vals! { "name" => "담당", "login" => "seller", "group_ids" => vec![all] };

@@ -51,9 +51,14 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
                 .required()
                 .on_delete_cascade(),
         )
+        .field(
+            "company_id",
+            related("파는 회사", "cart_id.company_id").stored(),
+        )
         .field("quantity", decimal("수량").required())
         .permit(OWN, "r", Domain::All)
         .permit(ALL, "r", Domain::All)
+        .restrict("crud", in_my_companies())
         .done()
 }
 

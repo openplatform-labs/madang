@@ -25,7 +25,9 @@ pub fn register(b: &mut Builder) -> Res<()> {
     site::register(b)?;
     member::register(b)?;
     cart::register(b)?;
-    order::register(b)
+    order::register(b)?;
+    b.seed(site::seed);
+    Ok(())
 }
 
 fn refuse(text: &str) -> Error {
