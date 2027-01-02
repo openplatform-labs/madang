@@ -202,7 +202,16 @@
     "brief": {
      "type": "boolean"
     },
+    "me": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    },
     "onSend": {
+     "$ref": "common_types.json#/$defs/Action"
+    },
+    "onAsk": {
+     "$ref": "common_types.json#/$defs/Action"
+    },
+    "onQuote": {
      "$ref": "common_types.json#/$defs/Action"
     },
     "onDrop": {
@@ -235,6 +244,115 @@
     },
     "it": {
      "$ref": "common_types.json#/$defs/DynamicValue"
+    },
+    "me": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    },
+    "onAgain": {
+     "$ref": "common_types.json#/$defs/Action"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Approvals": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "Approvals"
+    },
+    "list": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Approval": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "Approval"
+    },
+    "it": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    },
+    "onAccept": {
+     "$ref": "common_types.json#/$defs/Action"
+    },
+    "onReturn": {
+     "$ref": "common_types.json#/$defs/Action"
+    },
+    "onTakeBack": {
+     "$ref": "common_types.json#/$defs/Action"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Quotes": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "Quotes"
+    },
+    "list": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "Quote": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "Quote"
+    },
+    "it": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    },
+    "onAccept": {
+     "$ref": "common_types.json#/$defs/Action"
+    },
+    "onAsk": {
+     "$ref": "common_types.json#/$defs/Action"
+    },
+    "onSay": {
+     "$ref": "common_types.json#/$defs/Action"
+    },
+    "onDecline": {
+     "$ref": "common_types.json#/$defs/Action"
+    }
+   },
+   "required": [
+    "component"
+   ]
+  },
+  "People": {
+   "type": "object",
+   "properties": {
+    "component": {
+     "const": "People"
+    },
+    "it": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    },
+    "invited": {
+     "$ref": "common_types.json#/$defs/DynamicValue"
+    },
+    "onSave": {
+     "$ref": "common_types.json#/$defs/Action"
+    },
+    "onInvite": {
+     "$ref": "common_types.json#/$defs/Action"
+    },
+    "onRule": {
+     "$ref": "common_types.json#/$defs/Action"
     }
    },
    "required": [
@@ -392,6 +510,21 @@
     },
     {
      "$ref": "#/components/Order"
+    },
+    {
+     "$ref": "#/components/Approvals"
+    },
+    {
+     "$ref": "#/components/Approval"
+    },
+    {
+     "$ref": "#/components/Quotes"
+    },
+    {
+     "$ref": "#/components/Quote"
+    },
+    {
+     "$ref": "#/components/People"
     },
     {
      "$ref": "#/components/Proofs"

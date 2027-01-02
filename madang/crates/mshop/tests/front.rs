@@ -209,6 +209,70 @@ fn a_lost_answer_is_found_again() -> Res<()> {
 }
 
 #[test]
+fn a_cart_that_waits_for_a_yes_leaves_the_basket_and_comes_back() -> Res<()> {
+    let stand = Stand::new(None)?;
+    let me = "madang_shop=tok_buyer";
+    let ask = r#"{"cart":"c1","version":1,"total":"105600","reference":"","words":"급함"}"#;
+    assert!(
+        stand
+            .ask(me, &act("order.ask", ask))
+            .has("승인을 올렸습니다")
+    );
+    assert_eq!(stand.said("approvals/ask", "words"), "급함");
+    // The answer never came, so the browser still has all of it.
+    let told = stand.ask(me, &at_basket("c1", BASKET));
+    assert!(
+        told.has("approval/c1") && told.has("이미 승인을 기다립니다") && told.has("\"basket\":[]"),
+        "{}",
+        told.body
+    );
+    let told = stand.ask(me, &act("approval.back", r#"{"cart":"c1","quote":""}"#));
+    assert!(
+        told.has("\"quantity\":\"120\"") && told.has("\"location\":\"basket\""),
+        "{}",
+        told.body
+    );
+    Ok(())
+}
+
+#[test]
+fn a_yes_to_another_total_shows_the_new_one() -> Res<()> {
+    let stand = Stand::new(None)?;
+    let me = "madang_shop=tok_buyer";
+    let yes = |total: &str| {
+        let context = format!(r#"{{"cart":"c1","version":1,"total":"{total}","seal":null}}"#);
+        act("approval.accept", &context)
+    };
+    let told = stand.ask(me, &yes("1"));
+    assert!(
+        told.has("approval/c1") && told.has("바뀌어"),
+        "{}",
+        told.body
+    );
+    assert!(stand.ask(me, &yes("105600")).has("order/o1"));
+    // Who manages nobody has no such page.
+    let told = stand.ask(me, &arrive("people"));
+    assert!(told.has("\"location\":\"goods\""));
+    assert!(!stand.calls().contains(&"people".to_string()));
+    Ok(())
+}
+
+#[test]
+fn what_is_ordered_again_comes_beside_what_is_there() -> Res<()> {
+    let stand = Stand::new(None)?;
+    let body = at_basket("", BASKET)
+        .replace("nav.open", "order.again")
+        .replace(r#""location":"basket""#, r#""mark":"o1""#);
+    let told = stand.ask("madang_shop=tok_buyer", &body);
+    assert!(
+        told.has("\"quantity\":\"150\"") && told.has("지금 담을 수 없는 것: 너트"),
+        "{}",
+        told.body
+    );
+    Ok(())
+}
+
+#[test]
 fn another_price_makes_no_order_and_loses_no_word() -> Res<()> {
     let stand = Stand::new(None)?;
     let send = r#"{"cart":"c1","version":1,"total":"1","reference":"PO-1","address":"a1"}"#;

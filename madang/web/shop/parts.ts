@@ -1,13 +1,14 @@
 // The parts of the shop. None of them knows where its data comes from.
 import {Component, ElementRef, computed, effect, input, output, signal, viewChild} from '@angular/core';
 
-export interface Me { name: string; company: string; seller: string; buys: boolean; sees_prices: boolean; signs?: boolean }
+export interface Me { name: string; company: string; seller: string; buys: boolean; sees_prices: boolean; signs?: boolean; approves?: boolean; manages?: boolean; quotes?: boolean; asks?: boolean; waiting?: number }
 export interface Good { mark: string; name: string; code: string; unit: string; text: string; price: string; stock: string }
 export interface Goods { text: string; skip: number; rows: Good[]; more: boolean; currency: string; offline: boolean; priced: boolean; buys: boolean }
 export interface Line { mark: string; name: string; unit: string; quantity: string; gone?: boolean }
-export interface Sum { untaxed: string; tax: string; total: string; currency: string; version: number }
+export interface Sum { untaxed: string; tax: string; total: string; currency: string; version: number; alone?: boolean }
 export interface Place { mark: string; name: string; address: string }
 export interface Wish { reference: string; address: string }
+export interface Note extends Wish { words: string }
 export interface List<Row> { rows: Row[]; more: boolean; skip: number }
 export interface Order { mark: string; name: string; date: string; state: string; reference: string; total?: string; currency?: string }
 export interface OrderLine { name: string; quantity: string; unit: string; delivered: string; price?: string; discount?: string; untaxed?: string }
@@ -38,9 +39,12 @@ export function money(text?: string | null, currency?: string | null): string {
       <nav aria-label="메뉴">
         <a href="#/goods" [attr.aria-current]="here('goods')">상품</a>
         @if (me.buys) {<a href="#/basket" [attr.aria-current]="here('basket')">장바구니@if (count()) {<b class="count">{{count()}}</b>}</a>}
+        @if (me.quotes) {<a href="#/quotes" [attr.aria-current]="here('quotes') || here('quote')">견적</a>}
+        @if (me.approves || me.asks) {<a href="#/approvals" [attr.aria-current]="here('approvals') || here('approval')">승인@if (me.waiting) {<b class="count">{{me.waiting}}</b>}</a>}
         <a href="#/orders" [attr.aria-current]="here('orders') || here('order')">주문</a>
         <a href="#/shipments" [attr.aria-current]="here('shipments')">출고</a>
         @if (me.sees_prices) {<a href="#/invoices" [attr.aria-current]="here('invoices')">청구</a>}
+        @if (me.manages) {<a href="#/people" [attr.aria-current]="here('people')">사람</a>}
       </nav>
       <div class="who"><a href="#/account" [attr.aria-current]="here('account')">{{me.company}} · {{me.name}}</a><button type="button" class="plain" (click)="leave.emit()">로그아웃</button></div>
     }
@@ -226,7 +230,12 @@ export function changed(basket: Line[], line: Line): Line[] {
         <label>받는 곳<select #place name="address">@for (it of places(); track it.mark) {<option [value]="it.mark" [selected]="it.mark === wish()?.address">{{it.name}} {{it.address}}</option>}</select></label>
       }
       <label>우리 쪽 주문번호<input #reference name="reference" maxlength="100" [value]="wish()?.reference ?? ''"></label>
-      <button type="button" class="send" [disabled]="busy()" (click)="send.emit(typed())">{{money(sum.total, sum.currency)}} 주문하기</button>
+      @if (sum.alone === false || me()?.quotes) {<label>전할 말<textarea #words name="words" rows="2" maxlength="1000"></textarea></label>}
+      @if (sum.alone === false) {
+        <p>이 금액은 회사의 승인을 받아야 주문이 됩니다.</p>
+        <button type="button" class="send" [disabled]="busy()" (click)="ask.emit(noted())">{{money(sum.total, sum.currency)}} 승인 올리기</button>
+      } @else {<button type="button" class="send" [disabled]="busy()" (click)="send.emit(typed())">{{money(sum.total, sum.currency)}} 주문하기</button>}
+      @if (me()?.quotes) {<button type="button" class="plain quote" [disabled]="busy()" (click)="quote.emit(noted())">주문하지 않고 견적 요청</button>}
     }
   </section>`})
 export class Basket {
@@ -236,13 +245,18 @@ export class Basket {
   readonly wish = input<Wish | undefined>();
   readonly busy = input(false);
   readonly brief = input(false);
+  readonly me = input<Me | undefined>();
   readonly send = output<Wish>();
+  readonly ask = output<Note>();
+  readonly quote = output<Note>();
+  readonly words = viewChild<ElementRef<HTMLTextAreaElement>>('words');
   readonly drop = output<{line: Line; wish: Wish}>();
   readonly place = viewChild<ElementRef<HTMLSelectElement>>('place');
   readonly reference = viewChild<ElementRef<HTMLInputElement>>('reference');
   readonly amount = amount;
   readonly money = money;
   typed(): Wish { return {reference: this.reference()?.nativeElement.value ?? '', address: this.place()?.nativeElement.value ?? ''}; }
+  noted(): Note { return {...this.typed(), words: this.words()?.nativeElement.value ?? ''}; }
 }
 
 @Component({selector: 'shop-turn', template: `
@@ -308,10 +322,14 @@ export class Invoices { readonly list = input<List<Invoice> | undefined>(); read
       <table><thead><tr><th>상품</th><th class="n">수량</th><th class="n">나간 수량</th>@if (it.order.total) {<th class="n wide">단가</th><th class="n">공급가액</th>}</tr></thead><tbody>
         @for (line of it.lines; track $index) {<tr><td>{{line.name}}</td><td class="n">{{amount(line.quantity)}} {{line.unit}}</td><td class="n">{{amount(line.delivered)}}</td>
           @if (it.order.total) {<td class="n wide">{{money(line.price, it.order.currency)}}@if (has(line.discount)) {<br><span class="quiet">{{amount(line.discount)}}% 할인</span>}</td><td class="n">{{money(line.untaxed, it.order.currency)}}</td>}</tr>}
-      </tbody></table>@if (it.order.total) {<p class="total">합계 {{money(it.order.total, it.order.currency)}}</p>}</section>
+      </tbody></table>@if (it.order.total) {<p class="total">합계 {{money(it.order.total, it.order.currency)}}</p>}
+      @if (me()?.buys) {<p><button type="button" class="again" [disabled]="busy()" (click)="again.emit(it.order.mark)">같은 것을 장바구니에 담기</button></p>}</section>
   }`})
 export class OrderView {
   readonly it = input<OneOrder | undefined>();
+  readonly me = input<Me | undefined>();
+  readonly busy = input(false);
+  readonly again = output<string>();
   readonly amount = amount;
   readonly money = money;
   has(discount?: string) { return Number(discount ?? 0) > 0; }
@@ -469,4 +487,181 @@ export class Keys {
       this.add.emit({password, algorithm, public: text64(key), credential: text64(made.rawId), place: location.hostname});
     } catch (error) { this.wrong.set(whyNot(error)); } finally { this.waits.set(false); }
   }
+}
+
+export interface Asked { cart: string; person: string; asked: string; total: string; state: string; reference: string; words: string; answer: string; decider: string; quote: string; is_own: boolean; may_decide: boolean; may_take_back: boolean }
+export interface Priced { lines: {name: string; quantity: string; unit: string; price?: string; discount?: string; untaxed?: string}[]; untaxed?: string; tax?: string; total?: string; currency?: string }
+export interface OneAsked extends Priced { request: Asked; version: number; order?: string; quote?: string; seal?: string; address?: string; problem?: string }
+export interface Quote { mark: string; name: string; date: string; state: string; person: string; reference: string; is_order: boolean; until?: string | null; total?: string; currency?: string }
+export interface OneQuote extends Priced { quote: Quote; address: string; seal?: string; note?: string; terms?: string; problem?: string; words: {who: string; at: string; text: string; total: string | null}[]; open: boolean; waits: boolean; alone: boolean }
+export interface Person { mark: string; name: string; email: string; role: string; role_name: string; alone: string; limit: string; sees_prices: boolean; active: boolean; joined: boolean; is_me: boolean; keys: {place: string; made: string; print: string}[] }
+export interface People { rows: Person[]; own_approval: boolean; currency: string }
+export interface Rights { mark?: string; name?: string; email?: string; role: string; alone: string; limit: string; sees_prices: boolean; active: boolean }
+
+@Component({selector: 'shop-lines', template: `
+  @if (it(); as it) {
+    <table><thead><tr><th>상품</th><th class="n">수량</th>@if (it.total) {<th class="n wide">단가</th><th class="n">공급가액</th>}</tr></thead><tbody>
+      @for (line of it.lines; track $index) {<tr><td>{{line.name}}</td><td class="n">{{amount(line.quantity)}} {{line.unit}}</td>
+        @if (it.total) {<td class="n wide">{{money(line.price, it.currency)}}@if (has(line.discount)) {<br><span class="quiet">{{amount(line.discount)}}% 할인</span>}</td><td class="n">{{money(line.untaxed, it.currency)}}</td>}</tr>}
+    </tbody></table>
+    @if (it.total) {<p class="total">합계 {{money(it.total, it.currency)}} <span class="quiet">세금 {{money(it.tax, it.currency)}} 포함</span></p>}
+  }`})
+export class Lines {
+  readonly it = input<Priced | undefined>();
+  readonly amount = amount;
+  readonly money = money;
+  has(discount?: string) { return Number(discount ?? 0) > 0; }
+}
+
+@Component({selector: 'shop-approvals', imports: [Turn], template: `
+  <section class="papers"><h1>승인</h1>
+    @if (list(); as list) {
+      @if (list.rows.length) {
+        <table><thead><tr><th>올린 사람</th><th class="wide">올린 때</th><th>상태</th><th class="n">합계</th></tr></thead><tbody>
+          @for (it of list.rows; track it.cart) {<tr><td><a [href]="'#/approval/' + it.cart">{{it.person}}@if (it.quote) { · 견적 {{it.quote}}}</a></td><td class="wide">{{it.asked}}</td><td>@if (it.may_decide) {<b>승인할 것</b>} @else {{{it.state}}}</td><td class="n">{{money(it.total)}}</td></tr>}
+        </tbody></table>
+      } @else {<p class="quiet">승인을 기다리는 것이 없습니다.</p>}
+      <shop-turn [list]="list" at="approvals"/>
+    }
+  </section>`})
+export class Approvals { readonly list = input<List<Asked> | undefined>(); readonly money = money; }
+
+@Component({selector: 'shop-approval', imports: [Lines], template: `
+  @if (it(); as it) {
+    <section class="papers"><h1>{{it.request.person}}의 {{it.request.quote ? '견적 ' + it.request.quote : '주문'}}</h1><p class="state">{{it.request.state}}</p>
+      <dl class="facts"><dt>올린 때</dt><dd>{{it.request.asked}}</dd>@if (it.request.words) {<dt>올린 말</dt><dd class="said">{{it.request.words}}</dd>}
+        @if (it.request.reference) {<dt>우리 쪽 주문번호</dt><dd>{{it.request.reference}}</dd>}@if (it.address) {<dt>받는 곳</dt><dd>{{it.address}}</dd>}
+        @if (it.request.decider) {<dt>정한 사람</dt><dd>{{it.request.decider}}</dd>}@if (it.request.answer) {<dt>돌려보낸 말</dt><dd class="said">{{it.request.answer}}</dd>}</dl>
+      @if (it.order) {<p><a class="button" [href]="'#/order/' + it.order">주문 보기</a></p>} @else {
+        @if (it.problem) {<p class="note" data-tone="warn">{{it.problem}}</p>}
+        <shop-lines [it]="it"/>
+        @if (it.total && !same(it)) {<p class="note" data-tone="warn">올릴 때의 합계는 {{money(it.request.total, it.currency)}}이었습니다.</p>}
+        @if (it.request.may_decide) {
+          <label>돌려보낼 때 할 말<textarea #words name="words" rows="2" maxlength="1000"></textarea></label>
+          <p class="choices">@if (it.total && !it.problem) {<button type="button" class="yes" [disabled]="busy()" (click)="accept.emit({cart: it.request.cart, version: it.version, total: it.total, seal: it.seal ?? null})">{{money(it.total, it.currency)}} 승인하고 주문</button>}
+            <button type="button" class="plain no" [disabled]="busy()" (click)="back.emit({cart: it.request.cart, words: words.value})">돌려보내기</button></p>
+        }
+        @if (it.request.may_take_back) {<p><button type="button" class="plain mine" [disabled]="busy()" (click)="take.emit({cart: it.request.cart, quote: it.quote ?? ''})">{{it.quote ? '승인 요청 거두기' : '거두어 장바구니에 담기'}}</button></p>}
+      }
+    </section>
+  }`})
+export class Approval {
+  readonly it = input<OneAsked | undefined>();
+  readonly busy = input(false);
+  readonly accept = output<{cart: string; version: number; total: string; seal: string | null}>();
+  readonly back = output<{cart: string; words: string}>();
+  readonly take = output<{cart: string; quote: string}>();
+  readonly money = money;
+  same(it: OneAsked) { return amount(it.total) === amount(it.request.total); }
+}
+
+@Component({selector: 'shop-quotes', imports: [Turn], template: `
+  <section class="papers"><h1>견적</h1>
+    @if (list(); as list) {
+      @if (list.rows.length) {
+        <table><thead><tr><th>번호</th><th>날짜</th><th class="wide">물은 사람</th><th>상태</th><th class="n">합계</th></tr></thead><tbody>
+          @for (it of list.rows; track it.mark) {<tr><td><a [href]="'#/quote/' + it.mark">{{it.name}}</a></td><td>{{it.date}}</td><td class="wide">{{it.person}}</td><td>{{it.state}}</td><td class="n">{{money(it.total, it.currency)}}</td></tr>}
+        </tbody></table>
+      } @else {<p class="quiet">물은 견적이 없습니다. 장바구니에서 요청할 수 있습니다.</p>}
+      <shop-turn [list]="list" at="quotes"/>
+    }
+  </section>`})
+export class Quotes { readonly list = input<List<Quote> | undefined>(); readonly money = money; }
+
+@Component({selector: 'shop-quote', imports: [Lines], template: `
+  @if (it(); as it) {
+    <section class="papers"><h1>견적 {{it.quote.name}}</h1><p class="state">{{it.quote.state}}</p>
+      <dl class="facts"><dt>물은 사람</dt><dd>{{it.quote.person}}</dd>@if (it.quote.until) {<dt>유효 기한</dt><dd>{{it.quote.until}}</dd>}@if (it.quote.reference) {<dt>우리 쪽 주문번호</dt><dd>{{it.quote.reference}}</dd>}
+        @if (it.address) {<dt>받는 곳</dt><dd>{{it.address}}</dd>}@if (it.terms) {<dt>결제 조건</dt><dd>{{it.terms}}</dd>}@if (it.note) {<dt>적은 말</dt><dd class="said">{{it.note}}</dd>}</dl>
+      <shop-lines [it]="it"/>
+      @if (it.words.length) {<h2>오간 말</h2><ol class="talk">@for (word of it.words; track $index) {<li><p class="quiet">{{word.who}} · {{word.at}}@if (word.total) { · 합계 {{money(word.total, it.currency)}}}</p>@if (word.text) {<p class="said">{{word.text}}</p>}</li>}</ol>}
+      @if (it.quote.is_order) {<p><a class="button" [href]="'#/order/' + it.quote.mark">주문 보기</a></p>} @else if (!ended(it)) {
+        @if (it.waits) {<p class="note">회사의 승인을 기다립니다.</p>}
+        <label>할 말<textarea #words name="words" rows="2" maxlength="1000"></textarea></label>
+        <p class="choices">@if (it.open && it.seal && it.alone) {<button type="button" class="yes" [disabled]="busy()" (click)="accept.emit({mark: it.quote.mark, seal: it.seal})">{{money(it.total, it.currency)}} 수락하고 주문</button>}
+          @if (it.open && it.seal && !it.alone && !it.waits) {<button type="button" class="ask" [disabled]="busy()" (click)="ask.emit({mark: it.quote.mark, seal: it.seal, words: words.value})">수락할 승인 올리기</button>}
+          <button type="button" class="plain say" [disabled]="busy()" (click)="say.emit({mark: it.quote.mark, words: words.value})">다시 묻기</button>
+          <button type="button" class="plain no" [disabled]="busy()" (click)="decline.emit({mark: it.quote.mark, words: words.value})">거절</button></p>
+      }
+    </section>
+  }`})
+export class QuoteView {
+  readonly it = input<OneQuote | undefined>();
+  readonly busy = input(false);
+  readonly accept = output<{mark: string; seal: string}>();
+  readonly ask = output<{mark: string; seal: string; words: string}>();
+  readonly say = output<{mark: string; words: string}>();
+  readonly decline = output<{mark: string; words: string}>();
+  readonly money = money;
+  ended(it: OneQuote) { return ['거절함', '취소'].includes(it.quote.state); }
+}
+
+const ROLES = [['viewer', '조회', '보기만 합니다.'], ['buyer', '구매자', '주문하고 견적을 묻습니다.'], ['approver', '승인자', '다른 사람이 올린 것도 승인합니다.'], ['admin', '관리자', '사람과 권한도 정합니다.']];
+const WAYS = [['any', '금액 제한 없이'], ['limit', '정한 금액까지'], ['never', '언제나 승인을 받음']];
+
+@Component({selector: 'shop-rights', template: `
+  <form class="login" (submit)="$event.preventDefault(); send()">
+    @if (!of()) {<label>이름<input #name name="name" maxlength="100" required></label><label>이메일<input #email type="email" name="email" required></label>}
+    <label>하는 일<select #role name="role" (change)="chosen.set(role.value)">@for (it of roles; track it[0]) {<option [value]="it[0]" [selected]="it[0] === now()">{{it[1]}} · {{it[2]}}</option>}</select></label>
+    @if (now() !== 'viewer') {
+      <label>혼자 주문<select #way name="alone" (change)="way_.set(way.value)">@for (it of ways; track it[0]) {<option [value]="it[0]" [selected]="it[0] === alone()">{{it[1]}}</option>}</select></label>
+      @if (alone() === 'limit') {<label>혼자 주문할 금액 (세금 포함, {{currency()}})<input #limit name="limit" inputmode="decimal" required [value]="of()?.alone === 'limit' ? plain(of()!.limit) : ''"></label>}
+    } @else {<label class="check"><input #sees type="checkbox" name="sees" [checked]="of()?.sees_prices ?? true"> 단가와 청구를 봄</label>}
+    @if (of()) {<label class="check"><input #active type="checkbox" name="active" [checked]="of()!.active"> 이 계정을 씀</label>}
+    <button type="submit" [disabled]="busy()">{{of() ? '저장' : '더하기'}}</button>
+  </form>`})
+export class RightsForm {
+  readonly of = input<Person | undefined>();
+  readonly currency = input('');
+  readonly busy = input(false);
+  readonly save = output<Rights>();
+  readonly chosen = signal<string | undefined>(undefined);
+  readonly way_ = signal<string | undefined>(undefined);
+  readonly now = computed(() => this.chosen() ?? this.of()?.role ?? 'buyer');
+  readonly alone = computed(() => this.way_() ?? this.of()?.alone ?? 'any');
+  readonly name = viewChild<ElementRef<HTMLInputElement>>('name');
+  readonly email = viewChild<ElementRef<HTMLInputElement>>('email');
+  readonly limit = viewChild<ElementRef<HTMLInputElement>>('limit');
+  readonly sees = viewChild<ElementRef<HTMLInputElement>>('sees');
+  readonly active = viewChild<ElementRef<HTMLInputElement>>('active');
+  readonly roles = ROLES;
+  readonly ways = WAYS;
+  plain(text: string) { return amount(text).replaceAll(',', ''); }
+  send() {
+    const of = this.of();
+    this.save.emit({
+      ...(of ? {mark: of.mark} : {name: this.name()!.nativeElement.value, email: this.email()!.nativeElement.value}),
+      role: this.now(), alone: this.now() === 'viewer' ? 'any' : this.alone(), limit: (this.limit()?.nativeElement.value ?? '0').trim().replaceAll(',', ''),
+      sees_prices: this.sees()?.nativeElement.checked ?? true, active: this.active()?.nativeElement.checked ?? true,
+    });
+  }
+}
+
+@Component({selector: 'shop-people', imports: [RightsForm], template: `
+  @if (it(); as it) {
+    <section class="papers people"><h1>사람</h1>
+      @if (invited(); as invited) {<div class="note invited" role="status"><p>{{invited.name}}의 초대 코드입니다. 이 화면을 떠나면 다시 볼 수 없으니 지금 본인에게 전하십시오. 전에 쓰던 비밀번호는 더 쓸 수 없습니다.</p><p class="hash">{{invited.code}}</p></div>}
+      @for (one of it.rows; track one.mark) {
+        <details class="person" [attr.data-used]="one.active"><summary><b>{{one.name}}</b> {{one.role_name}}@if (one.role !== 'viewer') { · {{way(one, it.currency)}}} · <span class="quiet">{{one.email}}@if (!one.active) { · 쓰지 않음} @else if (!one.joined) { · 아직 들어오지 않음}</span></summary>
+          @for (key of one.keys; track key.print) {<p class="quiet">서명할 열쇠 · {{key.made}} · {{key.place}}</p><p class="hash">{{key.print}}</p>}
+          @if (one.is_me) {<p>자기 계정은 다른 관리자나 담당자가 바꿉니다.</p>} @else {
+            <shop-rights [of]="one" [currency]="it.currency" [busy]="busy()" (save)="save.emit($event)"/>
+            @if (one.active) {<p><button type="button" class="plain invite" [disabled]="busy()" (click)="invite.emit(one.mark)">{{one.joined ? '비밀번호를 잊었을 때: 초대 코드 다시 만들기' : '초대 코드 만들기'}}</button></p>}
+          }
+        </details>
+      }
+      <h2>사람 더하기</h2>
+      <shop-rights [currency]="it.currency" [busy]="busy()" (save)="save.emit($event)"/>
+      <h2>승인 규칙</h2>
+      <label class="check"><input type="checkbox" name="own" [checked]="it.own_approval" [disabled]="busy()" (change)="rule.emit($any($event.target).checked)"> 승인자가 자기가 올린 것도 승인할 수 있음</label>
+    </section>
+  }`})
+export class PeopleView {
+  readonly it = input<People | undefined>();
+  readonly invited = input<{name: string; code: string} | null | undefined>();
+  readonly busy = input(false);
+  readonly save = output<Rights>();
+  readonly invite = output<string>();
+  readonly rule = output<boolean>();
+  way(one: Person, currency: string) { return one.alone === 'limit' ? `${money(one.limit, currency)}까지 혼자` : WAYS.find(it => it[0] === one.alone)?.[1]; }
 }

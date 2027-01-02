@@ -1,0 +1,6 @@
+{"components": [
+  {"id": "root", "component": "Column", "children": ["top", "news", "quote"]},
+  {"id": "top", "component": "Top", "me": {"@path": "/me"}, "basket": {"@path": "/basket"}, "location": {"@path": "/location"}, "onLeave": {"event": {"name": "auth.logout", "context": {}}}},
+  {"id": "news", "component": "Notice", "text": {"@path": "/notice"}},
+  {"id": "quote", "component": "Quote", "it": {"@path": "/quote"}, "onAccept": {"event": {"name": "quote.accept", "context": {}}}, "onAsk": {"event": {"name": "quote.ask", "context": {}}}, "onSay": {"event": {"name": "quote.say", "context": {}}}, "onDecline": {"event": {"name": "quote.decline", "context": {}}}}
+]}

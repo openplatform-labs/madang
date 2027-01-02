@@ -11,6 +11,7 @@ pub mod mark;
 pub mod member;
 mod moving;
 pub mod order;
+pub mod quote;
 mod screens;
 pub mod site;
 
@@ -31,6 +32,7 @@ pub fn register(b: &mut Builder) -> Res<()> {
     member::register(b)?;
     cart::register(b)?;
     order::register(b)?;
+    quote::register(b)?;
     moving::register(b)?;
     key::register(b)?;
     evidence::register(b)?;

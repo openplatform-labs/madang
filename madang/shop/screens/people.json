@@ -1,0 +1,6 @@
+{"components": [
+  {"id": "root", "component": "Column", "children": ["top", "news", "people"]},
+  {"id": "top", "component": "Top", "me": {"@path": "/me"}, "basket": {"@path": "/basket"}, "location": {"@path": "/location"}, "onLeave": {"event": {"name": "auth.logout", "context": {}}}},
+  {"id": "news", "component": "Notice", "text": {"@path": "/notice"}},
+  {"id": "people", "component": "People", "it": {"@path": "/people"}, "invited": {"@path": "/invited"}, "onSave": {"event": {"name": "people.save", "context": {}}}, "onInvite": {"event": {"name": "people.invite", "context": {}}}, "onRule": {"event": {"name": "people.rule", "context": {}}}}
+]}

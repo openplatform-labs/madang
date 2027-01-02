@@ -1,8 +1,8 @@
 //! What we decide about the channels and their sites, and the orders that came from there.
 
-use crate::order::{ACCEPTED, CHANNEL, MEMBER, SUM};
-use crate::{channel, member, site};
-use app_base::product;
+use crate::order::{ACCEPTED, APPROVER, CHANNEL, MEMBER, SUM};
+use crate::{channel, member, quote, site};
+use app_base::{partner, product};
 use app_crm::{MANAGER, OWN};
 use app_sale::order;
 use mkernel::field;
@@ -12,13 +12,14 @@ use mui::*;
 const SALE: &str = "sale";
 const SETUP: &str = "sales.setup";
 /// The list of `app_sale` for what isn't confirmed yet.
-const QUOTES: &str = "sale.quote";
+pub(crate) const QUOTES: &str = "sale.quote";
 
 pub(crate) fn screens(s: &mut Screens) {
     channels(s);
     sites(s);
     members(s);
     documents(s);
+    quote::screens(s);
     crate::evidence::screens(s);
 }
 
@@ -46,7 +47,8 @@ fn channels(s: &mut Screens) {
                 Section::new("terms", "파는 조건")
                     .when(at_site())
                     .note("초대한 고객만 들어오고, 외상으로 주문합니다.")
-                    .fields(&["pricelist_id", "warehouse_id", "confirms_itself", "tells_stock"])
+                    .fields(&["pricelist_id", "warehouse_id", "confirms_itself"])
+                    .fields(&[channel::TAKES_QUOTES, "tells_stock"])
                     .item(Item::new(channel::CATALOGS).wide()),
             ),
     );
@@ -127,14 +129,16 @@ fn members(s: &mut Screens) {
                     .note(
                         "이 계정으로는 고객 창구에만 들어갑니다. 업무 화면에는 들어올 수 없습니다.",
                     )
-                    .fields(&[
-                        "partner_id",
-                        "email",
-                        "channel_ids",
-                        "role",
-                        "sees_prices",
-                        "company_id",
-                    ])
+                    .fields(&["partner_id", "email", "channel_ids", "role", "sees_prices"])
+                    .item(Item::new(member::ALONE).when(field("role").ne(member::VIEWER)))
+                    .item(
+                        Item::new(member::ALONE_LIMIT).when(
+                            field("role")
+                                .ne(member::VIEWER)
+                                .and(field(member::ALONE).eq(member::UP_TO)),
+                        ),
+                    )
+                    .fields(&["company_id"])
                     .item(Item::new("invited_until").when(field("invited_until").is_set())),
             ),
     );
@@ -146,17 +150,27 @@ fn members(s: &mut Screens) {
     );
 }
 
+/// What a customer has said yes to, and waits for us.
+fn sent() -> mkernel::Domain {
+    field(MEMBER)
+        .is_set()
+        .and(field("state").eq("sent"))
+        .and(field(ACCEPTED).is_set())
+}
+
 fn documents(s: &mut Screens) {
     s.change_form(order::MODEL, |form| {
         form.warning(
             Tone::Info,
             "고객이 직접 보낸 주문입니다. 확인하고 확정하십시오.",
-            field(MEMBER).is_set().and(field("state").eq("sent")),
+            sent(),
         )
         .section(
             Section::new("customer", "고객이 보낸 것")
                 .when(field(MEMBER).is_set())
-                .fields(&[MEMBER, ACCEPTED, SUM]),
+                .fields(&[MEMBER])
+                .item(Item::new(APPROVER).when(field(APPROVER).is_set()))
+                .fields(&[ACCEPTED, SUM]),
         )
         .section(
             Section::new("channel", "판매 채널")
@@ -171,8 +185,7 @@ fn documents(s: &mut Screens) {
             .group_by(&[CHANNEL])
     });
     s.change_list(QUOTES, |list| {
-        let waiting = field(MEMBER).is_set().and(field("state").eq("sent"));
-        list.facet(Facet::new("member", "고객이 보낸 주문", waiting).group("source"))
+        list.facet(Facet::new("member", "고객이 보낸 주문", sent()).group("source"))
     });
     s.queue(
         Queue::new("commerce.order", "고객이 보낸 주문", QUOTES)
@@ -185,6 +198,14 @@ fn documents(s: &mut Screens) {
             .action("confirm")
             .empty("확정을 기다리는 고객의 주문이 없습니다."),
     );
+    s.change_form(partner::MODEL, |form| {
+        form.section(
+            Section::new("commerce", "고객 사이트")
+                .groups(&[MANAGER])
+                .when(partner::may_buy().and(field("parent_id").is_empty()))
+                .fields(&[member::OWN_APPROVAL]),
+        )
+    });
     s.change_form(product::TEMPLATE, |form| {
         form.section(
             Section::new("commerce", "고객에게 보이기")

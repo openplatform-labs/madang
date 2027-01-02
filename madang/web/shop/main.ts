@@ -59,7 +59,7 @@ class Host {
     // Whoever had to log in first goes on to where they wanted to be.
     const wanted = this.wanted(), name = message?.action?.name;
     if (name === 'auth.login' && wanted !== at && wanted !== 'login') this.open(wanted);
-    else if (wanted !== at) history[name === 'order.send' ? 'pushState' : 'replaceState'](null, '', `#/${at}`);
+    else if (wanted !== at) history[name && /^(order|approval|quote)\./.test(name) ? 'pushState' : 'replaceState'](null, '', `#/${at}`);
   }
   keep() {
     const data = this.main()?.dataModel;
@@ -101,7 +101,7 @@ class Shelf extends Part {
     void this.fire('onChange');
   }
 }
-@Component({selector: 'a-basket', imports: [parts.Basket], template: `<shop-basket [lines]="value('lines', none)" [sum]="value('sum', null)" [places]="value('places', nowhere)" [wish]="value('wish', undefined)" [brief]="value('brief', false)" [busy]="host.waiting() > 0" (send)="fire('onSend', {reference: $event.reference, address: $event.address})" (drop)="drop($event)"/>`})
+@Component({selector: 'a-basket', imports: [parts.Basket], template: `<shop-basket [lines]="value('lines', none)" [sum]="value('sum', null)" [places]="value('places', nowhere)" [wish]="value('wish', undefined)" [brief]="value('brief', false)" [me]="value('me', undefined)" [busy]="host.waiting() > 0" (send)="fire('onSend', {...$event})" (ask)="fire('onAsk', {...$event})" (quote)="fire('onQuote', {...$event})" (drop)="drop($event)"/>`})
 class Basket extends Part {
   none: parts.Line[] = []; nowhere: parts.Place[] = [];
   drop({line, wish}: {line: parts.Line; wish: parts.Wish}) {
@@ -112,12 +112,17 @@ class Basket extends Part {
 @Component({selector: 'a-orders', imports: [parts.Orders], template: `<shop-orders [list]="value('list', undefined)"/>`}) class Orders extends Part {}
 @Component({selector: 'a-shipments', imports: [parts.Shipments], template: `<shop-shipments [list]="value('list', undefined)" [me]="value('me', undefined)" [busy]="host.waiting() > 0" (receive)="fire('onReceive', {mark: $event})"/>`}) class Shipments extends Part {}
 @Component({selector: 'a-invoices', imports: [parts.Invoices], template: `<shop-invoices [list]="value('list', undefined)"/>`}) class Invoices extends Part {}
-@Component({selector: 'a-order', imports: [parts.OrderView], template: `<shop-order [it]="value('it', undefined)"/>`}) class Order extends Part {}
+@Component({selector: 'a-order', imports: [parts.OrderView], template: `<shop-order [it]="value('it', undefined)" [me]="value('me', undefined)" [busy]="host.waiting() > 0" (again)="fire('onAgain', {mark: $event})"/>`}) class Order extends Part {}
 @Component({selector: 'a-proofs', imports: [parts.Proofs], template: `<shop-proofs [list]="value('list', undefined)" [order]="value('order', undefined)"/>`}) class Proofs extends Part {}
 @Component({selector: 'a-evidence', imports: [parts.Evidence], template: `<shop-evidence [it]="value('it', undefined)" [busy]="host.waiting() > 0" (sign)="fire('onSign', {...$event})"/>`}) class Evidence extends Part {}
 @Component({selector: 'a-keys', imports: [parts.Keys], template: `<shop-keys [me]="value('me', undefined)" [list]="value('list', undefined)" [busy]="host.waiting() > 0" (add)="fire('onAdd', {...$event})" (end)="fire('onEnd', {mark: $event})"/>`}) class Keys extends Part {}
+@Component({selector: 'a-approvals', imports: [parts.Approvals], template: `<shop-approvals [list]="value('list', undefined)"/>`}) class Approvals extends Part {}
+@Component({selector: 'a-approval', imports: [parts.Approval], template: `<shop-approval [it]="value('it', undefined)" [busy]="host.waiting() > 0" (accept)="fire('onAccept', {...$event})" (back)="fire('onReturn', {...$event})" (take)="fire('onTakeBack', {...$event})"/>`}) class Approval extends Part {}
+@Component({selector: 'a-quotes', imports: [parts.Quotes], template: `<shop-quotes [list]="value('list', undefined)"/>`}) class Quotes extends Part {}
+@Component({selector: 'a-quote', imports: [parts.QuoteView], template: `<shop-quote [it]="value('it', undefined)" [busy]="host.waiting() > 0" (accept)="fire('onAccept', {...$event})" (ask)="fire('onAsk', {...$event})" (say)="fire('onSay', {...$event})" (decline)="fire('onDecline', {...$event})"/>`}) class Quote extends Part {}
+@Component({selector: 'a-people', imports: [parts.PeopleView], template: `<shop-people [it]="value('it', undefined)" [invited]="value('invited', null)" [busy]="host.waiting() > 0" (save)="fire('onSave', {...$event})" (invite)="fire('onInvite', {mark: $event})" (rule)="fire('onRule', {own_approval: $event})"/>`}) class People extends Part {}
 
-const views = {Column, Row, Title, Top, Login, Join, Account, Notice, Search, Shelf, Basket, Orders, Order, Shipments, Invoices, Proofs, Evidence, Keys};
+const views = {Column, Row, Title, Top, Login, Join, Account, Notice, Search, Shelf, Basket, Orders, Order, Shipments, Invoices, Proofs, Evidence, Keys, Approvals, Approval, Quotes, Quote, People};
 const schema = Catalog.fromJson(definition as never);
 const entries = [...schema.components.values()].map(api => {
   const made = createComponentImplementation(api, views[api.name as keyof typeof views]);

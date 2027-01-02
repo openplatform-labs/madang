@@ -5,21 +5,51 @@ use crate::{channel, refuse};
 use app_base::{USER, company, partner};
 use app_crm::MANAGER;
 use mbase::crypto::{from_hex, random_bytes, same_bytes, sha256, to_hex};
-use mbase::{Error, Res};
+use mbase::{Dec, Error, Res};
 use mkernel::*;
 
 pub const MODEL: &str = "commerce.member";
 pub(crate) const INVITED: &str = "commerce.invited";
-/// Only looks. Everybody else may also order.
-const VIEWER: &str = "viewer";
+/// Each may do what those before it may: look, order, say yes to what others want to order, and decide about the people.
+pub const VIEWER: &str = "viewer";
 pub const BUYER: &str = "buyer";
+pub const APPROVER: &str = "approver";
+pub const ADMIN: &str = "admin";
+pub(crate) const ROLES: [(&str, &str); 4] = [
+    (VIEWER, "조회"),
+    (BUYER, "구매자"),
+    (APPROVER, "승인자"),
+    (ADMIN, "관리자"),
+];
+/// What somebody may order without asking anybody at their company.
+pub const ALONE: &str = "alone";
+pub const ALONE_LIMIT: &str = "alone_limit";
+pub const ANY: &str = "any";
+pub const UP_TO: &str = "limit";
+pub const NEVER: &str = "never";
+pub(crate) const WAYS: [(&str, &str); 3] = [
+    (ANY, "금액 제한 없이"),
+    (UP_TO, "정한 금액까지"),
+    (NEVER, "언제나 승인을 받음"),
+];
+/// The field of a customer that lets people say yes to what they have asked for themselves.
+pub const OWN_APPROVAL: &str = "approves_own_carts";
 /// So that people and programs that look for secrets know it for one.
 const START: &str = "madang_i";
 const INVITE_BYTES: usize = 32;
 const INVITE_SECS: i64 = 7 * 24 * 3600;
 
 pub(crate) fn register(b: &mut Builder) -> Res<()> {
-    let roles = [(VIEWER, "조회"), (BUYER, "구매자")];
+    b.extend(partner::MODEL)
+        .field(
+            OWN_APPROVAL,
+            boolean("올린 사람도 승인함")
+                .groups(&[MANAGER])
+                .no_copy()
+                .tracked()
+                .help("고객 사이트에서 자기가 올린 주문을 자기가 승인할 수 있습니다. 그 고객사의 관리자도 바꿉니다."),
+        )
+        .done()?;
     b.model(MODEL, "고객 계정")
         .field(
             "partner_id",
@@ -60,7 +90,29 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
         )
         .field(
             "role",
-            choice("역할", &roles).required().default(BUYER).tracked(),
+            choice("역할", &ROLES)
+                .required()
+                .default(BUYER)
+                .tracked()
+                .help("승인자는 구매자가 하는 일도, 관리자는 승인자가 하는 일도 합니다. 관리자는 자기 회사의 사람과 역할, 금액을 정합니다."),
+        )
+        .field(
+            ALONE,
+            choice("혼자 주문", &WAYS)
+                .required()
+                .default(ANY)
+                .tracked()
+                .help("넘으면 그 회사의 승인자가 승인해야 주문이 됩니다."),
+        )
+        .field(
+            ALONE_LIMIT,
+            money("혼자 주문할 금액", "currency_id")
+                .tracked()
+                .help("주문 한 건의 세금을 더한 합계이고, 회사의 통화입니다."),
+        )
+        .field(
+            "currency_id",
+            related("통화", "company_id.currency_id").stored(),
         )
         .field(
             "sees_prices",
@@ -100,6 +152,7 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
         )
         .constraint(&["email"], check_email)
         .constraint(&["role", "sees_prices"], check_role)
+        .constraint(&[ALONE, ALONE_LIMIT], check_alone)
         .constraint(&["channel_ids"], check_channels)
         .constraint(&["partner_id", "partner_id.type"], check_person)
         .on_create(make_accounts)
@@ -141,8 +194,19 @@ fn check_email(tx: &mut Tx, ids: &[i64]) -> Res<()> {
 
 fn check_role(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     for id in ids {
-        if tx.text(MODEL, *id, "role")? == BUYER && !tx.flag(MODEL, *id, "sees_prices")? {
-            return Err(refuse("구매자는 단가를 보아야 주문할 수 있습니다."));
+        if tx.text(MODEL, *id, "role")? != VIEWER && !tx.flag(MODEL, *id, "sees_prices")? {
+            return Err(refuse("단가를 보지 않는 사람은 '조회'만 할 수 있습니다."));
+        }
+    }
+    Ok(())
+}
+
+fn check_alone(tx: &mut Tx, ids: &[i64]) -> Res<()> {
+    for id in ids {
+        let limit = tx.dec(MODEL, *id, ALONE_LIMIT)?;
+        let is_limited = tx.text(MODEL, *id, ALONE)? == UP_TO;
+        if limit.is_negative() || (is_limited && !limit.is_positive()) {
+            return Err(refuse("'혼자 주문할 금액'은 0보다 커야 합니다."));
         }
     }
     Ok(())
@@ -221,6 +285,11 @@ pub fn invite(tx: &mut Tx, member: i64) -> Res<String> {
     if !tx.may_record(MODEL, member, Access::Update)? {
         return Err(Error::Access("초대할 권한이 없습니다.".to_string()));
     }
+    make_code(tx, member)
+}
+
+/// For whom the right to do it has been looked at in another way.
+pub(crate) fn make_code(tx: &mut Tx, member: i64) -> Res<String> {
     let code = format!("{START}{member}_{}", to_hex(&random_bytes(INVITE_BYTES)?));
     let vals = vals! {
         "invite_hash" => to_hex(&sha256(code.as_bytes())),
@@ -346,27 +415,83 @@ pub(crate) struct Me {
     /// That sells.
     pub company: i64,
     pub buys: bool,
+    /// What others at their company want to order.
+    pub approves: bool,
+    /// The people of their company.
+    pub manages: bool,
     pub sees_prices: bool,
 }
 
 pub(crate) fn me(tx: &mut Tx, channel: i64) -> Res<Me> {
     let own = field("user_id").eq(tx.uid());
-    tx.sudo(|tx| {
-        let gone = || Error::Access("고객의 계정이 아닙니다.".to_string());
-        let id = tx.find(MODEL, own)?.ok_or_else(gone)?;
-        if !is_open(tx, id, channel)? {
-            return Err(gone());
-        }
-        Ok(Me {
-            id,
-            partner: tx.link(MODEL, id, "partner_id")?.ok_or_else(gone)?,
-            customer: tx
-                .link(MODEL, id, "partner_id.commercial_id")?
-                .ok_or_else(gone)?,
-            channel,
-            company: tx.link(MODEL, id, "company_id")?.ok_or_else(gone)?,
-            buys: tx.text(MODEL, id, "role")? == BUYER,
-            sees_prices: tx.flag(MODEL, id, "sees_prices")?,
-        })
+    let found = tx.sudo(|tx| match tx.find(MODEL, own)? {
+        Some(id) => of(tx, id, channel),
+        None => Ok(None),
+    })?;
+    found.ok_or_else(|| Error::Access("고객의 계정이 아닙니다.".to_string()))
+}
+
+/// Somebody in this channel, if they may still come in there.
+pub(crate) fn of(tx: &mut Tx, id: i64, channel: i64) -> Res<Option<Me>> {
+    if !is_open(tx, id, channel)? {
+        return Ok(None);
+    }
+    let role = tx.text(MODEL, id, "role")?;
+    let partner = tx.link(MODEL, id, "partner_id")?;
+    let customer = tx.link(MODEL, id, "partner_id.commercial_id")?;
+    let company = tx.link(MODEL, id, "company_id")?;
+    let (Some(partner), Some(customer), Some(company)) = (partner, customer, company) else {
+        return Ok(None);
+    };
+    Ok(Some(Me {
+        id,
+        partner,
+        customer,
+        channel,
+        company,
+        buys: role != VIEWER,
+        approves: role == APPROVER || role == ADMIN,
+        manages: role == ADMIN,
+        sees_prices: tx.flag(MODEL, id, "sees_prices")?,
+    }))
+}
+
+/// Whether they may order for this much without asking. `total` is in the currency of the company that sells.
+pub(crate) fn orders_alone(tx: &mut Tx, me: &Me, total: Dec) -> Res<bool> {
+    if !me.buys {
+        return Ok(false);
+    }
+    Ok(match tx.text(MODEL, me.id, ALONE)?.as_str() {
+        ANY => true,
+        UP_TO => total <= tx.dec(MODEL, me.id, ALONE_LIMIT)?,
+        _ => false,
     })
+}
+
+/// Whether what `asker` wants may be decided by `me`.
+pub(crate) fn may_decide(tx: &mut Tx, me: &Me, asker: i64) -> Res<bool> {
+    Ok(me.approves && (me.id != asker || tx.flag(partner::MODEL, me.customer, OWN_APPROVAL)?))
+}
+
+/// The accounts of the company of `me` in this channel, also those that aren't in use.
+pub(crate) fn colleagues(me: &Me) -> Domain {
+    field("partner_id.commercial_id")
+        .eq(me.customer)
+        .and(field("company_id").eq(me.company))
+        .and(field("channel_ids").eq(me.channel))
+}
+
+/// Whether there is anybody who could say yes to what `me` asks for.
+pub(crate) fn has_approver(tx: &mut Tx, me: &Me) -> Res<bool> {
+    let could = colleagues(me)
+        .and(field("active").eq(true))
+        .and(field("partner_id.active").eq(true))
+        .and(field("joined").is_set())
+        .and(field("role").is_in([APPROVER, ADMIN]));
+    for id in tx.search(MODEL, could)? {
+        if id != me.id || tx.flag(partner::MODEL, me.customer, OWN_APPROVAL)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }

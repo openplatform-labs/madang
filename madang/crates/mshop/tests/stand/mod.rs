@@ -13,6 +13,8 @@ use std::thread::JoinHandle;
 struct Heard {
     calls: Vec<(String, Json)>,
     is_ordered: bool,
+    /// The cart waits for a yes.
+    is_asked: bool,
     busy: usize,
 }
 
@@ -86,7 +88,13 @@ fn respond(heard: &Mutex<Heard>, request: &Request) -> (u16, String) {
         "prices" => (200, r#"{"currency":"KRW","rows":[{"mark":"p1","price":"800","stock":"있음"}]}"#.to_string()),
         "cart" if said("cart") == "c9" => refuse(404, "찾을 수 없습니다."),
         "cart" if heard.is_ordered && said("cart") == "c1" => refuse(409, "이미 주문한 장바구니입니다."),
+        "cart" if heard.is_asked => refuse(409, "승인을 기다리는 장바구니입니다."),
         "cart" => (200, r#"{"cart":"c1","version":1,"lines":[]}"#.to_string()),
+        "cart/one" if !heard.is_ordered => {
+            let waits = heard.is_asked;
+            let line = r#"{"mark":"p1","name":"볼트","unit":"개","quantity":"120"}"#;
+            (200, format!(r#"{{"cart":"c1","waits":{waits},"lines":[{line}]}}"#))
+        }
         "cart/one" => (
             200,
             format!(r#"{{"cart":"c1","version":1,"lines":[{{"mark":"p1","quantity":"120.000"}}],"order":{ORDER}}}"#),
@@ -100,6 +108,24 @@ fn respond(heard: &Mutex<Heard>, request: &Request) -> (u16, String) {
             (200, format!(r#"{{"order":{ORDER}}}"#))
         }
         "orders/new" => (200, r#"{"changed":"105600"}"#.to_string()),
+        "orders/again" => (
+            200,
+            r#"{"lines":[{"mark":"p1","name":"볼트","unit":"개","quantity":"30"}],"gone":["너트"]}"#.to_string(),
+        ),
+        "approvals/ask" => {
+            heard.is_asked = true;
+            (200, r#"{"asked":true}"#.to_string())
+        }
+        "approvals/withdraw" => {
+            heard.is_asked = false;
+            (200, r#"{"cart":"c1"}"#.to_string())
+        }
+        "approvals/one" => (
+            200,
+            r#"{"request":{"cart":"c1","state":"승인을 기다림"},"lines":[]}"#.to_string(),
+        ),
+        "approvals/accept" if said("total") == "105600" => (200, format!(r#"{{"order":{ORDER}}}"#)),
+        "approvals/accept" => (200, r#"{"changed":"105600"}"#.to_string()),
         "orders/one" => (200, format!(r#"{{"order":{ORDER},"address":"","lines":[]}}"#)),
         "shipments/receive" | "evidence/one" | "evidence/sign" => (
             200,

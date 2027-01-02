@@ -15,6 +15,7 @@ pub const STAFF: &str = "staff";
 pub const CATALOG: &str = "commerce.catalog";
 /// The catalogs that have a product besides those with its category.
 pub const CATALOGS: &str = "catalog_ids";
+pub(crate) const TAKES_QUOTES: &str = "takes_quotes";
 /// A list that got empty, since somebody in it was deleted, must not open the catalog to everybody.
 const ONLY: &str = "is_closed";
 
@@ -63,7 +64,13 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
             "confirms_itself",
             boolean("주문을 저절로 확정")
                 .tracked()
-                .help("끄면 들어온 주문을 담당자가 확정합니다. 켜도 단가가 0인 품목이 있으면 담당자를 기다립니다."),
+                .help("끄면 들어온 주문을 담당자가 확정합니다. 켜도 단가가 0인 품목이 있거나 고객의 여신 한도를 넘으면 담당자를 기다립니다."),
+        )
+        .field(
+            TAKES_QUOTES,
+            boolean("견적 요청을 받기")
+                .tracked()
+                .help("켜면 고객이 담은 것의 견적을 물을 수 있습니다. 담당자가 답한 견적을 고객이 수락하면 주문이 됩니다."),
         )
         .field(
             "active",

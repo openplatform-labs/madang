@@ -1,6 +1,8 @@
 //! What a customer sees. The browser keeps only the basket: it comes with each message and goes back with each screen, and
 //! what it comes to is always the word of Madang.
 
+mod deals;
+
 use crate::door::Door;
 use crate::screens::Screens;
 use crate::upstream::Told;
@@ -19,6 +21,12 @@ const NOT_COUNTED: &str =
 const SENT: &str = "주문을 보냈습니다. 담당자가 확인합니다.";
 const SENT_BEFORE: &str = "이 장바구니의 주문은 이미 들어와 있습니다. 담당자가 확인합니다.";
 const SENT_OTHERS: &str = "앞서 보낸 주문이 들어와 있습니다. 장바구니에는 그때 담았던 것도 남아 있으니, 더 주문할 것만 남기십시오.";
+const ASKED_BEFORE: &str = "이 장바구니의 견적 요청은 이미 들어와 있습니다.";
+const ASKED_OTHERS: &str =
+    "앞서 보낸 견적 요청이 들어와 있습니다. 장바구니에는 그때 담았던 것도 남아 있습니다.";
+const WAITS_BEFORE: &str = "이 장바구니는 이미 승인을 기다립니다.";
+const WAITS_OTHERS: &str =
+    "앞서 올린 장바구니가 승인을 기다립니다. 장바구니에는 그때 담았던 것도 남아 있습니다.";
 const CHANGED: &str = "금액이 바뀌어 주문하지 않았습니다. 새 금액을 확인하고 다시 주문하십시오.";
 const AGREED: &str = "확인을 남겼습니다.";
 const SIGNED: &str = "서명을 보냈습니다. 맞는지는 판매자의 증거 프로그램이 따로 확인합니다.";
@@ -253,6 +261,19 @@ impl Turn<'_> {
                 Ok(vec![update("/goods", found)])
             }
             "order.send" => self.send(context),
+            "order.ask" => self.ask_for_a_yes(context),
+            "order.quote" => self.ask_for_a_quote(context),
+            "order.again" => self.order_again(context),
+            "approval.accept" => self.accept(context),
+            "approval.return" => self.send_back(context),
+            "approval.back" => self.take_back(context),
+            "quote.accept" => self.accept_quote(context),
+            "quote.ask" => self.ask_for_quote(context),
+            "quote.say" => self.say(context, false),
+            "quote.decline" => self.say(context, true),
+            "people.save" => self.save_person(context),
+            "people.invite" => self.invite(context),
+            "people.rule" => self.rule(context),
             "shipment.receive" => {
                 let told = self.ask("shipments/receive", &only(context, &["mark"]))?;
                 let made = told.path("/evidence/mark").and_then(Json::as_str);
@@ -375,6 +396,9 @@ impl Turn<'_> {
             let name = if name == "join" { "join" } else { "login" };
             return Ok(self.login(name, ""));
         }
+        if name == "approvals" {
+            self.door.look_again(&self.token);
+        }
         let me = match self.ask("me", &nothing()) {
             Ok(me) => me,
             Err(error) => return Ok(self.login("login", &error.user_message())),
@@ -395,6 +419,11 @@ impl Turn<'_> {
             "evidence" if flag(&me, "sees_prices") => "evidence",
             "shipments" => "shipments",
             "account" => "account",
+            "approvals" if flag(&me, "buys") => "approvals",
+            "approval" if flag(&me, "buys") => "approval",
+            "quotes" if flag(&me, "buys") => "quotes",
+            "quote" if flag(&me, "buys") => "quote",
+            "people" if flag(&me, "manages") => "people",
             _ => "goods",
         };
         let skip = rest.parse::<i64>().unwrap_or_default().max(0);
@@ -405,18 +434,29 @@ impl Turn<'_> {
                 Ok(Err((order, news))) => return self.open(&order, &Wish::default(), news),
                 Err(error) => Err(error),
             },
-            "orders" | "shipments" | "invoices" => self.ask(name, &skipping).map(|it| {
-                let found = vec![
-                    ("rows", part(&it, "rows")),
-                    ("more", part(&it, "more")),
-                    ("skip", Json::from(skip)),
-                ];
-                vec![("list", obj(found))]
-            }),
+            "orders" | "shipments" | "invoices" | "approvals" | "quotes" => {
+                self.ask(name, &skipping).map(|it| {
+                    let found = vec![
+                        ("rows", part(&it, "rows")),
+                        ("more", part(&it, "more")),
+                        ("skip", Json::from(skip)),
+                    ];
+                    vec![("list", obj(found))]
+                })
+            }
             "order" => self.order(rest, flag(&me, "sees_prices")),
             "evidence" => self
                 .ask("evidence/one", &obj(vec![("mark", words(rest))]))
                 .map(|it| vec![("evidence", it)]),
+            "approval" => self
+                .ask("approvals/one", &obj(vec![("cart", words(rest))]))
+                .map(|it| vec![("approval", it)]),
+            "quote" => self
+                .ask("quotes/one", &obj(vec![("mark", words(rest))]))
+                .map(|it| vec![("quote", it)]),
+            "people" => self
+                .ask("people", &nothing())
+                .map(|it| vec![("people", it), ("invited", Json::Null)]),
             "account" => {
                 let mut data = vec![("error", words(""))];
                 if flag(&me, "signs") {
@@ -432,7 +472,7 @@ impl Turn<'_> {
             data.push(("notice", words(news)));
         }
         let at = match name {
-            "order" | "evidence" => location.to_string(),
+            "order" | "evidence" | "approval" | "quote" => location.to_string(),
             _ if skip > 0 && name != "goods" => format!("{name}/{skip}"),
             _ => name.to_string(),
         };
@@ -580,19 +620,31 @@ impl Turn<'_> {
         ]))
     }
 
-    /// The answer to an order got lost, and here it is.
+    /// The answer to an order or a question got lost, and here it is.
     fn ordered(&mut self) -> Res<Result<Data, (String, &'static str)>> {
         let told = self.ask("cart/one", &obj(vec![("cart", words(&self.cart))]))?;
-        let mark = told.path("/order/mark").and_then(Json::as_str);
-        let mark = mark.ok_or_else(|| refuse(LOST))?;
+        let mark = |name: &str| told.path(name).and_then(Json::as_str);
+        let (place, same, others) = if let Some(mark) = mark("/order/mark") {
+            (format!("order/{mark}"), SENT_BEFORE, SENT_OTHERS)
+        } else if let Some(mark) = mark("/quote/mark") {
+            (format!("quote/{mark}"), ASKED_BEFORE, ASKED_OTHERS)
+        } else if flag(&told, "waits") {
+            (
+                format!("approval/{}", self.cart),
+                WAITS_BEFORE,
+                WAITS_OTHERS,
+            )
+        } else {
+            return Err(refuse(LOST));
+        };
         self.cart.clear();
         let news = if is_same(&self.basket, rows(&told, "lines")) {
             self.basket.clear();
-            SENT_BEFORE
+            same
         } else {
-            SENT_OTHERS
+            others
         };
-        Ok(Err((format!("order/{mark}"), news)))
+        Ok(Err((place, news)))
     }
 
     /// Madang says only that something isn't there. Asked one by one, it says what.
@@ -615,36 +667,50 @@ impl Turn<'_> {
 
     fn send(&mut self, context: &Json) -> Res<Vec<Json>> {
         let wish = wish(context);
-        let mut body = vec![
-            ("cart", part(context, "cart")),
-            ("version", part(context, "version")),
-            ("total", part(context, "total")),
-            ("reference", words(&wish.reference)),
-        ];
-        if !wish.address.is_empty() {
-            body.push(("address", words(&wish.address)));
-        }
+        let body = cart_of(context, &wish);
         let Ok(told) = self.told("orders/new", &obj(body)) else {
             return Ok(vec![update("/notice", words(NOT_SENT))]);
         };
         let found = Json::parse(&told.body).unwrap_or(Json::Null);
         if let Some(order) = found.get("order") {
             let place = format!("order/{}", said(order, "mark"));
-            self.basket.clear();
-            self.cart.clear();
+            self.empty();
             return self.open(&place, &Wish::default(), SENT);
         }
         if found.get("changed").is_some() {
             return self.open("basket", &wish, CHANGED);
         }
-        let why = why(&told);
+        self.not_sent(&told, &wish)
+    }
+
+    fn not_sent(&mut self, told: &Told, wish: &Wish) -> Res<Vec<Json>> {
+        let why = why(told);
         match told.status {
             // The cart is another by now, so they look at it again.
-            404 | 409 => self.open("basket", &wish, &why),
+            404 | 409 => self.open("basket", wish, &why),
             503 => Ok(vec![update("/notice", words(NOT_SENT))]),
             _ => Ok(vec![update("/notice", words(&why))]),
         }
     }
+
+    fn empty(&mut self) {
+        self.basket.clear();
+        self.cart.clear();
+    }
+}
+
+/// The cart as they have seen it.
+fn cart_of(context: &Json, wish: &Wish) -> Vec<(&'static str, Json)> {
+    let mut body = vec![
+        ("cart", part(context, "cart")),
+        ("version", part(context, "version")),
+        ("total", part(context, "total")),
+        ("reference", words(&wish.reference)),
+    ];
+    if !wish.address.is_empty() {
+        body.push(("address", words(&wish.address)));
+    }
+    body
 }
 
 fn wish(context: &Json) -> Wish {

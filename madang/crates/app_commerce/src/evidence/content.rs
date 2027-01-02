@@ -2,7 +2,7 @@
 //! says what each of them means. Another order or another field is another format, see `FORMAT`.
 
 use super::Kind;
-use crate::order::{ACCEPTED, CHANNEL, MEMBER, SUM};
+use crate::order::{ACCEPTED, APPROVER, CHANNEL, MEMBER, SUM};
 use crate::{channel, key, mark, member};
 use app_account::{entry, tax, term};
 use app_base::{company, partner, pricelist, product, unit};
@@ -137,7 +137,7 @@ fn of_order(tx: &mut Tx, how: Telling, kind: Kind, id: i64) -> Res<Parts> {
     let model = order::MODEL;
     let mut all = match kind {
         Kind::Quote => vec![
-            ("accepted_by", link(tx, how, model, id, MEMBER)?),
+            ("accepted_by", accepted_by(tx, how, id)?),
             ("accepted", moment(tx, model, id, ACCEPTED)?),
             ("seen_total", amount(tx, model, id, SUM)?),
         ],
@@ -290,12 +290,21 @@ fn moment(tx: &mut Tx, model: &str, id: i64, name: &str) -> Res<Json> {
     }
 }
 
+/// Whoever has asked for an order may not be the one who had to say yes to it.
+fn accepted_by(tx: &mut Tx, how: Telling, order: i64) -> Res<Json> {
+    let who = match tx.link(order::MODEL, order, APPROVER)? {
+        Some(_) => APPROVER,
+        None => MEMBER,
+    };
+    link(tx, how, order::MODEL, order, who)
+}
+
 fn link(tx: &mut Tx, how: Telling, model: &str, id: i64, name: &str) -> Res<Json> {
     let Some(to) = tx.link(model, id, name)? else {
         return Ok(Json::Null);
     };
     let target = match name {
-        MEMBER => member::MODEL,
+        MEMBER | APPROVER => member::MODEL,
         CHANNEL => channel::MODEL,
         "commercial_id" | "delivery_partner_id" | "partner_id" => partner::MODEL,
         "pricelist_id" => pricelist::MODEL,

@@ -3,12 +3,14 @@
 use super::{amount, bad, day, denied, own, page, proof, rows, words};
 use crate::member::Me;
 use crate::order::{CHANNEL, MEMBER};
+use crate::quote::{ACCEPTED, STATE};
 use crate::{channel, mark};
 use app_account::entry;
 use app_sale::{line, order};
 use app_stock::transfer;
 use mbase::{Json, Res};
 use mkernel::*;
+use std::collections::BTreeMap;
 
 /// Newest first.
 const NEWEST: &str = "id desc";
@@ -21,12 +23,17 @@ fn elsewhere(me: &Me) -> Domain {
         .and(field(CHANNEL).ne(me.channel))
 }
 
-/// What they have sent, also while we look at it again, and what was an order at some time. A quotation of ours is neither.
+/// What they have sent, also while we look at it again, and what was an order at some time. A quotation of ours is neither,
+/// and what they have only asked about is with the quotations until they say yes.
 pub(super) fn of_orders(me: &Me) -> Domain {
     field("commercial_id")
         .eq(me.customer)
         .and(field("company_id").eq(me.company))
-        .and(field("confirmed_on").is_set().or(field(MEMBER).is_set()))
+        .and(
+            field("confirmed_on").is_set().or(field(MEMBER)
+                .is_set()
+                .and(field(STATE).is_empty().or(field(STATE).eq(ACCEPTED)))),
+        )
         .and(elsewhere(me).negate())
 }
 
@@ -102,34 +109,64 @@ pub(super) fn one_order(tx: &mut Tx, me: &Me, body: &Json) -> Res<Json> {
     let id = own(tx, order::MODEL, &of_orders(me), mark)?;
     let told = order(tx, me, id)?;
     tx.sudo(|tx| {
-        let items = field("order_id").eq(id).and(field("kind").eq("item"));
-        let mut lines = Vec::new();
-        for item in tx.search(line::MODEL, items)? {
-            let mut all = vec![
-                (
-                    "name",
-                    words(&tx.link_label(line::MODEL, item, "product_id")?),
-                ),
-                ("quantity", amount(tx.dec(line::MODEL, item, "quantity")?)),
-                ("unit", words(&tx.link_label(line::MODEL, item, "unit_id")?)),
-                ("delivered", amount(tx.dec(line::MODEL, item, "delivered")?)),
-            ];
-            if me.sees_prices {
-                all.push(("price", amount(tx.dec(line::MODEL, item, "unit_price")?)));
-                all.push(("discount", amount(tx.dec(line::MODEL, item, "discount")?)));
-                all.push(("untaxed", amount(tx.dec(line::MODEL, item, "untaxed")?)));
-            }
-            lines.push(Json::obj(all));
-        }
         Ok(Json::obj(vec![
             ("order", told),
             (
                 "address",
                 words(&tx.text(order::MODEL, id, "delivery_partner_id.address")?),
             ),
-            ("lines", Json::Arr(lines)),
+            ("lines", lines(tx, id, me.sees_prices, None)?),
         ]))
     })
+}
+
+/// The goods of an order, with the marks of those that are in `marks`.
+pub(super) fn lines(
+    tx: &mut Tx,
+    id: i64,
+    sees_prices: bool,
+    marks: Option<&BTreeMap<i64, String>>,
+) -> Res<Json> {
+    let items = field("order_id").eq(id).and(field("kind").eq("item"));
+    let mut lines = Vec::new();
+    for item in tx.search(line::MODEL, items)? {
+        let product = tx.link(line::MODEL, item, "product_id")?;
+        let mut all = vec![
+            (
+                "name",
+                words(&tx.link_label(line::MODEL, item, "product_id")?),
+            ),
+            ("quantity", amount(tx.dec(line::MODEL, item, "quantity")?)),
+            ("unit", words(&tx.link_label(line::MODEL, item, "unit_id")?)),
+            ("delivered", amount(tx.dec(line::MODEL, item, "delivered")?)),
+        ];
+        if let (Some(marks), Some(product)) = (marks, product) {
+            all.push((
+                "mark",
+                words(marks.get(&product).map_or("", |it| it.as_str())),
+            ));
+        }
+        if sees_prices {
+            all.push(("price", amount(tx.dec(line::MODEL, item, "unit_price")?)));
+            all.push(("discount", amount(tx.dec(line::MODEL, item, "discount")?)));
+            all.push(("untaxed", amount(tx.dec(line::MODEL, item, "untaxed")?)));
+        }
+        lines.push(Json::obj(all));
+    }
+    Ok(Json::Arr(lines))
+}
+
+/// What an order comes to.
+pub(super) fn sums(tx: &mut Tx, id: i64) -> Res<Vec<(&'static str, Json)>> {
+    Ok(vec![
+        ("untaxed", amount(tx.dec(order::MODEL, id, "untaxed")?)),
+        ("tax", amount(tx.dec(order::MODEL, id, "tax")?)),
+        ("total", amount(tx.dec(order::MODEL, id, "total")?)),
+        (
+            "currency",
+            words(&tx.link_label(order::MODEL, id, "currency_id")?),
+        ),
+    ])
 }
 
 pub(super) fn shipments(tx: &mut Tx, me: &Me, body: &Json) -> Res<Json> {

@@ -20,17 +20,11 @@ struct Proof {
 
 fn proof() -> Res<Proof> {
     let mut shop = Shop::new()?;
-    let (watch, keeper) = shop.work(|tx| {
-        let managers = group(tx, app_crm::MANAGER)?;
-        let boss = tx.create(
-            "res.users",
-            vals! { "name" => "팀장", "login" => "boss", "group_ids" => vec![managers] },
-        )?;
-        let watch = tx.create(watch::MODEL, vals! { "person_id" => boss })?;
-        tx.run_action(watch::MODEL, "start", &[watch], &Vals::new())?;
+    let watch = keep_evidence(&mut shop)?;
+    let keeper = shop.work(|tx| {
         let task = tx.find("ir.task", field("name").eq("serve/evidence"))?;
         let vals = vals! { "name" => "증거", "task_ids" => vec![task.unwrap()] };
-        Ok((watch, tx.create("ir.connection", vals)?))
+        tx.create("ir.connection", vals)
     })?;
     let bolt = shop.bolt;
     shop.work(|tx| give(tx, bolt, "500"))?;

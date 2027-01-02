@@ -14,14 +14,20 @@ pub(super) const SERVE: &str = "sale.serve";
 const LATE: &str = "유효 기한이 지난 견적입니다. 고객과 다시 확인했으면 그대로 확정하십시오.";
 const WIN: &str = "이 견적은 진행 중인 기회에서 나왔습니다.";
 
-/// The question before an order is confirmed, if there is something to ask.
-pub(super) fn confirming(is_late: bool, has_chance: bool) -> Option<&'static str> {
-    match (is_late, has_chance) {
-        (true, true) => Some("sale.confirm_late_win"),
-        (true, false) => Some("sale.confirm_late"),
-        (false, true) => Some("sale.confirm_win"),
-        (false, false) => None,
+const OVER: &str = "확정하면 이 고객의 여신 한도를 넘습니다. 그래도 팔기로 했으면 확정하십시오.";
+
+/// The question before an order is confirmed, if there is something to ask. There is a dialog for each answer.
+pub(super) fn confirming(is_over: bool, is_late: bool, has_chance: bool) -> Option<String> {
+    if !(is_over || is_late || has_chance) {
+        return None;
     }
+    let mut name = "sale.confirm".to_string();
+    for (is_so, end) in [(is_over, "_over"), (is_late, "_late"), (has_chance, "_win")] {
+        if is_so {
+            name.push_str(end);
+        }
+    }
+    Some(name)
 }
 
 pub(super) fn screens(s: &mut Screens) {
@@ -44,24 +50,30 @@ pub(super) fn screens(s: &mut Screens) {
         Param::check("win", "기회를 수주로 바꾸기")
             .help("예상 매출도 이 주문의 공급가액으로 바꿉니다.")
     };
-    let dialog = |name: &str| DialogView::new(name, "주문을 확정합니다", MODEL);
-    s.dialog(
-        dialog("sale.confirm_win")
-            .note(WIN)
-            .param(win())
-            .run("confirm", "확정"),
-    );
-    s.dialog(
-        dialog("sale.confirm_late")
-            .note(LATE)
-            .run("confirm", "그대로 확정"),
-    );
-    s.dialog(
-        dialog("sale.confirm_late_win")
-            .note(&format!("{LATE} {WIN}"))
-            .param(win())
-            .run("confirm", "그대로 확정"),
-    );
+    for (is_over, is_late, has_chance) in [
+        (false, false, true),
+        (false, true, false),
+        (false, true, true),
+        (true, false, false),
+        (true, false, true),
+        (true, true, false),
+        (true, true, true),
+    ] {
+        let name = confirming(is_over, is_late, has_chance).unwrap_or_default();
+        let says = [(is_over, OVER), (is_late, LATE), (has_chance, WIN)];
+        let says = says.iter().filter(|(is_so, _)| *is_so).map(|(_, it)| *it);
+        let mut dialog = DialogView::new(&name, "주문을 확정합니다", MODEL)
+            .note(&says.collect::<Vec<&str>>().join(" "));
+        if has_chance {
+            dialog = dialog.param(win());
+        }
+        let label = if is_over || is_late {
+            "그대로 확정"
+        } else {
+            "확정"
+        };
+        s.dialog(dialog.run("confirm", label));
+    }
     let table = |title: &str, count: &str| {
         Param::table(
             "lines",

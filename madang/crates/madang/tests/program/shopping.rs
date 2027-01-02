@@ -628,3 +628,72 @@ fn no_model_is_open_to_a_customer() -> Res<()> {
     );
     Ok(())
 }
+
+/// Two who may say yes press at once, each often, while the one who has asked tries to order it alone.
+#[test]
+fn a_yes_from_all_sides_at_once_makes_one_order() -> Res<()> {
+    let market = market()?;
+    let [buyer, other] = market.members;
+    let seat = market.channels[0];
+    let third = market.app.run(&Ctx::system(), |tx| {
+        tx.set(member::MODEL, buyer, member::ALONE, member::NEVER)?;
+        let company = tx.link(member::MODEL, buyer, "partner_id.commercial_id")?;
+        let mut all = Vec::new();
+        for name in ["one", "two"] {
+            let vals = vals! { "name" => name, "type" => "contact", "parent_id" => company };
+            let person = tx.create(partner::MODEL, vals)?;
+            let vals = vals! {
+                "partner_id" => person, "channel_ids" => vec![seat], "role" => member::APPROVER,
+                "email" => format!("{name}@example.com"),
+            };
+            all.push(tx.create(member::MODEL, vals)?);
+        }
+        Ok(all)
+    })?;
+    let token = market.join(0)?;
+    let mut market = market;
+    let mut tokens = Vec::new();
+    for id in third {
+        market.members = [id, other];
+        tokens.push(market.join(0)?);
+    }
+    let (cart, total) = market.cart(&token, 12)?;
+    let body = format!(r#"{{"cart":"{cart}","version":1,"total":"{total}"}}"#);
+    assert_eq!(market.call(&token, "orders/new", &body).0, 409);
+    assert_eq!(market.call(&token, "approvals/ask", &body).0, 200);
+    let count = |market: &Market| {
+        market.app.run(&Ctx::system(), |tx| {
+            tx.count(order::MODEL, field(app_commerce::order::MEMBER).eq(buyer))
+        })
+    };
+    assert_eq!(count(&market)?, 0);
+    let market = Arc::new(market);
+    let marks = Arc::new(Mutex::new(Vec::new()));
+    let mut running = Vec::new();
+    for no in 0..8 {
+        let (market, marks, body) = (Arc::clone(&market), Arc::clone(&marks), body.clone());
+        let (path, token) = if no % 4 == 3 {
+            ("orders/new", token.clone())
+        } else {
+            ("approvals/accept", tokens[no % 2].clone())
+        };
+        running.push(spawn_named("customer", 4 * 1024 * 1024, move || {
+            for _ in 0..10 {
+                let (status, told) = market.call(&token, path, &body);
+                // Before the yes the one who has asked only hears that it waits.
+                assert!(status == 200 || (path == "orders/new" && status == 409));
+                if let Some(mark) = told.path("/order/mark") {
+                    lock(&marks).push(mark.to_string());
+                }
+            }
+        })?);
+    }
+    for one in running {
+        assert!(one.join().is_ok());
+    }
+    let mut marks = lock(&marks).clone();
+    assert!(marks.len() >= 60);
+    marks.dedup();
+    assert_eq!((marks.len(), count(&market)?), (1, 1));
+    Ok(())
+}

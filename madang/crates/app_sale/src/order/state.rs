@@ -3,7 +3,7 @@
 
 use super::guard;
 use super::{CONFIRMED, MODEL, items};
-use crate::{billing, delivery, line, refuse};
+use crate::{billing, credit, delivery, line, refuse};
 use app_base::partner;
 use mbase::{Date, Error, Res};
 use mcalc::ledger::{self, Document, State};
@@ -16,7 +16,7 @@ pub fn send(tx: &mut Tx, order: i64) -> Res<()> {
 }
 
 /// Makes an order of a quotation: its prices are fixed and its goods are planned for delivery. Without questions, also
-/// if the quotation has expired. The chance that it came from stays as it is, see `app_crm::lead::win`.
+/// if the quotation has expired or the customer owes too much. The chance that it came from stays as it is, see `app_crm::lead::win`.
 pub fn confirm(tx: &mut Tx, order: i64) -> Res<()> {
     let today = tx.today();
     confirm_on(tx, order, today)
@@ -26,6 +26,7 @@ pub fn confirm(tx: &mut Tx, order: i64) -> Res<()> {
 pub(crate) fn confirm_on(tx: &mut Tx, order: i64, date: Date) -> Res<()> {
     tx.together(|tx| {
         check(tx, order)?;
+        let is_over = credit::would_exceed(tx, order)?;
         go(
             tx,
             order,
@@ -35,6 +36,9 @@ pub(crate) fn confirm_on(tx: &mut Tx, order: i64, date: Date) -> Res<()> {
         tx.sudo(|tx| tx.set(MODEL, order, "agreed_on", date))?;
         for id in items(tx, order)? {
             line::fix_price(tx, id)?;
+        }
+        if is_over {
+            credit::note(tx, order)?;
         }
         tx.sudo(|tx| {
             if let Some(customer) = tx.link(MODEL, order, "commercial_id")?

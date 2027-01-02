@@ -4,6 +4,7 @@
 pub mod billing;
 pub mod check;
 mod company;
+pub mod credit;
 mod delivery;
 pub mod demo;
 pub mod deposit;
@@ -35,6 +36,7 @@ pub fn register(b: &mut Builder) -> Res<()> {
     billing::register(b)?;
     lead::register(b)?;
     partner::register(b)?;
+    credit::register(b)?;
     b.seed(seed);
     Ok(())
 }
@@ -52,6 +54,7 @@ pub fn screens(s: &mut Screens) {
     report::screens(s);
     product::screens(s);
     partner::screens(s);
+    credit::screens(s);
     lead::screens(s);
     delivery::screens(s);
     billing::screens(s);

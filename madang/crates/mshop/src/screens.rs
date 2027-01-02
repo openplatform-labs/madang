@@ -6,21 +6,26 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
-pub const NAMES: [&str; 10] = [
+pub const NAMES: [&str; 15] = [
     "login",
     "join",
     "goods",
     "basket",
     "orders",
     "order",
+    "approvals",
+    "approval",
+    "quotes",
+    "quote",
     "evidence",
     "shipments",
     "invoices",
     "account",
+    "people",
 ];
 
 /// What a part may send.
-pub const EVENTS: [&str; 12] = [
+pub const EVENTS: [&str; 25] = [
     "auth.login",
     "auth.join",
     "auth.password",
@@ -28,6 +33,19 @@ pub const EVENTS: [&str; 12] = [
     "list.query",
     "form.change",
     "order.send",
+    "order.ask",
+    "order.quote",
+    "order.again",
+    "approval.accept",
+    "approval.return",
+    "approval.back",
+    "quote.accept",
+    "quote.ask",
+    "quote.say",
+    "quote.decline",
+    "people.save",
+    "people.invite",
+    "people.rule",
     "shipment.receive",
     "evidence.sign",
     "key.add",

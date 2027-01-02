@@ -2,6 +2,6 @@
   {"id": "root", "component": "Column", "children": ["top", "news", "order", "proofs"]},
   {"id": "top", "component": "Top", "me": {"@path": "/me"}, "basket": {"@path": "/basket"}, "location": {"@path": "/location"}, "onLeave": {"event": {"name": "auth.logout", "context": {}}}},
   {"id": "news", "component": "Notice", "text": {"@path": "/notice"}},
-  {"id": "order", "component": "Order", "it": {"@path": "/order"}},
+  {"id": "order", "component": "Order", "it": {"@path": "/order"}, "me": {"@path": "/me"}, "onAgain": {"event": {"name": "order.again", "context": {}}}},
   {"id": "proofs", "component": "Proofs", "list": {"@path": "/evidence"}, "order": {"@path": "/order"}}
 ]}

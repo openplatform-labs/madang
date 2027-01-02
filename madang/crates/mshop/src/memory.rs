@@ -138,6 +138,16 @@ impl Memory {
         lock(&self.all).bytes
     }
 
+    /// So that this is asked again.
+    pub fn forget_one(&self, session: &str, question: &str) {
+        let mut guard = lock(&self.all);
+        let all = &mut *guard;
+        let own = all.sessions.get_mut(session);
+        if let Some(kept) = own.and_then(|own| own.answers.remove(question)) {
+            all.bytes = all.bytes.saturating_sub(size(question, &kept.body));
+        }
+    }
+
     pub fn forget(&self, session: &str) {
         lock(&self.all).drop_session(session);
     }

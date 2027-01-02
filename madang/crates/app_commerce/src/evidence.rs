@@ -182,6 +182,11 @@ fn keep(tx: &mut Tx, ids: &[i64]) -> Res<()> {
     Ok(())
 }
 
+/// Changes with everything that somebody would say yes to.
+pub(crate) fn print_of_quote(tx: &mut Tx, order: i64) -> Res<String> {
+    content::print(tx, Kind::Quote, order)
+}
+
 pub(super) fn utc(at: DateTime) -> Res<String> {
     Ok(format!("{}Z", at.iso_in(Zone::from_minutes(0)?)))
 }

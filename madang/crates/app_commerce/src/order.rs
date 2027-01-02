@@ -4,7 +4,7 @@ use crate::member::{self, Me};
 use crate::{channel, refuse};
 use app_base::partner;
 use app_crm::sellers;
-use app_sale::order;
+use app_sale::{line, order};
 use mbase::{Dec, Res};
 use mkernel::*;
 
@@ -14,6 +14,8 @@ pub const CHANNEL: &str = "channel_id";
 const SEALED: &str = "channel_sealed_id";
 /// Who has sent it.
 pub const MEMBER: &str = "member_id";
+/// Who has said yes to it at their company, if that was somebody else.
+pub const APPROVER: &str = "approver_id";
 pub const ACCEPTED: &str = "accepted_at";
 /// What it came to then.
 pub const SUM: &str = "accepted_total";
@@ -23,6 +25,10 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
         .field(
             MEMBER,
             many2one("주문한 고객", member::MODEL).readonly().no_copy(),
+        )
+        .field(
+            APPROVER,
+            many2one("승인한 고객", member::MODEL).readonly().no_copy(),
         )
         .field(ACCEPTED, datetime("고객이 보낸 때").readonly().no_copy())
         .field(SUM, decimal("고객이 본 합계").readonly().no_copy())
@@ -88,7 +94,7 @@ pub(crate) struct Wish {
 
 /// The order that these goods would be, and what it comes to.
 pub(crate) fn make(tx: &mut Tx, me: &Me, goods: &[(i64, Dec)], wish: &Wish) -> Res<(i64, Dec)> {
-    let line = |(product, quantity): &(i64, Dec)| {
+    let one = |(product, quantity): &(i64, Dec)| {
         Cmd::Create(vals! { "product_id" => *product, "quantity" => *quantity })
     };
     let mut vals = vals! {
@@ -100,7 +106,7 @@ pub(crate) fn make(tx: &mut Tx, me: &Me, goods: &[(i64, Dec)], wish: &Wish) -> R
         MEMBER => me.id,
         CHANNEL => me.channel,
         "warehouse_id" => channel::warehouse(tx, me.channel, me.company)?,
-        "line_ids" => goods.iter().map(line).collect::<Vec<Cmd>>(),
+        "line_ids" => goods.iter().map(one).collect::<Vec<Cmd>>(),
     };
     if let Some(list) = channel::prices(tx, me.channel, me.partner)? {
         vals.put("pricelist_id", list);
@@ -111,6 +117,16 @@ pub(crate) fn make(tx: &mut Tx, me: &Me, goods: &[(i64, Dec)], wish: &Wish) -> R
     let made = tx.create(order::MODEL, vals)?;
     let total = tx.dec(order::MODEL, made, "total")?;
     Ok((made, total))
+}
+
+/// A price of nothing is one that somebody has forgotten.
+pub(crate) fn has_prices(tx: &mut Tx, id: i64) -> Res<bool> {
+    let free = field("order_id")
+        .eq(id)
+        .and(field("kind").eq("item"))
+        .and(field("unit_price").le(Dec::ZERO));
+    let total = tx.dec(order::MODEL, id, "total")?;
+    Ok(total > Dec::ZERO && tx.count(line::MODEL, free)? == 0)
 }
 
 /// Who of us looks after this customer, if it is still somebody who sells.

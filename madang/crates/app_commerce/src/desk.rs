@@ -2,20 +2,25 @@
 //! `own` has said that the record is theirs, and has only what is written out here. What is another's, what is hidden and
 //! what isn't there all sound the same.
 
+mod approvals;
 mod goods;
 mod ordering;
 mod papers;
+mod people;
 mod proof;
+mod quotes;
 
 use crate::evidence::watch;
 use crate::mark;
-use crate::member::{Me, me};
+use crate::member::{self, Me, me};
 use app_base::partner;
 use mbase::{Dec, Error, Json, Res};
 use mkernel::*;
 
 /// How many things one call may ask for.
 pub const MOST: usize = 50;
+/// Letters of what somebody says.
+const LONGEST: usize = 1000;
 
 /// `body` is what came with the call, in this channel. The transaction has to be of the customer, see `member::entrance`.
 pub fn answer(tx: &mut Tx, channel: i64, path: &str, body: &Json) -> Res<Json> {
@@ -31,6 +36,23 @@ pub fn answer(tx: &mut Tx, channel: i64, path: &str, body: &Json) -> Res<Json> {
         "orders/new" => ordering::place(tx, &me, body),
         "orders" => papers::orders(tx, &me, body),
         "orders/one" => papers::one_order(tx, &me, body),
+        "orders/again" => ordering::again(tx, &me, body),
+        "approvals" => approvals::all(tx, &me, body),
+        "approvals/one" => approvals::one(tx, &me, body),
+        "approvals/ask" => approvals::ask(tx, &me, body),
+        "approvals/accept" => approvals::accept(tx, &me, body),
+        "approvals/return" => approvals::send_back(tx, &me, body),
+        "approvals/withdraw" => approvals::take_back(tx, &me, body),
+        "quotes" => quotes::all(tx, &me, body),
+        "quotes/one" => quotes::one(tx, &me, body),
+        "quotes/ask" => quotes::ask(tx, &me, body),
+        "quotes/accept" => quotes::accept(tx, &me, body),
+        "quotes/say" => quotes::say(tx, &me, body),
+        "quotes/decline" => quotes::decline(tx, &me, body),
+        "people" => people::all(tx, &me),
+        "people/save" => people::save(tx, &me, body),
+        "people/invite" => people::invite(tx, &me, body),
+        "people/rule" => people::rule(tx, &me, body),
         "shipments" => papers::shipments(tx, &me, body),
         "invoices" => papers::invoices(tx, &me, body),
         "shipments/receive" => proof::receive(tx, &me, body),
@@ -83,6 +105,36 @@ fn day(tx: &mut Tx, model: &str, id: i64, name: &str) -> Res<Json> {
     })
 }
 
+fn moment(tx: &mut Tx, model: &str, id: i64, name: &str) -> Res<Json> {
+    Ok(match tx.datetime(model, id, name)? {
+        Some(at) => words(&at.korean_in(tx.zone())),
+        None => Json::Null,
+    })
+}
+
+fn mark_of(tx: &mut Tx, model: &str, id: Option<i64>) -> Res<String> {
+    match id {
+        Some(id) => mark::of(tx, model, id),
+        None => Ok(String::new()),
+    }
+}
+
+/// Who wants an order, and who says that it shall be one.
+struct Spot<'a> {
+    asker: &'a Me,
+    by: &'a Me,
+}
+
+/// What somebody has typed for others to read.
+fn said(body: &Json, name: &str) -> Res<String> {
+    let text = maybe(body, name)?.unwrap_or("").trim();
+    let is_odd = |it: char| it.is_control() && it != '\n';
+    if text.chars().count() > LONGEST || text.contains(is_odd) {
+        return Err(bad(name));
+    }
+    Ok(text.to_string())
+}
+
 /// A part that may be left out, but not be something else.
 fn maybe<'a>(body: &'a Json, name: &str) -> Res<Option<&'a str>> {
     match body.get(name) {
@@ -117,7 +169,10 @@ fn rows(rows: Vec<Json>, has_more: bool) -> Json {
 }
 
 fn myself(tx: &mut Tx, me: &Me) -> Res<Json> {
+    let quotes = quotes::are_taken(tx, me)?;
     tx.sudo(|tx| {
+        let waiting = approvals::count(tx, me)?;
+        let asks = me.buys && tx.text(member::MODEL, me.id, member::ALONE)? != member::ANY;
         let signs = me.buys && me.sees_prices && watch::is_on(tx, me.company)?;
         Ok(Json::obj(vec![
             ("name", words(&tx.text(partner::MODEL, me.partner, "name")?)),
@@ -127,7 +182,12 @@ fn myself(tx: &mut Tx, me: &Me) -> Res<Json> {
             ),
             ("seller", words(&tx.label("res.company", me.company)?)),
             ("buys", Json::from(me.buys)),
+            ("approves", Json::from(me.approves)),
+            ("manages", Json::from(me.manages)),
             ("sees_prices", Json::from(me.sees_prices)),
+            ("quotes", Json::from(quotes)),
+            ("waiting", Json::from(waiting)),
+            ("asks", Json::from(asks)),
             ("signs", Json::from(signs)),
         ]))
     })

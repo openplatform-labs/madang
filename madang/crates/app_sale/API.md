@@ -121,6 +121,18 @@ use app_sale::{MODULE, billing, check, demo, deposit, line, order};
 | `account.move` | `sale_order_ids`, `sale_order_id`(하나일 때만). 둘 다 계산 |
 | `account.settings` | `deposit_account_id` 선수금 계정. 없으면 매출 계정에 적는다 |
 
+## 여신 한도 `credit`
+
+거래처의 `has_credit_limit`, `credit_limit`(회사 통화), `credit_used`(계산. 영업과 회계의 관리자만 본다), 주문의 `is_over_credit`(계산).
+
+| 함수 | 뜻 |
+|---|---|
+| `credit::used(고객, 회사) -> Res<Dec>` | 받지 못한 돈 + 확정했지만 아직 청구하지 않은 주문 + 초안 송장 |
+| `credit::total(주문) -> Res<Dec>` | 그 주문의 합계를 회사 통화로 |
+| `credit::would_exceed(주문) -> Res<bool>` | 확정하면 한도를 넘는가. 한도가 없으면 거짓, 환율이 없으면 참 |
+
+막지 않는다. 화면에서 확정하면 먼저 묻고, 어떻게 확정하든 넘었으면 이력에 남는다. 저절로 확정하는 코드는 `would_exceed`를 먼저 본다.
+
 ## 선급금 `deposit::MODEL` = `sale.deposit`
 
 `order_id`, `name`, `date`, `tax_ids`, `total`(세금 포함), `charged`, `deducted`, `open`, `state`(`open` `used` `void`), `item_ids`.

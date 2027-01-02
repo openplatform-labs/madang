@@ -11,7 +11,7 @@ use std::net::IpAddr;
 const DAY_SECS: i64 = 86_400;
 
 /// Everything that goes through, and for how long an answer stays true.
-const OPEN: [(&str, i64); 19] = [
+const OPEN: [(&str, i64); 36] = [
     ("me", 60_000),
     ("products", 60_000),
     ("prices", 60_000),
@@ -22,6 +22,23 @@ const OPEN: [(&str, i64); 19] = [
     ("orders/new", 0),
     ("orders", 0),
     ("orders/one", 0),
+    ("orders/again", 0),
+    ("approvals", 0),
+    ("approvals/one", 0),
+    ("approvals/ask", 0),
+    ("approvals/accept", 0),
+    ("approvals/return", 0),
+    ("approvals/withdraw", 0),
+    ("quotes", 0),
+    ("quotes/one", 0),
+    ("quotes/ask", 0),
+    ("quotes/accept", 0),
+    ("quotes/say", 0),
+    ("quotes/decline", 0),
+    ("people", 0),
+    ("people/save", 0),
+    ("people/invite", 0),
+    ("people/rule", 0),
     ("shipments", 0),
     ("invoices", 0),
     ("shipments/receive", 0),
@@ -82,6 +99,11 @@ impl Door {
             }
         }
         told
+    }
+
+    /// Who they are may have changed by what they have just done: how much waits for them.
+    pub fn look_again(&self, token: &str) {
+        self.memory.forget_one(&session(token), "me {}");
     }
 
     /// The goods that they have seen before, for when nobody can look them up.

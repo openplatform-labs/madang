@@ -2,7 +2,7 @@
 
 use super::{CANCELLED, CONFIRMED, DRAFT, MODEL, QUOTATION, dialogs, state};
 use crate::billing::{self, Bill, Deposits};
-use crate::{delivery, line, one, refuse};
+use crate::{credit, delivery, line, one, refuse};
 use app_account::entry;
 use app_base::currency;
 use app_crm::{MANAGER, lead};
@@ -81,7 +81,7 @@ fn send(tx: &mut Tx, ids: &[i64], _: &Vals) -> Res<Outcome> {
     Ok(Outcome::Notice("보낸 견적으로 표시했습니다.".to_string()))
 }
 
-/// Asks first if the quotation has expired, and whether its chance is won with it.
+/// Asks first if the quotation has expired or the customer would owe too much, and whether its chance is won with it.
 fn confirm(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
     let id = one(ids)?;
     state::check(tx, id)?;
@@ -89,10 +89,11 @@ fn confirm(tx: &mut Tx, ids: &[i64], args: &Vals) -> Res<Outcome> {
     let until = tx.date(MODEL, id, "valid_until")?;
     let is_late = until.is_some_and(|until| until < tx.today());
     if !args.flag("asked")
-        && let Some(name) = dialogs::confirming(is_late, chance.is_some())
+        && let Some(name) =
+            dialogs::confirming(credit::would_exceed(tx, id)?, is_late, chance.is_some())
     {
         return Ok(Outcome::Dialog {
-            name: name.to_string(),
+            name,
             args: vals! { "asked" => true, "win" => true },
         });
     }

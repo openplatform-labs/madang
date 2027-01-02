@@ -1,5 +1,5 @@
 use app_base::{partner, pricelist, product};
-use app_commerce::{channel, desk, mark, member};
+use app_commerce::{channel, desk, evidence, mark, member};
 use app_stock::plan::{Plan, Want, create};
 use app_stock::{complete, transfer};
 use mbase::{Clock, DateTime, Dec, Error, Json, Res};
@@ -254,4 +254,19 @@ pub fn give_at(tx: &mut Tx, warehouse: i64, product: i64, quantity: &str) -> Res
     let made = create(tx, &plan)?.unwrap();
     let today = tx.today();
     complete::complete(tx, made, today)
+}
+
+/// From now on what two companies agree on leaves evidence. Gives the watch of the company.
+#[cfg(test)]
+pub fn keep_evidence(shop: &mut Shop) -> Res<i64> {
+    shop.work(|tx| {
+        let managers = group(tx, app_crm::MANAGER)?;
+        let boss = tx.create(
+            "res.users",
+            vals! { "name" => "팀장", "login" => "boss", "group_ids" => vec![managers] },
+        )?;
+        let watch = tx.create(evidence::watch::MODEL, vals! { "person_id" => boss })?;
+        tx.run_action(evidence::watch::MODEL, "start", &[watch], &Vals::new())?;
+        Ok(watch)
+    })
 }
