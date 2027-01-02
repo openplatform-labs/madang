@@ -116,7 +116,7 @@ cargo build --release -p madang && node web/test/e2e-flow.mjs   # 문의에서 �
 | [connectors/chat/README.md](connectors/chat/README.md), [connectors/ai/README.md](connectors/ai/README.md) | 새 소식을 Slack의 1:1 대화로 알리는 프로그램과, 부탁받은 초안을 Claude에 물어 오는 프로그램. 둘 다 Python 3.11 이상 |
 | [docs/PROJECTS.md](docs/PROJECTS.md) | 수주한 프로젝트가 예산, 발주, 기성, 손익을 이끄는 설계. 예산 통제, 기성 청구, 진척과 일정, 예상 손익까지 만들었다 |
 | [docs/SEGMENTS.md](docs/SEGMENTS.md) | 장부의 줄에 부문을 더해 사업부마다의 손익을 보는 설계. 부문을 저절로 적고, 부문별 손익계산서로 보고, 빠진 줄을 찾거나 막고, 책임자에게 자기 부문만 보인다. 공통비 나누기와 부문의 예산은 아직 없다 |
-| [docs/COMMERCE.md](docs/COMMERCE.md) | 고객사가 직접 들어와 주문하는 B2B 커머스의 설계. 별도 포트의 고객 사이트, 대외 API, 바뀌지 않았음을 보이는 거래 증거와 이더리움 등록. **설계만 있고 아직 만들지 않았다** |
+| [docs/COMMERCE.md](docs/COMMERCE.md) | 고객사가 직접 들어와 주문하는 B2B 커머스의 설계. 별도 포트의 고객 사이트, 대외 API, 바뀌지 않았음을 보이는 거래 증거와 이더리움 등록. **사본에서 시험했고 제품에는 아직 없다** |
 | [docs/POSTGRES.md](docs/POSTGRES.md) | PostgreSQL을 주 저장소로 쓰는 설계. 왜 이렇게 만들었고 무엇을 확인했는지 |
 | [docs/POSTGRES_OPERATION.md](docs/POSTGRES_OPERATION.md) | 장부를 PostgreSQL에 두고 운영하는 안내서: 시작, 옮기기, 백업, 이어받기, SQL로 읽기 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/MODULES.md](docs/MODULES.md) | 설계와 업무 모듈의 약속 |
