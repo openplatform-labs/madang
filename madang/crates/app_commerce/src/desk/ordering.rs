@@ -54,9 +54,13 @@ pub(super) fn one_cart(tx: &mut Tx, me: &Me, body: &Json) -> Res<Json> {
     if let Some(made) = tx.sudo(|tx| tx.link(carts::MODEL, id, "order_id"))?
         && let Json::Obj(fields) = &mut told
     {
-        let is_quote = is_asked_about(tx, made)?;
-        let name = if is_quote { "quote" } else { "order" };
-        fields.push((name.to_string(), papers::order(tx, me, made)?));
+        // A question tells no price before it is answered.
+        let (name, found) = if is_asked_about(tx, made)? {
+            ("quote", super::quotes::row(tx, me, made)?)
+        } else {
+            ("order", papers::order(tx, me, made)?)
+        };
+        fields.push((name.to_string(), found));
     }
     Ok(told)
 }
@@ -99,8 +103,10 @@ pub(super) fn lines(tx: &mut Tx, goods: &[(i64, Dec)]) -> Res<Json> {
 
 /// Whether what a cart has become is a question, and no order yet.
 fn is_asked_about(tx: &mut Tx, order: i64) -> Res<bool> {
-    let quote = tx.sudo(|tx| tx.text(order::MODEL, order, quote::STATE))?;
-    Ok(!quote.is_empty() && quote != quote::ACCEPTED)
+    tx.sudo(|tx| {
+        let is_quote = !tx.text(order::MODEL, order, quote::STATE)?.is_empty();
+        Ok(is_quote && quote::standing(tx, order)? != quote::Standing::Accepted)
+    })
 }
 
 /// The goods of the cart, if all of them may still be bought.

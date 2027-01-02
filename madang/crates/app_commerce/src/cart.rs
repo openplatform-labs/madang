@@ -143,8 +143,13 @@ pub(crate) fn ask(tx: &mut Tx, me: &member::Me, cart: i64, asked: &Asked) -> Res
             "승인을 기다리는 것이 한 사람에 {MOST_ASKED}건까지입니다."
         )));
     }
+    // Whoever decides says yes to one version. Asked again, it may go to another place or for another reason.
+    let mut version = tx.int(MODEL, cart, "version")?;
+    if tx.datetime(MODEL, cart, "asked_at")?.is_some() {
+        version = version.saturating_add(1);
+    }
     let vals = vals! {
-        STATE => ASKED, "asked_at" => tx.now(), "asked_total" => asked.total,
+        "version" => version, STATE => ASKED, "asked_at" => tx.now(), "asked_total" => asked.total,
         "reference" => asked.reference, "address_id" => asked.address, "words" => asked.words,
         "decider_id" => Value::Null, "answer" => "",
     };

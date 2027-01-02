@@ -71,7 +71,7 @@ pub(super) fn ask(tx: &mut Tx, me: &Me, body: &Json) -> Res<Json> {
     one_of(tx, me, made)
 }
 
-fn row(tx: &mut Tx, me: &Me, id: i64) -> Res<Json> {
+pub(super) fn row(tx: &mut Tx, me: &Me, id: i64) -> Res<Json> {
     let mark = mark::of(tx, order::MODEL, id)?;
     tx.sudo(|tx| {
         let standing = quote::standing(tx, id)?;
@@ -214,6 +214,7 @@ pub(super) fn agree(tx: &mut Tx, me: &Me, id: i64, seal: &str) -> Res<Result<(),
         APPROVER => (!asked_by_me).then_some(me.id),
     };
     tx.write(order::MODEL, &[id], vals)?;
+    quote::close(tx, id)?;
     proof::placed(tx, me, id)?;
     ordering::confirm_if_it_may(tx, me.channel, id)?;
     Ok(Ok(()))
@@ -276,7 +277,7 @@ fn talk(tx: &mut Tx, me: &Me, body: &Json, is_no: bool) -> Res<Json> {
             tx.set(order::MODEL, id, STATE, quote::DECLINED)?;
             return order::cancel(tx, id).map_err(ordering::inner);
         }
-        tx.set(order::MODEL, id, STATE, quote::ASKED)
+        quote::reopen(tx, id)
     })?;
     one_of(tx, me, id)
 }

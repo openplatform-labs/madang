@@ -319,6 +319,34 @@ fn what_was_sent_back_or_taken_back_is_a_cart_again() -> Res<()> {
     team.shop.end()
 }
 
+/// Whoever decides has one page open while the cart is taken back and asked about again with another reference.
+#[test]
+fn a_yes_is_to_what_was_shown() -> Res<()> {
+    for by_return in [false, true] {
+        let mut team = team()?;
+        let (buyer, approver) = (team.buyer.clone(), team.approver.clone());
+        let (cart, total) = team.asked(120)?;
+        let of = format!(r#"{{"cart":"{cart}"}}"#);
+        let shown = team.shop.ask(&approver, "approvals/one", &of)?;
+        let seen = placing(&cart, shown.int("version")?, &total);
+        if by_return {
+            team.shop.ask(&approver, "approvals/return", &of)?;
+        }
+        team.shop.ask(&buyer, "approvals/withdraw", &of)?;
+        let other = seen.replacen('{', r#"{"words":"다른 까닭","#, 1);
+        team.shop.ask(&buyer, "approvals/ask", &other)?;
+        let no = said(&team.shop.ask(&approver, "approvals/accept", &seen));
+        assert!(no.starts_with("409"), "{no}");
+        assert_eq!(all_orders(&mut team.shop)?, 0);
+        let shown = team.shop.ask(&approver, "approvals/one", &of)?;
+        let seen = placing(&cart, shown.int("version")?, &total);
+        let made = team.shop.ask(&approver, "approvals/accept", &seen)?;
+        assert!(made.get("order").is_some());
+        team.shop.end()?;
+    }
+    Ok(())
+}
+
 #[test]
 fn a_cart_that_waits_is_not_pushed_out() -> Res<()> {
     let mut team = team()?;

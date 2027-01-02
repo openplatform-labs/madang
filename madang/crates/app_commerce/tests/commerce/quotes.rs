@@ -125,6 +125,79 @@ fn what_changes_after_the_answer_has_to_be_answered_again() -> Res<()> {
 }
 
 #[test]
+fn what_changes_after_their_yes_needs_another() -> Res<()> {
+    for change in ["price", "quantity"] {
+        let mut shop = Shop::new()?;
+        let (gap, seller) = (shop.gap.clone(), shop.seller);
+        keep_evidence(&mut shop)?;
+        let (mark, id) = asked(&mut shop, &gap, 120)?;
+        answer(&mut shop, id, "700", "")?;
+        let seal = one(&mut shop, &gap, &mark)?.str("seal")?.to_string();
+        shop.ask(&gap, "quotes/accept", &yes(&mark, &seal))?;
+        // As long as nothing has changed there is nothing to answer, and the yes stays.
+        assert!(said(&answer(&mut shop, id, "700", "").map(|()| Json::Null)).starts_with("422"));
+        let confirm = |shop: &mut Shop| {
+            shop.db
+                .run(&Ctx::user(seller), |tx| order::confirm(tx, id))
+                .map(|()| Json::Null)
+        };
+        shop.work(|tx| {
+            let line = tx.links(order::MODEL, id, "line_ids")?[0];
+            match change {
+                "price" => tx.set(line::MODEL, line, "unit_price", dec("900")),
+                _ => tx.set(line::MODEL, line, "quantity", dec("200")),
+            }
+        })?;
+        let no = said(&confirm(&mut shop));
+        assert!(no.starts_with("422"), "{change}: {no}");
+        let told = one(&mut shop, &gap, &mark)?;
+        assert!(told.get("total").is_none(), "{change}: {told}");
+        assert!(said(&shop.ask(&gap, "quotes/accept", &yes(&mark, &seal))).starts_with("409"));
+        answer(&mut shop, id, "720", "")?;
+        assert!(said(&confirm(&mut shop)).starts_with("422"));
+        let fresh = one(&mut shop, &gap, &mark)?.str("seal")?.to_string();
+        shop.ask(&gap, "quotes/accept", &yes(&mark, &fresh))?;
+        confirm(&mut shop)?;
+        // An order that is made may be changed like any other, and stays theirs.
+        shop.work(|tx| {
+            let line = tx.links(order::MODEL, id, "line_ids")?[0];
+            tx.set(line::MODEL, line, "quantity", dec("250"))
+        })?;
+        let told = one(&mut shop, &gap, &mark)?;
+        assert_eq!(told.path("/quote/is_order"), Some(&Json::from(true)));
+        shop.end()?;
+    }
+    Ok(())
+}
+
+#[test]
+fn the_cart_of_a_question_tells_no_price_either() -> Res<()> {
+    let mut shop = Shop::new()?;
+    let (gap, mark) = (shop.gap.clone(), shop.mark.clone());
+    let channel = shop.channel;
+    shop.work(|tx| tx.set(channel::MODEL, channel, "takes_quotes", true))?;
+    let (cart, _) = shop.cart(&gap, &mark, 120)?;
+    let body = format!(r#"{{"cart":"{cart}","version":1}}"#);
+    shop.ask(&gap, "quotes/ask", &body)?;
+    // What we are thinking about while we write the answer.
+    let id = shop.work(|tx| {
+        let id = tx
+            .find(order::MODEL, field(quote::STATE).is_set())?
+            .unwrap();
+        let line = tx.links(order::MODEL, id, "line_ids")?[0];
+        tx.set(line::MODEL, line, "unit_price", dec("611"))?;
+        Ok(id)
+    })?;
+    let found = shop.ask(&gap, "cart/one", &body)?;
+    assert!(found.path("/quote/mark").is_some() && found.get("order").is_none());
+    assert!(found.path("/quote/total").is_none(), "{found}");
+    answer(&mut shop, id, "611", "")?;
+    let found = shop.ask(&gap, "cart/one", &body)?;
+    assert!(found.path("/quote/total").is_some(), "{found}");
+    shop.end()
+}
+
+#[test]
 fn we_make_no_order_of_it_before_their_yes() -> Res<()> {
     let mut shop = Shop::new()?;
     let (gap, seller) = (shop.gap.clone(), shop.seller);
