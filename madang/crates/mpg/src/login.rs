@@ -1,7 +1,7 @@
 //! SCRAM-SHA-256 as in RFC 5802 and 7677, without channel binding, which takes TLS.
 
-use crate::base64::{from_base64, to_base64};
 use crate::trouble::{Reply, Trouble, odd};
+use mbase::crypto::{from_base64, to_base64};
 use mbase::crypto::{hmac_sha256, pbkdf2_sha256, sha256};
 
 pub(crate) const MECHANISM: &str = "SCRAM-SHA-256";

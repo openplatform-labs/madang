@@ -1,3 +1,4 @@
+mod base64;
 mod hex;
 mod hmac;
 mod sha256;
@@ -7,6 +8,7 @@ use std::fs::File;
 use std::hint;
 use std::io::Read;
 
+pub use base64::{from_base64, from_base64url, to_base64, to_base64url};
 pub use hex::{from_hex, to_hex};
 pub use hmac::{hmac_sha256, pbkdf2_sha256};
 pub use sha256::{Sha256, sha256};

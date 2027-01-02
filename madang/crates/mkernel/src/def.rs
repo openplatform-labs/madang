@@ -11,6 +11,7 @@ pub(crate) mod receiver;
 pub(crate) mod registry;
 pub(crate) mod rules;
 pub mod script;
+pub mod service;
 pub(crate) mod spec;
 pub(crate) mod tally;
 

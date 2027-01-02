@@ -102,6 +102,7 @@ impl Customers {
                 Ok(Response::json(200, "{}".to_string()))
             }
             "password" => self.new_password(session, request, body),
+            "keys/new" => self.new_key(session, ctx, request, body),
             _ => {
                 let told = self
                     .app
@@ -161,26 +162,42 @@ impl Customers {
         self.open(id, channel, &member::seal(&hash))
     }
 
+    /// Whether this is the password of the one who is in already. Gives its hash, or what to answer.
+    fn is_theirs(
+        &self,
+        session: Session,
+        request: &Request,
+        body: &Json,
+        password: &str,
+    ) -> Res<Result<String, Response>> {
+        let peer = peer(request, body)?;
+        // No email has a space in front.
+        let account = format!(" member {}", session.user);
+        if let Err(error) = self.guard.attempt(&account, peer) {
+            return Ok(Err(refuse(429, &error.user_message())));
+        }
+        let member = session.user;
+        let known = self.run(|tx| tx.text(member::MODEL, member, "password"))?;
+        if !matches(password, Some(&known), self.rounds)? {
+            return Ok(Err(refuse(422, "지금 비밀번호가 맞지 않습니다.")));
+        }
+        self.guard.succeeded(&account, peer);
+        Ok(Ok(known))
+    }
+
     /// `{"old", "new"}`. The other sessions of this person end.
     fn new_password(&self, session: Session, request: &Request, body: &Json) -> Res<Response> {
         let old = body.str("old").map_err(|_| unreadable("old"))?;
         let new = body.str("new").map_err(|_| unreadable("new"))?;
-        let peer = peer(request, body)?;
         check_new(new)?;
         let Ok(_pass) = self.gate.enter() else {
             return Ok(busy());
         };
-        // No email has a space in front.
-        let account = format!(" member {}", session.user);
-        if let Err(error) = self.guard.attempt(&account, peer) {
-            return Ok(refuse(429, &error.user_message()));
-        }
+        let known = match self.is_theirs(session, request, body, old)? {
+            Ok(known) => known,
+            Err(answer) => return Ok(answer),
+        };
         let member = session.user;
-        let known = self.run(|tx| tx.text(member::MODEL, member, "password"))?;
-        if !matches(old, Some(&known), self.rounds)? {
-            return Ok(refuse(422, "지금 비밀번호가 맞지 않습니다."));
-        }
-        self.guard.succeeded(&account, peer);
         let hash = hash(new, self.rounds)?;
         let is_same = self.run(|tx| {
             // An invitation or another change came first.
@@ -195,6 +212,27 @@ impl Customers {
         }
         self.sessions.revoke_user(member, Some(session.id));
         Ok(Response::json(200, "{}".to_string()))
+    }
+
+    /// The password once more, and the key. Whoever finds an open screen can't sign for its owner with a device of their own.
+    fn new_key(
+        &self,
+        session: Session,
+        ctx: &Ctx,
+        request: &Request,
+        body: &Json,
+    ) -> Res<Response> {
+        let password = body.str("password").map_err(|_| unreadable("password"))?;
+        let Ok(_pass) = self.gate.enter() else {
+            return Ok(busy());
+        };
+        if let Err(answer) = self.is_theirs(session, request, body, password)? {
+            return Ok(answer);
+        }
+        let told = self
+            .app
+            .run(ctx, |tx| desk::new_key(tx, session.place, body))?;
+        Ok(Response::json(200, told.to_string()))
     }
 
     /// A new session, unless the password that it is for has changed by now: whoever changes it ends the sessions that are

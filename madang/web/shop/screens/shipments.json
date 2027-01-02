@@ -2,5 +2,5 @@
   {"id": "root", "component": "Column", "children": ["top", "news", "shipments"]},
   {"id": "top", "component": "Top", "me": {"@path": "/me"}, "basket": {"@path": "/basket"}, "location": {"@path": "/location"}, "onLeave": {"event": {"name": "auth.logout", "context": {}}}},
   {"id": "news", "component": "Notice", "text": {"@path": "/notice"}},
-  {"id": "shipments", "component": "Shipments", "list": {"@path": "/list"}}
+  {"id": "shipments", "component": "Shipments", "list": {"@path": "/list"}, "me": {"@path": "/me"}, "onReceive": {"event": {"name": "shipment.receive", "context": {}}}}
 ]}

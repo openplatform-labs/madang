@@ -7,6 +7,7 @@ use super::receiver::Receiver;
 use super::registry::Registry;
 use super::rules::{GroupSpec, RuleSpec, Sequence};
 use super::script::{Batch, Court, Judge, Script, Source, Start};
+use super::service::Service;
 use super::spec::{BatchFn, ComputeSpec, ModelSpec, RecordFn, SeedFn, Talks, UniqueSpec};
 use super::tally::{Joint, Tally, TallyPlace};
 use crate::domain::Domain;
@@ -32,6 +33,7 @@ pub struct Builder {
     pub(crate) extras: BTreeMap<String, ExtraPlace>,
     pub(crate) secrets: BTreeSet<(String, String)>,
     pub(crate) receivers: BTreeMap<String, Receiver>,
+    pub(crate) services: BTreeMap<String, Service>,
     pub(crate) court: Court,
     pub(crate) problems: Vec<String>,
     /// Takes what is declared on a model that doesn't exist.
@@ -142,6 +144,15 @@ impl Builder {
         if self.receivers.insert(name.clone(), receiver).is_some() {
             self.problems
                 .push(format!("{name}: 받는 일을 두 번 선언했습니다."));
+        }
+    }
+
+    /// Lets connections ask this module, if an administrator allows it to them.
+    pub fn serve(&mut self, service: Service) {
+        let name = service.name.clone();
+        if self.services.insert(name.clone(), service).is_some() {
+            self.problems
+                .push(format!("{name}: 묻는 일을 두 번 선언했습니다."));
         }
     }
 

@@ -1,7 +1,7 @@
 // The parts of the shop. None of them knows where its data comes from.
-import {Component, ElementRef, effect, input, output, viewChild} from '@angular/core';
+import {Component, ElementRef, computed, effect, input, output, signal, viewChild} from '@angular/core';
 
-export interface Me { name: string; company: string; seller: string; buys: boolean; sees_prices: boolean }
+export interface Me { name: string; company: string; seller: string; buys: boolean; sees_prices: boolean; signs?: boolean }
 export interface Good { mark: string; name: string; code: string; unit: string; text: string; price: string; stock: string }
 export interface Goods { text: string; skip: number; rows: Good[]; more: boolean; currency: string; offline: boolean; priced: boolean; buys: boolean }
 export interface Line { mark: string; name: string; unit: string; quantity: string; gone?: boolean }
@@ -12,7 +12,7 @@ export interface List<Row> { rows: Row[]; more: boolean; skip: number }
 export interface Order { mark: string; name: string; date: string; state: string; reference: string; total?: string; currency?: string }
 export interface OrderLine { name: string; quantity: string; unit: string; delivered: string; price?: string; discount?: string; untaxed?: string }
 export interface OneOrder { order: Order; address: string; lines: OrderLine[] }
-export interface Shipment { mark: string; name: string; date: string; order: string }
+export interface Shipment { mark: string; name: string; date: string; order: string; evidence?: string | null }
 export interface Invoice { mark: string; name: string; date: string; is_refund: boolean; total: string; open: string; currency: string }
 
 const PAGE = 50;
@@ -273,14 +273,20 @@ export class Orders { readonly list = input<List<Order> | undefined>(); readonly
   <section class="papers"><h1>출고</h1>
     @if (list(); as list) {
       @if (list.rows.length) {
-        <table><thead><tr><th>번호</th><th>나간 날</th><th>주문</th></tr></thead><tbody>
-          @for (it of list.rows; track it.mark) {<tr><td>{{it.name}}</td><td>{{it.date}}</td><td>{{it.order}}</td></tr>}
+        <table><thead><tr><th>번호</th><th>나간 날</th><th>주문</th>@if (me()?.sees_prices) {<th>받음 확인</th>}</tr></thead><tbody>
+          @for (it of list.rows; track it.mark) {<tr><td>{{it.name}}</td><td>{{it.date}}</td><td>{{it.order}}</td>
+            @if (me()?.sees_prices) {<td>@if (it.evidence) {<a [href]="'#/evidence/' + it.evidence">확인함</a>} @else if (me()?.signs) {<button type="button" class="plain" [attr.aria-label]="it.name + ' 받았습니다'" [disabled]="busy()" (click)="receive.emit(it.mark)">받았습니다</button>}</td>}</tr>}
         </tbody></table>
       } @else {<p class="quiet">나간 물건이 없습니다.</p>}
       <shop-turn [list]="list" at="shipments"/>
     }
   </section>`})
-export class Shipments { readonly list = input<List<Shipment> | undefined>(); }
+export class Shipments {
+  readonly list = input<List<Shipment> | undefined>();
+  readonly me = input<Me | undefined>();
+  readonly busy = input(false);
+  readonly receive = output<string>();
+}
 
 @Component({selector: 'shop-invoices', imports: [Turn], template: `
   <section class="papers"><h1>청구</h1>
@@ -309,4 +315,158 @@ export class OrderView {
   readonly amount = amount;
   readonly money = money;
   has(discount?: string) { return Number(discount ?? 0) > 0; }
+}
+
+export interface Proof { mark: string; kind: string; number: string; edition: number; is_latest: boolean; reason: string; made: string; agreement: string; state: string; may_sign: boolean }
+export interface OneProof { evidence: Proof; order: string | null; text: string; hash: string; keys: {credential: string; place: string}[] }
+export interface Key { mark: string; person: string; print: string; place: string; made: string; is_own: boolean; is_used: boolean }
+export interface Signed { mark: string; hash: string; credential?: string; device?: string; client?: string; signature?: string }
+export interface NewKey { password: string; algorithm: string; public: string; credential: string; place: string }
+interface Named { name?: string; address?: string; business_number?: string }
+interface Item { product?: Named | null; text?: string; quantity?: string; unit?: Named | null; price?: string; discount?: string; untaxed?: string }
+interface Said {
+  made: string; seller?: Named | null; buyer?: Named | null;
+  document: {number: string; state?: string; date?: string; confirmed?: string; due?: string; order?: string; reference?: string; note?: string; deliver_to?: Named | null; terms?: Named | null; currency?: Named | null; lines?: Item[]; untaxed?: string; tax?: string; total?: string};
+}
+
+@Component({selector: 'shop-proofs', template: `
+  @if (list()?.rows?.length) {
+    <section class="papers"><h2>거래 증거</h2>
+      <p class="quiet">서로 확인한 내용의 사본입니다. 내려받아 두면 나중에 내용이 바뀌었는지 우리 도움 없이 확인할 수 있습니다.</p>
+      <table><thead><tr><th>문서</th><th class="wide">적은 때</th><th>확인</th></tr></thead><tbody>
+        @for (it of list()!.rows; track it.mark) {<tr><td><a [href]="'#/evidence/' + it.mark">{{it.kind}} {{it.number}}</a>@if (it.edition > 1) { {{it.edition}}판}@if (!it.is_latest) {<br><span class="quiet">지난 판</span>}</td><td class="wide">{{it.made}}</td><td>{{it.state}}</td></tr>}
+      </tbody></table>
+      <p><a class="button" [href]="'/evidence/' + order()!.order.mark" download>증거 파일 내려받기</a></p>
+    </section>
+  }`})
+export class Proofs {
+  readonly list = input<{rows: Proof[]} | undefined>();
+  readonly order = input<OneOrder | undefined>();
+}
+
+const text64 = (bytes: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+const bytes64 = (text: string) => Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), it => it.charCodeAt(0));
+/** A device signs for a name, and never for a bare address. */
+const hasDevice = () => typeof PublicKeyCredential === 'function' && !/^[\d.]+$|:/.test(location.hostname);
+const whyNot = (error: unknown) => error instanceof DOMException && error.name === 'NotAllowedError' ? '기기에서 취소했거나 시간이 지났습니다.'
+  : error instanceof DOMException && error.name === 'InvalidStateError' ? '이 기기의 열쇠가 이미 있습니다.' : '이 기기에서는 하지 못했습니다.';
+
+@Component({selector: 'shop-evidence', template: `
+  @if (it(); as it) {
+    <section class="papers"><h1>{{it.evidence.kind}} {{it.evidence.number}}</h1>
+      <p class="state">고객 확인: {{it.evidence.state}}</p>
+      @if (!it.evidence.is_latest) {<p class="note" data-tone="warn">지난 판입니다. 그 뒤에 내용이 바뀌었습니다.</p>}
+      @if (it.evidence.reason) {<p>{{it.evidence.reason}}</p>}
+      @if (said(); as said) {
+        <dl class="facts"><dt>판</dt><dd>{{it.evidence.edition}} · {{it.evidence.made}}</dd>
+          @if (said.seller?.name) {<dt>파는 쪽</dt><dd>{{who(said.seller)}}</dd>}@if (said.buyer?.name) {<dt>사는 쪽</dt><dd>{{who(said.buyer)}}</dd>}
+          @if (said.document.state === 'gone' || said.document.state === 'cancelled') {<dt>상태</dt><dd>없어진 문서</dd>}
+          @if (said.document.date ?? said.document.confirmed; as day) {<dt>날짜</dt><dd>{{day}}</dd>}@if (said.document.due) {<dt>낼 날</dt><dd>{{said.document.due}}</dd>}
+          @if (said.document.order) {<dt>주문</dt><dd>{{said.document.order}}</dd>}@if (said.document.reference) {<dt>우리 쪽 주문번호</dt><dd>{{said.document.reference}}</dd>}
+          @if (said.document.deliver_to?.name) {<dt>받는 곳</dt><dd>{{said.document.deliver_to!.name}} {{said.document.deliver_to!.address}}</dd>}@if (said.document.terms?.name) {<dt>결제 조건</dt><dd>{{said.document.terms!.name}}</dd>}@if (said.document.note) {<dt>적은 말</dt><dd>{{said.document.note}}</dd>}</dl>
+        @if (said.document.lines; as lines) {
+          <table><thead><tr><th>상품</th><th class="n">수량</th>@if (said.document.total) {<th class="n wide">단가</th><th class="n">공급가액</th>}</tr></thead><tbody>
+            @for (line of lines; track $index) {<tr><td>{{line.text || line.product?.name}}</td><td class="n">{{amount(line.quantity)}} {{line.unit?.name}}</td>
+              @if (said.document.total) {<td class="n wide">{{money(line.price, said.document.currency?.name)}}@if (has(line.discount)) {<br><span class="quiet">{{amount(line.discount)}}% 할인</span>}</td><td class="n">{{money(line.untaxed, said.document.currency?.name)}}</td>}</tr>}
+          </tbody></table>
+          @if (said.document.total) {<p class="total">합계 {{money(said.document.total, said.document.currency?.name)}} <span class="quiet">세금 {{money(said.document.tax, said.document.currency?.name)}} 포함</span></p>}
+        }
+      }
+      <details><summary>원문과 해시</summary><pre>{{it.text}}</pre><p class="quiet">이 브라우저가 원문에서 셈한 SHA-256</p><p class="hash">{{hash() ?? '이 주소에서는 셈할 수 없습니다.'}}</p></details>
+      @if (hash() && hash() !== it.hash) {<p class="note" data-tone="warn" role="alert">원문과 해시가 맞지 않습니다. 확인하지 말고 담당자에게 알리십시오.</p>}
+      @if (it.evidence.may_sign && hash() === it.hash) {
+        <div class="sign">
+          <p>위 내용을 읽고 맞으면 확인하십시오.</p>
+          @if (wrong()) {<p class="wrong" role="alert">{{wrong()}}</p>}
+          <p>@if (mine().length) {<button type="button" class="with-key" [disabled]="busy() || waits()" (click)="withKey()">열쇠로 서명</button>}
+            @if (it.evidence.agreement === 'none' || it.evidence.agreement === 'again') {<button type="button" class="by-word" [class.plain]="mine().length" [disabled]="busy() || waits()" (click)="sign.emit({mark: it.evidence.mark, hash: it.hash})">서명 없이 확인</button>}</p>
+          @if (!mine().length) {<p class="quiet">서명하려면 먼저 <a href="#/account">내 계정</a>에서 이 기기의 열쇠를 만드십시오.</p>}
+        </div>
+      }
+      <p>@if (it.order) {<a [href]="'#/order/' + it.order">주문으로</a>}</p>
+    </section>
+  }`})
+export class Evidence {
+  readonly it = input<OneProof | undefined>();
+  readonly busy = input(false);
+  readonly sign = output<Signed>();
+  readonly hash = signal<string | null | undefined>(undefined);
+  readonly wrong = signal('');
+  readonly waits = signal(false);
+  readonly amount = amount;
+  readonly money = money;
+  /** What is shown comes out of the very text that is signed. */
+  readonly said = computed(() => { try { return JSON.parse(this.it()?.text ?? '') as Said; } catch { return undefined; } });
+  readonly mine = computed(() => hasDevice() ? (this.it()?.keys ?? []).filter(it => it.place === location.hostname) : []);
+  constructor() {
+    effect(() => {
+      const text = this.it()?.text;
+      if (text === undefined) return;
+      if (!globalThis.crypto?.subtle) { this.hash.set(null); return; }
+      void crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+        .then(made => { if (text === this.it()?.text) this.hash.set([...new Uint8Array(made)].map(it => it.toString(16).padStart(2, '0')).join('')); });
+    });
+  }
+  who(it?: Named | null) { return [it?.name, it?.business_number, it?.address].filter(Boolean).join(' · '); }
+  has(discount?: string) { return Number(discount ?? 0) > 0; }
+  async withKey() {
+    const mark = this.it()!.evidence.mark, hash = this.hash()!;
+    this.wrong.set(''); this.waits.set(true);
+    try {
+      const made = await navigator.credentials.get({publicKey: {
+        challenge: Uint8Array.from(hash.match(/../g)!, it => parseInt(it, 16)), rpId: location.hostname, userVerification: 'required',
+        allowCredentials: this.mine().map(it => ({type: 'public-key' as const, id: bytes64(it.credential)})),
+      }}) as PublicKeyCredential;
+      const told = made.response as AuthenticatorAssertionResponse;
+      this.sign.emit({mark, hash, credential: text64(made.rawId), device: text64(told.authenticatorData), client: text64(told.clientDataJSON), signature: text64(told.signature)});
+    } catch (error) { this.wrong.set(whyNot(error)); } finally { this.waits.set(false); }
+  }
+}
+
+const ALGORITHMS: Record<number, string> = {[-7]: 'ES256', [-8]: 'EdDSA', [-257]: 'RS256'};
+
+@Component({selector: 'shop-keys', template: `
+  @if (me()?.signs && list(); as list) {
+    <section class="papers keys"><h2>서명할 열쇠</h2>
+      <p class="quiet">서명하는 열쇠는 이 기기나 기기가 쓰는 암호 보관함에 있고, 우리는 짝이 되는 공개 열쇠만 받습니다. 지문은 거래 증거를 확인할 때 씁니다. 모르는 열쇠가 있으면 담당자에게 알리십시오.</p>
+      @for (it of list.rows; track it.mark) {
+        <div class="key" [attr.data-used]="it.is_used"><p>{{it.person}} · {{it.made}} · {{it.place}}@if (!it.is_used) { · <b>더 쓰지 않음</b>}</p><p class="hash">{{it.print}}</p>
+          @if (it.is_own && it.is_used) {<button type="button" class="plain" [disabled]="busy()" (click)="end.emit(it.mark)">없애기</button>}</div>
+      } @empty {<p>등록한 열쇠가 없습니다.</p>}
+      @if (able) {
+        <form class="login" (submit)="$event.preventDefault(); make()">
+          <label>지금 비밀번호<input #password type="password" name="key-password" autocomplete="current-password" required></label>
+          @if (wrong()) {<p class="wrong" role="alert">{{wrong()}}</p>}
+          <button type="submit" [disabled]="busy() || waits()">이 기기의 열쇠 만들기</button>
+        </form>
+      } @else {<p>이 브라우저나 이 주소에서는 열쇠를 만들 수 없습니다.</p>}
+    </section>
+  }`})
+export class Keys {
+  readonly me = input<Me | undefined>();
+  readonly list = input<{on: boolean; rows: Key[]} | null | undefined>();
+  readonly busy = input(false);
+  readonly add = output<NewKey>();
+  readonly end = output<string>();
+  readonly wrong = signal('');
+  readonly waits = signal(false);
+  readonly able = hasDevice();
+  readonly password = viewChild<ElementRef<HTMLInputElement>>('password');
+  async make() {
+    const password = taken(this.password()!), me = this.me()!;
+    this.wrong.set(''); this.waits.set(true);
+    try {
+      // The challenge proves nothing here: Madang takes the key because of the password.
+      const made = await navigator.credentials.create({publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)), rp: {id: location.hostname, name: me.seller},
+        user: {id: crypto.getRandomValues(new Uint8Array(32)), name: me.name, displayName: `${me.company} ${me.name}`},
+        pubKeyCredParams: Object.keys(ALGORITHMS).map(alg => ({type: 'public-key' as const, alg: Number(alg)})),
+        authenticatorSelection: {userVerification: 'required', residentKey: 'discouraged'}, attestation: 'none',
+      }}) as PublicKeyCredential;
+      const told = made.response as AuthenticatorAttestationResponse, key = told.getPublicKey();
+      const algorithm = ALGORITHMS[told.getPublicKeyAlgorithm()];
+      if (!key || !algorithm) { this.wrong.set('이 기기의 열쇠는 쓸 수 없는 종류입니다.'); return; }
+      this.add.emit({password, algorithm, public: text64(key), credential: text64(made.rawId), place: location.hostname});
+    } catch (error) { this.wrong.set(whyNot(error)); } finally { this.waits.set(false); }
+  }
 }

@@ -197,7 +197,8 @@ fn check_alone(tx: &mut Tx, ids: &[i64]) -> Res<()> {
                     "'AI 초안 쓰기'는 다른 일과 함께 허락할 수 없습니다. AI에게 줄 연결을 따로 만드십시오.".to_string(),
                 ));
             }
-            if !work.starts_with("send/") && work != DRAFTS {
+            let is_shared = work.starts_with("receive/");
+            if is_shared {
                 continue;
             }
             let others = field("task_ids.name")
@@ -248,6 +249,9 @@ pub(super) fn sync(tx: &mut Tx) -> Res<()> {
     for receiver in tx.registry().receivers.values() {
         let label = format!("받기: {}", receiver.label);
         wanted.insert(format!("receive/{}", receiver.name), label);
+    }
+    for service in tx.registry().services.values() {
+        wanted.insert(format!("serve/{}", service.name), service.label.clone());
     }
     for id in tx.search("ir.task", Domain::All)? {
         match wanted.remove(&tx.text("ir.task", id, "name")?) {

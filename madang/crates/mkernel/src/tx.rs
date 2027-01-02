@@ -39,6 +39,7 @@ mod scan;
 mod script;
 mod search;
 mod seed;
+mod service;
 mod setting;
 mod split;
 mod track;

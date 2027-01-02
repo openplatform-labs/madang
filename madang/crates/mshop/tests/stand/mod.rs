@@ -75,7 +75,7 @@ fn respond(heard: &Mutex<Heard>, request: &Request) -> (u16, String) {
     match path.as_str() {
         "me" => (
             200,
-            format!(r#"{{"name":"김구매","company":"갑","seller":"우리","buys":{buys},"sees_prices":{buys}}}"#),
+            format!(r#"{{"name":"김구매","company":"갑","seller":"우리","buys":{buys},"sees_prices":{buys},"signs":{buys}}}"#),
         ),
         "products" => (
             200,
@@ -101,6 +101,18 @@ fn respond(heard: &Mutex<Heard>, request: &Request) -> (u16, String) {
         }
         "orders/new" => (200, r#"{"changed":"105600"}"#.to_string()),
         "orders/one" => (200, format!(r#"{{"order":{ORDER},"address":"","lines":[]}}"#)),
+        "shipments/receive" | "evidence/one" | "evidence/sign" => (
+            200,
+            r#"{"evidence":{"mark":"e1","may_sign":true},"order":"o1","text":"{}","hash":"00","keys":[]}"#.to_string(),
+        ),
+        "evidence" => (200, r#"{"rows":[{"mark":"e1","kind":"주문"}]}"#.to_string()),
+        "evidence/file" if said("order") == "o1" => (
+            200,
+            r#"{"name":"S-1\"\r\nX: 1","file":{"format":"madang-evidence-file/1"}}"#.to_string(),
+        ),
+        "evidence/file" => refuse(404, "찾을 수 없습니다."),
+        "keys/new" if said("password") != "yes" => refuse(422, "지금 비밀번호가 맞지 않습니다."),
+        "keys" | "keys/new" | "keys/end" => (200, r#"{"on":true,"rows":[{"mark":"k1"}]}"#.to_string()),
         _ => (200, "{}".to_string()),
     }
 }

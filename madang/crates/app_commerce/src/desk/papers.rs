@@ -1,6 +1,6 @@
 //! Their orders, what has gone out for them, and what was billed.
 
-use super::{amount, bad, day, denied, own, page, rows, words};
+use super::{amount, bad, day, denied, own, page, proof, rows, words};
 use crate::member::Me;
 use crate::order::{CHANNEL, MEMBER};
 use crate::{channel, mark};
@@ -22,7 +22,7 @@ fn elsewhere(me: &Me) -> Domain {
 }
 
 /// What they have sent, also while we look at it again, and what was an order at some time. A quotation of ours is neither.
-fn of_orders(me: &Me) -> Domain {
+pub(super) fn of_orders(me: &Me) -> Domain {
     field("commercial_id")
         .eq(me.customer)
         .and(field("company_id").eq(me.company))
@@ -30,7 +30,7 @@ fn of_orders(me: &Me) -> Domain {
         .and(elsewhere(me).negate())
 }
 
-fn of_shipments(me: &Me) -> Domain {
+pub(super) fn of_shipments(me: &Me) -> Domain {
     field("sale_id.commercial_id")
         .eq(me.customer)
         .and(field("company_id").eq(me.company))
@@ -39,7 +39,7 @@ fn of_shipments(me: &Me) -> Domain {
 }
 
 /// One invoice may be for orders from two sites. Each of them shows it, or nobody would see what they owe.
-fn of_invoices(me: &Me) -> Domain {
+pub(super) fn of_invoices(me: &Me) -> Domain {
     let none_elsewhere = field("sale_order_ids").any(elsewhere(me)).negate();
     let some_here = field("sale_order_ids").any(elsewhere(me).negate());
     field("commercial_id")
@@ -138,8 +138,14 @@ pub(super) fn shipments(tx: &mut Tx, me: &Me, body: &Json) -> Res<Json> {
     tx.sudo(|tx| {
         let mut found = Vec::new();
         for id in ids {
+            let evidence = if me.sees_prices {
+                proof::of_shipment(tx, id)?
+            } else {
+                Json::Null
+            };
             found.push(Json::obj(vec![
                 ("mark", words(marks.get(&id).map_or("", |it| it.as_str()))),
+                ("evidence", evidence),
                 ("name", words(&tx.text(transfer::MODEL, id, "name")?)),
                 ("date", day(tx, transfer::MODEL, id, "done_date")?),
                 (

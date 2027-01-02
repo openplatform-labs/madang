@@ -5,7 +5,9 @@
 mod goods;
 mod ordering;
 mod papers;
+mod proof;
 
+use crate::evidence::watch;
 use crate::mark;
 use crate::member::{Me, me};
 use app_base::partner;
@@ -31,8 +33,22 @@ pub fn answer(tx: &mut Tx, channel: i64, path: &str, body: &Json) -> Res<Json> {
         "orders/one" => papers::one_order(tx, &me, body),
         "shipments" => papers::shipments(tx, &me, body),
         "invoices" => papers::invoices(tx, &me, body),
+        "shipments/receive" => proof::receive(tx, &me, body),
+        "evidence" => proof::of_one_order(tx, &me, body),
+        "evidence/one" => proof::one(tx, &me, body),
+        "evidence/sign" => proof::agree(tx, &me, body),
+        "evidence/file" => proof::bundle(tx, &me, body),
+        "keys" => proof::keys(tx, &me),
+        "keys/end" => proof::end_key(tx, &me, body),
         _ => Err(missing()),
     }
+}
+
+/// A key to sign with. Only for a program that has asked for the password just now: whoever finds an open screen must not be
+/// able to sign for its owner from then on.
+pub fn new_key(tx: &mut Tx, channel: i64, body: &Json) -> Res<Json> {
+    let me = me(tx, channel)?;
+    proof::new_key(tx, &me, body)
 }
 
 /// The only way from a mark to a record.
@@ -102,6 +118,7 @@ fn rows(rows: Vec<Json>, has_more: bool) -> Json {
 
 fn myself(tx: &mut Tx, me: &Me) -> Res<Json> {
     tx.sudo(|tx| {
+        let signs = me.buys && me.sees_prices && watch::is_on(tx, me.company)?;
         Ok(Json::obj(vec![
             ("name", words(&tx.text(partner::MODEL, me.partner, "name")?)),
             (
@@ -111,6 +128,7 @@ fn myself(tx: &mut Tx, me: &Me) -> Res<Json> {
             ("seller", words(&tx.label("res.company", me.company)?)),
             ("buys", Json::from(me.buys)),
             ("sees_prices", Json::from(me.sees_prices)),
+            ("signs", Json::from(signs)),
         ]))
     })
 }

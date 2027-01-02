@@ -20,6 +20,11 @@ const SENT: &str = "주문을 보냈습니다. 담당자가 확인합니다.";
 const SENT_BEFORE: &str = "이 장바구니의 주문은 이미 들어와 있습니다. 담당자가 확인합니다.";
 const SENT_OTHERS: &str = "앞서 보낸 주문이 들어와 있습니다. 장바구니에는 그때 담았던 것도 남아 있으니, 더 주문할 것만 남기십시오.";
 const CHANGED: &str = "금액이 바뀌어 주문하지 않았습니다. 새 금액을 확인하고 다시 주문하십시오.";
+const AGREED: &str = "확인을 남겼습니다.";
+const SIGNED: &str = "서명을 보냈습니다. 맞는지는 판매자의 증거 프로그램이 따로 확인합니다.";
+const RECEIVED: &str = "받았다는 확인을 남겼습니다. 아래가 그 내용입니다.";
+const KEY_MADE: &str = "서명할 열쇠를 등록했습니다.";
+const KEY_ENDED: &str = "열쇠를 없앴습니다. 전에 한 서명은 그대로 남습니다.";
 const UNKNOWN: &str = "더 살 수 없는 상품이 있습니다. 표시한 것을 빼고 다시 하십시오.";
 
 /// What one message leads to.
@@ -77,6 +82,14 @@ fn rows<'a>(json: &'a Json, name: &str) -> &'a [Json] {
 
 fn part(json: &Json, name: &str) -> Json {
     json.get(name).cloned().unwrap_or(Json::Null)
+}
+
+/// What Madang may hear of what a browser has sent.
+fn only(context: &Json, names: &[&str]) -> Json {
+    let known = names
+        .iter()
+        .filter_map(|name| Some((*name, context.get(name)?.clone())));
+    obj(known.collect())
 }
 
 fn message(name: &str, body: Json) -> Json {
@@ -175,6 +188,28 @@ pub fn answer(door: &Door, screens: &Screens, request: &Request) -> Response {
     }
 }
 
+/// Everything about one order, to keep. Madang looks at whose it is.
+pub fn file(door: &Door, request: &Request, order: &str) -> Response {
+    let body = obj(vec![("order", words(order))]);
+    let told = match door.ask(&door.token(request), "evidence/file", &body) {
+        Ok(told) if told.status == 200 => told,
+        Ok(told) => return Response::text(told.status, &why(&told)),
+        Err(_) => return Response::text(503, LOST),
+    };
+    let Ok(told) = Json::parse(&told.body) else {
+        return Response::text(503, LOST);
+    };
+    // The name goes into a header, so only what is harmless there is left of it.
+    let mut name = said(&told, "name");
+    name.retain(|it| it.is_ascii_alphanumeric() || it == '-');
+    Response::json(200, part(&told, "file").to_string())
+        .header(
+            "Content-Disposition",
+            &format!("attachment; filename=\"evidence-{name}.json\""),
+        )
+        .header("Cache-Control", "no-store")
+}
+
 fn number(json: &Json, name: &str) -> i64 {
     json.get(name)
         .and_then(Json::as_int)
@@ -218,6 +253,35 @@ impl Turn<'_> {
                 Ok(vec![update("/goods", found)])
             }
             "order.send" => self.send(context),
+            "shipment.receive" => {
+                let told = self.ask("shipments/receive", &only(context, &["mark"]))?;
+                let made = told.path("/evidence/mark").and_then(Json::as_str);
+                let place = format!("evidence/{}", made.unwrap_or_default());
+                self.open(&place, &Wish::default(), RECEIVED)
+            }
+            "evidence.sign" => {
+                let parts = [
+                    "mark",
+                    "hash",
+                    "credential",
+                    "device",
+                    "client",
+                    "signature",
+                ];
+                self.ask("evidence/sign", &only(context, &parts))?;
+                let place = format!("evidence/{}", said(context, "mark"));
+                let news = if said(context, "credential").is_empty() {
+                    AGREED
+                } else {
+                    SIGNED
+                };
+                self.open(&place, &Wish::default(), news)
+            }
+            "key.add" => self.new_key(context),
+            "key.end" => {
+                self.ask("keys/end", &only(context, &["mark"]))?;
+                self.open("account", &Wish::default(), KEY_ENDED)
+            }
             "nav.open" => self.open(&said(context, "location"), &wish(context), ""),
             _ => self.open("goods", &Wish::default(), ""),
         }
@@ -244,10 +308,10 @@ impl Turn<'_> {
     }
 
     fn new_password(&mut self, context: &Json) -> Res<Vec<Json>> {
-        let (old, new) = (said(context, "old"), said(context, "new"));
+        let both = vec![("old", part(context, "old")), ("new", part(context, "new"))];
         let told = self
             .door
-            .new_password(self.request, &self.token, &old, &new);
+            .with_password(self.request, &self.token, "password", both);
         let text = match told {
             Ok(told) if told.status == 200 => {
                 let news = "비밀번호를 바꿨습니다. 다른 곳의 로그인은 끝났습니다.";
@@ -264,6 +328,23 @@ impl Turn<'_> {
             }
         };
         Ok(vec![update("/error", words(&text))])
+    }
+
+    fn new_key(&mut self, context: &Json) -> Res<Vec<Json>> {
+        let names = ["password", "algorithm", "public", "credential", "place"];
+        let all = names.iter().map(|name| (*name, part(context, name)));
+        let told = self
+            .door
+            .with_password(self.request, &self.token, "keys/new", all.collect())
+            .map_err(|_| refuse(LOST))?;
+        match told.status {
+            200 => self.open("account", &Wish::default(), KEY_MADE),
+            401 => {
+                self.is_out = true;
+                Ok(Vec::new())
+            }
+            _ => Err(refuse(&why(&told))),
+        }
     }
 
     fn login(&self, name: &str, error: &str) -> Vec<Json> {
@@ -311,6 +392,7 @@ impl Turn<'_> {
             "invoices" if flag(&me, "sees_prices") => "invoices",
             "orders" => "orders",
             "order" => "order",
+            "evidence" if flag(&me, "sees_prices") => "evidence",
             "shipments" => "shipments",
             "account" => "account",
             _ => "goods",
@@ -331,10 +413,18 @@ impl Turn<'_> {
                 ];
                 vec![("list", obj(found))]
             }),
-            "order" => self
-                .ask("orders/one", &obj(vec![("mark", words(rest))]))
-                .map(|it| vec![("order", it)]),
-            "account" => Ok(vec![("error", words(""))]),
+            "order" => self.order(rest, flag(&me, "sees_prices")),
+            "evidence" => self
+                .ask("evidence/one", &obj(vec![("mark", words(rest))]))
+                .map(|it| vec![("evidence", it)]),
+            "account" => {
+                let mut data = vec![("error", words(""))];
+                if flag(&me, "signs") {
+                    // Without them the password can be changed all the same.
+                    data.push(("keys", self.ask("keys", &nothing()).unwrap_or(Json::Null)));
+                }
+                Ok(data)
+            }
             _ => self.goods("", 0).map(|it| vec![("goods", it)]),
         };
         let mut data = found.unwrap_or_else(|error| vec![("notice", words(&error.user_message()))]);
@@ -342,13 +432,23 @@ impl Turn<'_> {
             data.push(("notice", words(news)));
         }
         let at = match name {
-            "order" => location.to_string(),
+            "order" | "evidence" => location.to_string(),
             _ if skip > 0 && name != "goods" => format!("{name}/{skip}"),
             _ => name.to_string(),
         };
         data.push(("me", me));
         data.push(("location", words(&at)));
         Ok(self.screen(name, data))
+    }
+
+    fn order(&mut self, mark: &str, sees_prices: bool) -> Res<Data> {
+        let found = self.ask("orders/one", &obj(vec![("mark", words(mark))]))?;
+        let mut data = vec![("order", found)];
+        if sees_prices {
+            let told = self.ask("evidence", &obj(vec![("order", words(mark))]));
+            data.push(("evidence", told.unwrap_or(Json::Null)));
+        }
+        Ok(data)
     }
 
     fn screen(&self, name: &str, mut data: Data) -> Vec<Json> {

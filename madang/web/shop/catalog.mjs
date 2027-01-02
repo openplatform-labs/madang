@@ -16,9 +16,12 @@ const parts = {
   Basket: {lines: VALUE, sum: VALUE, places: VALUE, wish: VALUE, brief: FLAG, onSend: ACTION, onDrop: ACTION},
   Orders: {list: VALUE},
   Order: {it: VALUE},
-  Shipments: {list: VALUE},
+  Proofs: {list: VALUE, order: VALUE},
+  Evidence: {it: VALUE, onSign: ACTION},
+  Shipments: {list: VALUE, me: VALUE, onReceive: ACTION},
   Invoices: {list: VALUE},
   Account: {me: VALUE, error: TEXT, onPassword: ACTION},
+  Keys: {me: VALUE, list: VALUE, onAdd: ACTION, onEnd: ACTION},
 };
 const components = Object.fromEntries(Object.entries(parts).map(([name, properties]) =>
   [name, {type: 'object', properties: {component: {const: name}, ...properties}, required: ['component']}]));

@@ -11,7 +11,7 @@ use std::net::IpAddr;
 const DAY_SECS: i64 = 86_400;
 
 /// Everything that goes through, and for how long an answer stays true.
-const OPEN: [(&str, i64); 12] = [
+const OPEN: [(&str, i64); 19] = [
     ("me", 60_000),
     ("products", 60_000),
     ("prices", 60_000),
@@ -24,6 +24,13 @@ const OPEN: [(&str, i64); 12] = [
     ("orders/one", 0),
     ("shipments", 0),
     ("invoices", 0),
+    ("shipments/receive", 0),
+    ("evidence", 0),
+    ("evidence/one", 0),
+    ("evidence/sign", 0),
+    ("evidence/file", 0),
+    ("keys", 0),
+    ("keys/end", 0),
 ];
 
 pub struct Door {
@@ -100,13 +107,19 @@ impl Door {
         Ok(Ok(Entered { token, cookie }))
     }
 
-    pub fn new_password(&self, request: &Request, token: &str, old: &str, new: &str) -> Res<Told> {
+    /// `path` is `password` or `keys/new`. Both ask for the password that they have, so a guesser is counted.
+    pub fn with_password(
+        &self,
+        request: &Request,
+        token: &str,
+        path: &str,
+        words: Vec<(&str, Json)>,
+    ) -> Res<Told> {
         if token.is_empty() {
             return Ok(told(401, "로그인이 필요합니다."));
         }
-        let words = vec![("old", Json::from(old)), ("new", Json::from(new))];
         let body = self.with_address(request, words);
-        self.madang.ask("password", token, &body, false)
+        self.madang.ask(path, token, &body, false)
     }
 
     /// Gives the cookie that ends the one they have. If Madang doesn't answer, its session ends by itself later, and nobody

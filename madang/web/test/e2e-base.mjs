@@ -34,7 +34,7 @@ const wrongNumber = partner.number.replace(/\d$/, digit => (Number(digit) + 1) %
 // in the office.
 const ADMINISTERED = ['hr.directory', 'ir.access', 'ir.connection', 'ir.extra', 'ir.outgoing', 'ir.sequence', 'res.company', 'res.country', 'res.currency', 'res.groups', 'res.users'];
 // What the invented company does without until somebody begins with it.
-const NOT_BEGUN = ['commerce.catalog', 'commerce.channel', 'commerce.site', 'job.grade', 'segment.first', 'segment.segment'];
+const NOT_BEGUN = ['commerce.catalog', 'commerce.channel', 'commerce.key', 'commerce.site', 'commerce.watch', 'job.grade', 'segment.first', 'segment.segment'];
 const ONLY_READ = ['hr.employee', 'hr.sync.held', 'hr.sync.run'];
 
 /** Opens a stage of the rail with all its groups. Gives the addresses below it. */
@@ -58,6 +58,11 @@ async function walk(person, folder, stages) {
     if (kind !== 'list') continue;
     if (!(await person.count('tr[data-id]'))) {
       empty.push(name);
+      // Others make these, never a person here.
+      if (!(await person.count(person.at('new')))) {
+        read.add(name);
+        continue;
+      }
       changed.add(name);
       await person.press('new');
       await person.shot(`${folder}${name}/new`);
@@ -107,7 +112,7 @@ await office.work({
     await boss.shot('rail', {full: false});
     assert.equal(await boss.count('.rail .rail-group[aria-expanded="true"]'), 1, 'only the group of this screen is open');
     const daily = await walk(boss, '', [base]);
-    assert.deepEqual(daily.read, []);
+    assert.deepEqual(daily.read, ['commerce.key']);
     assert.deepEqual(daily.empty, NOT_BEGUN);
     assert.ok(daily.changed.length >= 13, `only ${daily.changed}`);
     assert.deepEqual(daily.changed.filter(name => ADMINISTERED.includes(name)), []);

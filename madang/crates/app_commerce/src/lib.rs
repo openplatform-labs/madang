@@ -5,6 +5,8 @@
 mod cart;
 pub mod channel;
 pub mod desk;
+pub mod evidence;
+pub mod key;
 pub mod mark;
 pub mod member;
 mod moving;
@@ -30,6 +32,8 @@ pub fn register(b: &mut Builder) -> Res<()> {
     cart::register(b)?;
     order::register(b)?;
     moving::register(b)?;
+    key::register(b)?;
+    evidence::register(b)?;
     b.seed(channel::seed);
     b.seed(moving::seed);
     Ok(())

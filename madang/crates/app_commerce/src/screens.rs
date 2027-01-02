@@ -19,6 +19,7 @@ pub(crate) fn screens(s: &mut Screens) {
     sites(s);
     members(s);
     documents(s);
+    crate::evidence::screens(s);
 }
 
 fn channels(s: &mut Screens) {

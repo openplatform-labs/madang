@@ -1,9 +1,10 @@
 use crate::def::registry::{FieldNo, Registry};
 use crate::disk::{Fault, Files, Kept, Postgres, Twin, Which};
-use crate::store::Store;
+use crate::store::{Store, no_slot};
 use crate::system;
 use crate::tx::Note;
 use crate::tx::{Ctx, Tx};
+use crate::value::Value;
 use mbase::{Clock, Error, Res, platform};
 use mpg::Place;
 use mpg::testing::{Base, is_asked};
@@ -270,6 +271,23 @@ impl Db {
         if let Some(files) = &mut self.files {
             files.simulate(fault);
         }
+    }
+
+    /// For tests: changes a record in memory as somebody would who gets at the files, past every rule and check. No module
+    /// ever gets a `Db`.
+    pub fn forge<V: Into<Value>>(&mut self, model: &str, id: i64, name: &str, value: V) -> Res<()> {
+        let field = self.reg.field(model, name)?;
+        let slot = field.slot.ok_or_else(|| no_slot(name))?;
+        let table = self.store.table_mut(field.model)?;
+        table.set(id, slot, &value.into())?;
+        Ok(())
+    }
+
+    /// For tests: takes a record away in the same way.
+    pub fn forge_gone(&mut self, model: &str, id: i64) -> Res<()> {
+        let model = self.reg.model(model)?.no;
+        self.store.table_mut(model)?.remove(id)?;
+        Ok(())
     }
 
     /// Looks for anything that shouldn't be: indexes that differ from the records, links that lead nowhere, stored

@@ -95,6 +95,10 @@ impl Site {
         match (request.method, request.path.as_str()) {
             (Method::Post, "/a2ui") => pages::answer(&self.door, &self.screens, request),
             (Method::Get, "/health") => Response::text(200, "ok\n"),
+            (Method::Get, path) if path.starts_with("/evidence/") => {
+                let order = path.strip_prefix("/evidence/").unwrap_or_default();
+                pages::file(&self.door, request, order)
+            }
             _ => Response::text(404, "찾는 주소가 없습니다.\n"),
         }
     }

@@ -110,11 +110,14 @@ class Basket extends Part {
   }
 }
 @Component({selector: 'a-orders', imports: [parts.Orders], template: `<shop-orders [list]="value('list', undefined)"/>`}) class Orders extends Part {}
-@Component({selector: 'a-shipments', imports: [parts.Shipments], template: `<shop-shipments [list]="value('list', undefined)"/>`}) class Shipments extends Part {}
+@Component({selector: 'a-shipments', imports: [parts.Shipments], template: `<shop-shipments [list]="value('list', undefined)" [me]="value('me', undefined)" [busy]="host.waiting() > 0" (receive)="fire('onReceive', {mark: $event})"/>`}) class Shipments extends Part {}
 @Component({selector: 'a-invoices', imports: [parts.Invoices], template: `<shop-invoices [list]="value('list', undefined)"/>`}) class Invoices extends Part {}
 @Component({selector: 'a-order', imports: [parts.OrderView], template: `<shop-order [it]="value('it', undefined)"/>`}) class Order extends Part {}
+@Component({selector: 'a-proofs', imports: [parts.Proofs], template: `<shop-proofs [list]="value('list', undefined)" [order]="value('order', undefined)"/>`}) class Proofs extends Part {}
+@Component({selector: 'a-evidence', imports: [parts.Evidence], template: `<shop-evidence [it]="value('it', undefined)" [busy]="host.waiting() > 0" (sign)="fire('onSign', {...$event})"/>`}) class Evidence extends Part {}
+@Component({selector: 'a-keys', imports: [parts.Keys], template: `<shop-keys [me]="value('me', undefined)" [list]="value('list', undefined)" [busy]="host.waiting() > 0" (add)="fire('onAdd', {...$event})" (end)="fire('onEnd', {mark: $event})"/>`}) class Keys extends Part {}
 
-const views = {Column, Row, Title, Top, Login, Join, Account, Notice, Search, Shelf, Basket, Orders, Order, Shipments, Invoices};
+const views = {Column, Row, Title, Top, Login, Join, Account, Notice, Search, Shelf, Basket, Orders, Order, Shipments, Invoices, Proofs, Evidence, Keys};
 const schema = Catalog.fromJson(definition as never);
 const entries = [...schema.components.values()].map(api => {
   const made = createComponentImplementation(api, views[api.name as keyof typeof views]);

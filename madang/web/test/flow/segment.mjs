@@ -40,7 +40,7 @@ await office.work({
     await admin.shot('1-segments');
     await admin.visit('form/account.settings/1');
     await admin.press('edit');
-    await admin.fill({segments_since: day(-30), common_segment_id: '공통'});
+    await admin.fill({segments_since: day(0), common_segment_id: '공통'});
     await admin.save();
     await admin.visit('form/segment.first/new');
     await admin.fill({category_id: '사무용품', segment_id: '사무용품사업부'});

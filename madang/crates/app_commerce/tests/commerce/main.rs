@@ -5,6 +5,8 @@ mod closed;
 #[cfg(test)]
 mod drift;
 #[cfg(test)]
+mod evidence;
+#[cfg(test)]
 mod members;
 #[cfg(test)]
 mod moving;

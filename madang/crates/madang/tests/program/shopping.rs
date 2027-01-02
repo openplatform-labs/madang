@@ -1,7 +1,8 @@
 //! The people of two customers at the port of their own, in the invented company with everything that it has.
 
 use app_base::{partner, product};
-use app_commerce::{channel, member, site};
+use app_commerce::evidence::{self, check, watch};
+use app_commerce::{channel, key, member, site};
 use app_sale::order;
 use mbase::platform::{lock, spawn_named};
 use mbase::{Clock, DateTime, Error, Json, Res};
@@ -9,7 +10,7 @@ use mhttp::{Assets, Method, Request, Server, StopFlag};
 use mkernel::*;
 use mprogram::commerce::Customers;
 use mprogram::config::{Wish, read};
-use mprogram::{serve, standard};
+use mprogram::{connect, serve, standard};
 use mui::testing::{Browser, HASH_ROUNDS, open, user};
 use mui::{App, Rules};
 use std::io::{Read, Write};
@@ -264,7 +265,9 @@ fn a_login_is_good_at_the_site_where_it_was_made() -> Res<()> {
         assert_eq!(status, 200);
         tokens.push(told.str("token")?.to_string());
     }
-    let paths = ["me", "products", "orders", "logout", "password"];
+    let paths = [
+        "me", "products", "orders", "evidence", "keys", "keys/new", "logout", "password",
+    ];
     for (at, token) in [
         (there, &tokens[0]),
         (here, &tokens[1]),
@@ -285,6 +288,134 @@ fn a_login_is_good_at_the_site_where_it_was_made() -> Res<()> {
     })?;
     assert_eq!(market.call_at(here, &tokens[0], "me", "{}").0, 401);
     assert_eq!(market.call_at(there, &tokens[1], "me", "{}").0, 200);
+    Ok(())
+}
+
+/// Starts the evidence of the company that sells. Gives the token of a connection that keeps the hashes, and of one that may
+/// do nothing.
+fn keepers(market: &Market) -> Res<[String; 2]> {
+    let channel = market.channels[0];
+    market.app.run(&Ctx::system(), |tx| {
+        let company = tx.link(channel::MODEL, channel, "company_id")?.unwrap();
+        let watch = tx.create(watch::MODEL, vals! { "company_id" => company })?;
+        tx.run_action(watch::MODEL, "start", &[watch], &Vals::new())?;
+        let task = tx.find("ir.task", field("name").eq("serve/evidence"))?;
+        let mut tokens = [String::new(), String::new()];
+        for (token, tasks) in tokens.iter_mut().zip([vec![task.unwrap()], vec![]]) {
+            let vals = vals! { "name" => "증거", "company_id" => company, "task_ids" => tasks };
+            let connection = tx.create("ir.connection", vals)?;
+            *token = tx.new_token(connection)?;
+        }
+        Ok(tokens)
+    })
+}
+
+/// The whole invented company keeps its evidence from its first day on, with refunds and orders that go out in parts.
+#[test]
+fn a_company_at_work_is_no_alarm() -> Res<()> {
+    let app = open(standard::MODULES)?;
+    let company = app.run(&Ctx::system(), |tx| {
+        let watch = tx.create(watch::MODEL, Vals::new())?;
+        tx.run_action(watch::MODEL, "start", &[watch], &Vals::new())?;
+        tx.link(watch::MODEL, watch, "company_id")
+    })?;
+    app.run(&Ctx::system(), standard::load_demo)?;
+    let report = app.run(&Ctx::system(), |tx| check::company(tx, company.unwrap()))?;
+    assert!(
+        report.evidence > 30 && report.troubles == 0,
+        "{} {}",
+        report.evidence,
+        report.troubles
+    );
+    app.run(&Ctx::system(), |tx| {
+        let refunds = field("entry_id.kind").eq("sale_refund");
+        let partly = field("backorder_of_id").is_set();
+        assert!(tx.count(evidence::MODEL, refunds)? > 0);
+        assert!(tx.count("stock.transfer", partly)? > 0);
+        Ok(())
+    })
+}
+
+/// Whoever finds the screen of a customer open can't make themselves somebody who signs for them.
+#[test]
+fn a_key_takes_the_password_once_more() -> Res<()> {
+    let market = market()?;
+    let token = market.join(0)?;
+    let key = |password: &str| {
+        format!(
+            r#"{{{password}"algorithm":"ES256","public":"cHVibGlj","credential":"abc","place":"localhost","from":"192.0.2.1"}}"#
+        )
+    };
+    let right = key(&format!(r#""password":"{PASSWORD}","#));
+    // The company keeps no evidence yet.
+    assert_eq!(market.call(&token, "keys/new", &right).0, 422);
+    keepers(&market)?;
+    let count = || {
+        market
+            .app
+            .run(&Ctx::system(), |tx| tx.count(key::MODEL, Domain::All))
+    };
+    for wrong in ["", r#""password":"","#, r#""password":"wrong","#] {
+        let status = market.call(&token, "keys/new", &key(wrong)).0;
+        assert_eq!(status, 422, "{wrong}");
+    }
+    assert_eq!(market.call("", "keys/new", &right).0, 401);
+    assert_eq!(count()?, 0);
+    let (status, told) = market.call(&token, "keys/new", &right);
+    assert_eq!((status, told.arr("rows")?.len(), count()?), (200, 1, 1));
+    // Another customer doesn't see it, and a guesser is stopped.
+    let other = market.join(1)?;
+    assert_eq!(
+        market.call(&other, "keys", "{}").1.arr("rows")?,
+        &[] as &[Json]
+    );
+    let wrong = key(r#""password":"a guess","#);
+    let mut last = 0;
+    for _ in 0..200 {
+        last = market.call(&token, "keys/new", &wrong).0;
+    }
+    assert_eq!((last, count()?), (429, 1));
+    Ok(())
+}
+
+#[test]
+fn only_a_connection_that_may_asks_for_the_hashes() -> Res<()> {
+    let market = market()?;
+    let [keeper, other] = keepers(&market)?;
+    let app = market.app.admin();
+    let ask = |token: &str, path: &str, body: &str| {
+        let mut request = Request::new(Method::Post, path, body);
+        request
+            .headers
+            .add("Authorization", &format!("Bearer {token}"));
+        let response = connect::answer(&app, &request);
+        let text = String::from_utf8_lossy(response.body()).to_string();
+        (response.status(), text)
+    };
+    let take = "/api/ask/evidence/take";
+    let (status, told) = ask(&keeper, take, r#"{"after":0}"#);
+    assert_eq!(status, 200, "{told}");
+    let heads = Json::parse(&told)?;
+    assert!(heads.arr("heads")?.len() > 5, "{told}");
+    // Numbers and hashes, and nothing that anybody has bought.
+    for secret in ["볼트", "S26", "document", "random"] {
+        assert!(!told.contains(secret), "{secret}");
+    }
+    for (token, path, body, expected) in [
+        (&other, take, r#"{"after":0}"#, 403),
+        (&"x".to_string(), take, r#"{"after":0}"#, 401),
+        (&keeper, take, "{}", 422),
+        (&keeper, "/api/ask/evidence/other", "{}", 422),
+        (&keeper, "/api/ask/evidence", "{}", 422),
+        (&keeper, "/api/ask/nothing/take", "{}", 403),
+        (&keeper, "/api/draft/take", "{}", 403),
+    ] {
+        assert_eq!(ask(token, path, body).0, expected, "{path} {body}");
+    }
+    // It gets no letters either.
+    let none = r#"{"last":{"out":null,"in":null}}"#;
+    let (_, told) = ask(&keeper, "/api/out/take", none);
+    assert!(!told.contains("subject"), "{told}");
     Ok(())
 }
 

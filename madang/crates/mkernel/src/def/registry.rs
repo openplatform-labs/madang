@@ -9,6 +9,7 @@ use super::offer::Offer;
 use super::receiver::Receiver;
 use super::rules::{GroupSpec, RuleSpec, Sequence};
 use super::script::{Batch, Court, Script, Source, Start};
+use super::service::Service;
 use super::spec::{BatchFn, InverseFn, RecordFn, Talks};
 use super::tally::{Joint, Tally, TallyPlace};
 use crate::domain::Domain;
@@ -47,6 +48,7 @@ pub struct Registry {
     /// By the model.
     pub(crate) extras: BTreeMap<String, ExtraPlace>,
     pub(crate) receivers: BTreeMap<String, Receiver>,
+    pub(crate) services: BTreeMap<String, Service>,
     /// See `Builder::secret`. By model and field.
     pub(crate) secrets: BTreeSet<(String, String)>,
     pub(crate) court: Court,

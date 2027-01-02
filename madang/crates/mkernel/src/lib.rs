@@ -18,6 +18,7 @@ pub use def::automation::Automation;
 pub use def::offer::{Arg, ArgKind, Gives, Offer, OfferFn};
 pub use def::receiver::{Part, PartKind, ReceiveFn, Receiver};
 pub use def::script;
+pub use def::service::{Service, ServiceFn};
 pub use def::tally::Tally;
 pub use def::{
     Access, Action, Builder, Field, FieldDef, Kind, ModelBuilder, ModelDef, Outcome, Registry,

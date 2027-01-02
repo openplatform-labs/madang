@@ -339,3 +339,46 @@ fn the_memory_counts_what_it_keeps() {
     memory.forget("b");
     assert_eq!(memory.bytes(), 0);
 }
+
+#[test]
+fn evidence_is_read_signed_and_taken_home() -> Res<()> {
+    let stand = Stand::new(None)?;
+    let me = "madang_shop=tok_buyer";
+    assert!(stand.ask(me, &arrive("order/o1")).has("\"kind\":\"주문\""));
+    assert!(
+        stand
+            .ask(me, &act("shipment.receive", r#"{"mark":"s1"}"#))
+            .has("\"location\":\"evidence/e1\"")
+    );
+    let sign = r#"{"mark":"e1","hash":"00","credential":"c","device":"d","client":"c","signature":"s","total":"1"}"#;
+    let told = stand.ask(me, &act("evidence.sign", sign));
+    assert!(told.has("서명을 보냈습니다"), "{}", told.body);
+    assert_eq!(stand.said("evidence/sign", "signature"), "s");
+    assert_eq!(stand.said("evidence/sign", "total"), "");
+    let key = |password: &str| {
+        let key = r#""algorithm":"ES256","public":"p","credential":"c","place":"localhost""#;
+        act("key.add", &format!(r#"{{"password":"{password}",{key}}}"#))
+    };
+    let wrong = stand.ask(me, &key("no"));
+    assert!(wrong.has("맞지 않습니다") && !wrong.has("createSurface"));
+    assert!(stand.ask(me, &key("yes")).has("\"mark\":\"k1\""));
+    assert_eq!(stand.said("keys/new", "from"), "127.0.0.1");
+    let file = |cookie: &str, order: &str| {
+        let mut request = Request::new(Method::Get, &format!("/evidence/{order}"), "");
+        request.headers.add("Cookie", cookie);
+        stand.site.answer(&request)
+    };
+    let told = file(me, "o1");
+    assert_eq!(told.status(), 200);
+    assert_eq!(
+        told.header_value("Content-Disposition"),
+        Some("attachment; filename=\"evidence-S-1X1.json\"")
+    );
+    assert_eq!(told.body(), br#"{"format":"madang-evidence-file/1"}"#);
+    assert_eq!(file(me, "o2").status(), 404);
+    assert_eq!(file("", "o1").status(), 401);
+    // Who sees no prices sees none of it.
+    let told = stand.ask("madang_shop=viewer", &arrive("evidence/e1"));
+    assert!(told.has("\"location\":\"goods\""));
+    Ok(())
+}

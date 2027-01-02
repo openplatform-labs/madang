@@ -1,15 +1,14 @@
 //! A client for PostgreSQL that speaks version 3 of its protocol over TCP. It logs in with SCRAM-SHA-256 only and has no TLS.
 
-mod base64;
 mod client;
 mod login;
 pub mod testing;
 mod trouble;
 mod wire;
 
-pub use base64::{from_base64, to_base64};
 pub use client::{Client, Rows};
 pub use login::{Proof, prove};
+pub use mbase::crypto::{from_base64, to_base64};
 pub use trouble::{Reply, Trouble};
 
 use std::net::SocketAddr;

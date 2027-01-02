@@ -2,9 +2,11 @@
 # usage: postgres-tests.sh [part...]
 # Runs the tests that need PostgreSQL, and those of the kernel and of the whole program once more with their records in
 # PostgreSQL. It starts a server of its own with docker, which is gone afterwards.
-# The parts are breaking, kernel, modules, program, changing, running, letters and killing; all of them without one.
+# The parts are breaking, kernel, modules, program, changing, running, letters, evidence and killing; all of
+# them without one.
 # POSTGRES_IMAGE is the image, LOGS a folder for what the tests say. `running` needs node and target/release/madang, or
-# PROGRAM, and `letters` needs node and target/release/examples/letters, or LETTERS.
+# PROGRAM, `letters` needs node and target/release/examples/letters, or LETTERS, and `evidence` needs Chrome and
+# madang_shop beside PROGRAM.
 set -u
 cd "$(dirname "$0")/.."
 if ! docker info > /dev/null 2>&1; then
@@ -34,7 +36,7 @@ done
 export MADANG_TEST_POSTGRES=127.0.0.1:$port MADANG_TEST_POSTGRES_PASSWORD_FILE=$folder/own-password \
     MADANG_TEST_CONTAINER=$name
 
-wanted=${*:-breaking kernel modules program changing running letters killing}
+wanted=${*:-breaking kernel modules program changing running letters evidence killing}
 part() {
     local part=$1 begun=$SECONDS
     shift
@@ -49,7 +51,10 @@ part() {
     fi
 }
 
-cargo test --quiet --workspace --no-run || exit 1
+# The others take a program that is there already.
+if [[ " $wanted " =~ \ (breaking|killing|kernel|modules|program|changing)\  ]]; then
+    cargo test --quiet --workspace --no-run || exit 1
+fi
 # These two are about time, so they are alone.
 part breaking cargo test --quiet -p mkernel --test kernel -- postgres:: home:: post:: --ignored --skip a_server_that_is_killed
 if [[ " $wanted " == *" killing "* ]]; then
@@ -60,6 +65,7 @@ fi
 # It stops the server, so it is alone too.
 part running node crates/madang/tests/postgres.mjs "${PROGRAM:-target/release/madang}"
 part letters node crates/madang/tests/letters.mjs "${LETTERS:-target/release/examples/letters}"
+part evidence node web/test/flow/evidence.mjs "${PROGRAM:-target/release/madang}"
 # The first four are about the files, and the rest about what only a database in memory is strict about.
 part kernel cargo test --quiet -p mkernel --test kernel -- --skip crash:: --skip snapshots:: --skip oldfiles:: --skip speed:: \
     --skip a_computation_can_only_read_what_it_declares --skip a_form_that_would_save_something_else_is_a_mistake \

@@ -17,6 +17,8 @@ const WRONG: &str = "토큰이 맞지 않습니다.";
 const MOST: usize = 10;
 /// How many of its own list a stopped connector sends at once.
 const MOST_COMPARED: usize = 1000;
+/// A module answers what comes after it.
+const ASK: &str = "/api/ask/";
 const PATHS: [&str; 5] = [
     "/api/out/take",
     "/api/out/done",
@@ -27,7 +29,7 @@ const PATHS: [&str; 5] = [
 
 pub fn answer(app: &App, request: &Request) -> Response {
     let path = request.path.as_str();
-    let is_known = PATHS.contains(&path) || path.starts_with("/api/in/");
+    let is_known = PATHS.contains(&path) || path.starts_with("/api/in/") || path.starts_with(ASK);
     if request.method != Method::Post || !is_known {
         return Response::text(404, "찾는 주소가 없습니다.\n");
     }
@@ -43,6 +45,12 @@ pub fn answer(app: &App, request: &Request) -> Response {
         "/api/out/compare" => compare(app, connection, &ctx, &body),
         "/api/draft/take" => take_draft(app, connection, &ctx),
         "/api/draft/done" => end_draft(app, connection, &ctx, &body),
+        _ if path.starts_with(ASK) => {
+            let rest = path.strip_prefix(ASK).unwrap_or_default();
+            let (name, what) = rest.split_once('/').unwrap_or((rest, ""));
+            let told = app.run(&ctx, |tx| tx.serve(connection, name, what, &body))?;
+            Ok(Ok(told))
+        }
         _ => {
             let task = path.strip_prefix("/api/in/").unwrap_or_default();
             bring(app, connection, &ctx, task, &body)

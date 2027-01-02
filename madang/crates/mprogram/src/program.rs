@@ -3,6 +3,7 @@
 use crate::commerce::Customers;
 use crate::config::{self, Bundle, Chore, Config, Data, Door, Wish};
 use crate::{connect, first_start, serve, standard};
+use app_commerce::evidence::check;
 use app_commerce::member;
 use app_hr::directory;
 use mbase::platform::{log, spawn_named};
@@ -242,6 +243,7 @@ impl Program {
         app.run(&Ctx::system(), |tx| {
             manage::tell(tx, &own, &loaded.files, failed)
         })?;
+        look_at_evidence(&app);
         Ok(Started {
             app,
             office,
@@ -334,6 +336,23 @@ impl Program {
         let loaded = self.load(folder, &[])?;
         let db = home.open(loaded.registry, Clock::system())?;
         Ok((db, loaded.channels))
+    }
+}
+
+/// What doesn't fit is for a person to look at, and the work goes on. So does it if the looking itself fails.
+fn look_at_evidence(app: &App) {
+    match app.run(&Ctx::system(), check::all) {
+        Ok(reports) => {
+            for report in reports {
+                let level = if report.troubles == 0 { "info" } else { "warn" };
+                let (evidence, troubles) = (report.evidence, report.troubles);
+                log(
+                    level,
+                    &format!("evidence: {evidence} checked, {troubles} troubles"),
+                );
+            }
+        }
+        Err(error) => log("error", &format!("evidence: not checked: {error}")),
     }
 }
 

@@ -1,7 +1,7 @@
 //! From the cart to the order. One cart makes one order at most, however often it is sent.
 
 use super::goods::{visible, wanted};
-use super::{amount, bad, denied, maybe, missing, own, papers, places, words};
+use super::{amount, bad, denied, maybe, missing, own, papers, places, proof, words};
 use crate::member::Me;
 use crate::order::{self as ours, Wish};
 use crate::{cart as carts, channel, mark};
@@ -166,6 +166,7 @@ pub(super) fn place(tx: &mut Tx, me: &Me, body: &Json) -> Res<Json> {
         let vals = vals! { ours::ACCEPTED => tx.now(), ours::SUM => total };
         tx.write(order::MODEL, &[made], vals)?;
         tx.set(carts::MODEL, cart, "order_id", made)?;
+        proof::placed(tx, me, made)?;
         if tx.flag(channel::MODEL, me.channel, "confirms_itself")? && has_prices(tx, made)? {
             // What can't be confirmed by itself waits for us, and the customer has ordered all the same.
             match tx.attempt(|tx| order::confirm(tx, made)) {
