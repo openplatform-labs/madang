@@ -39,7 +39,8 @@ pub(crate) fn register(b: &mut Builder) -> Res<()> {
             "user_id",
             many2one("책임자", "res.users")
                 .on_delete_restrict()
-                .tracked(),
+                .tracked()
+                .help("'부문 책임' 권한이 있는 사람이면 이 부문과 그 아래 부문의 손익을 봅니다."),
         )
         .field(
             "company_id",

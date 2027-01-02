@@ -1,5 +1,6 @@
 //! Many things that happen in no order.
 
+use crate::owner::{keeps_to, login};
 use crate::setup::*;
 use app_account::entry;
 use app_segment::shift::shift;
@@ -23,7 +24,7 @@ fn run(mut seed: u64, turns: usize, shifts: bool, blocks: bool) -> Res<[usize; K
             .wrapping_add(1_442_695_040_888_963_407);
         ((seed >> 33) as usize).checked_rem(sides).unwrap()
     };
-    let (firm, goods, parts, job, dollars, people) = step(&mut db, |tx| {
+    let (firm, goods, parts, job, dollars, people, [lead, above]) = step(&mut db, |tx| {
         let firm = firm(tx)?;
         let other = apart(tx, "기타")?;
         let tape = product(tx, "테이프", "0")?;
@@ -47,7 +48,23 @@ fn run(mut seed: u64, turns: usize, shifts: bool, blocks: bool) -> Res<[usize; K
         if blocks {
             crate::block::block(tx)?;
         }
-        Ok((firm, goods, [own, bare], job, list, [maker, clerk]))
+        // In charge of the machines, and of what is common while it stands below another of theirs.
+        let lead = login(tx, "lead", &[app_segment::OWNER])?;
+        let above = segment(tx, "지원")?;
+        tx.write(
+            SEGMENT,
+            &[firm.machines, above],
+            vals! { "user_id" => lead },
+        )?;
+        Ok((
+            firm,
+            goods,
+            [own, bare],
+            job,
+            list,
+            [maker, clerk],
+            [lead, above],
+        ))
     })?;
     let segments = [firm.machines, firm.parts, firm.common];
     let mut done = [0usize; KINDS];
@@ -229,7 +246,12 @@ fn run(mut seed: u64, turns: usize, shifts: bool, blocks: bool) -> Res<[usize; K
             Err(other) => return Err(other),
         }
         if turn % 10 == 0 {
-            step(&mut db, |tx| agrees(tx, &views))?;
+            step(&mut db, |tx| {
+                let below = [None, Some(above)][turn.wrapping_div(10) % 2];
+                tx.set(SEGMENT, firm.common, "parent_id", below)?;
+                agrees(tx, &views)
+            })?;
+            keeps_to(&mut db, &views, lead)?;
         }
         if turn % 100 == 0 {
             step(&mut db, |tx| {

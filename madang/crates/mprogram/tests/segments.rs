@@ -94,7 +94,19 @@ fn nothing_changes_without_segments() -> Res<()> {
     })?;
     let before = book(plain, &fields)?;
     assert!(before.len() > 50_000, "{}", before.len());
-    let after = book(open(standard::MODULES)?, &fields)?;
+    let mut after = book(open(standard::MODULES)?, &fields)?;
+    // There is one right more to give, and nobody has it.
+    let code = format!("{:?}", Value::from(app_segment::OWNER));
+    let own = after
+        .iter()
+        .find(|((model, _, name), value)| {
+            model == "res.groups" && name == "code" && **value == code
+        })
+        .map(|((_, id, _), _)| *id);
+    let own = one(own)?;
+    let people = after.get(&("res.groups".to_string(), own, "people".to_string()));
+    assert_eq!(people, Some(&format!("{:?}", Value::Refs(Vec::new()))));
+    after.retain(|(model, id, _), _| model != "res.groups" || *id != own);
     let keys: BTreeSet<_> = before.keys().chain(after.keys()).collect();
     let other: Vec<_> = keys
         .into_iter()

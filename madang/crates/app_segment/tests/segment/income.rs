@@ -15,14 +15,14 @@ pub fn amount(cell: Option<&ReportCell>) -> Dec {
     }
 }
 
-fn name(row: &ReportRow) -> String {
+pub fn name(row: &ReportRow) -> String {
     match row.cells.first() {
         Some(ReportCell::Text(name)) => name.trim().to_string(),
         _ => String::new(),
     }
 }
 
-fn labels(report: &Report) -> Vec<&str> {
+pub fn labels(report: &Report) -> Vec<&str> {
     report
         .columns
         .iter()
@@ -36,20 +36,20 @@ pub fn report(tx: &mut Tx, views: &Views, key: &str, params: Vals) -> Res<Report
 }
 
 /// By the name of the row, one of the columns.
-fn column(report: &Report, place: usize) -> BTreeMap<String, Dec> {
+pub fn column(report: &Report, place: usize) -> BTreeMap<String, Dec> {
     let rows = report.rows.iter();
     rows.map(|row| (name(row), amount(row.cells.get(place))))
         .filter(|(_, amount)| !amount.is_zero())
         .collect()
 }
 
-fn figure(report: &Report, row: &str, label: &str) -> Dec {
+pub fn figure(report: &Report, row: &str, label: &str) -> Dec {
     let place = labels(report).iter().position(|own| *own == label).unwrap();
     column(report, place).get(row).copied().unwrap_or(Dec::ZERO)
 }
 
 /// What the lines come to that a figure opens.
-fn behind(tx: &mut Tx, row: &ReportRow, place: usize) -> Res<Dec> {
+pub fn behind(tx: &mut Tx, row: &ReportRow, place: usize) -> Res<Dec> {
     let own = row.cells_open.iter().find(|(own, _)| *own == place);
     let Some(Outcome::OpenList { model, domain, .. }) =
         own.map(|(_, outcome)| outcome).or(row.opens.as_ref())

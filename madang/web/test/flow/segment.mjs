@@ -1,12 +1,12 @@
 // Segments in the books: who manages the books says which goods are of which, a buyer finds the segment on the line
-// without choosing, the result by segment adds up and opens the cost that nobody gave one, an entry moves it, and a
-// company that wants it so lets nobody leave it out. Usage: node web/test/flow/segment.mjs
+// without choosing, the result by segment adds up and opens the cost that nobody gave one, who is in charge of one sees
+// that one and nothing else, an entry moves the cost, and a company that wants it so lets nobody leave it out. Usage: node web/test/flow/segment.mjs
 // [PROGRAM [ASSETS]], from the workspace. Pictures are left in web/test/out/flow/segment.
 import assert from 'node:assert/strict';
-import {booksAgree, day, finish, openTeam} from './team.mjs';
+import {booksAgree, day, finish, openTeam, openTeamOf} from './team.mjs';
 
-const {office, team} = await openTeam('segment', ['admin', 'purchase', 'account']);
-const {admin, purchase, account} = team;
+const {office, team} = await openTeam('segment', ['admin', 'purchase', 'account', 'root']);
+const {admin, purchase, account, root} = team;
 const made = {};
 
 const create = async (model, values) => {
@@ -17,7 +17,7 @@ const create = async (model, values) => {
 };
 
 /** The rows of the report on the screen by the text of their first cell. */
-const figures = async () => new Map(await account.page.js(
+const figures = async (who = account) => new Map(await who.page.js(
   `[...document.querySelectorAll('madang-table tbody tr')].map(r => [...r.children].map(c => readable(c))).map(c => [c[0], c])`));
 
 await office.work({
@@ -101,6 +101,58 @@ await office.work({
     await account.fill({segment: '사무용품사업부'});
     await account.shot('5-months');
     assert.equal((await account.texts('madang-table thead th')).includes('지정 안 됨'), false);
+  },
+
+  async 'who is in charge of one sees that one and nothing else'() {
+    const password = 'boomun-chaegim-27';
+    await root.visit('form/res.users/new');
+    await root.fill({name: '부문장', login: 'lead', email: 'lead@mosang.example', group_ids: '부문 책임'});
+    await root.save();
+    await root.saved('res.users');
+    await root.press('help');
+    await root.shows('dialog[open]');
+    await root.page.click('dialog[open] input');
+    await root.page.type(password);
+    await root.click('dialog[open] [data-kind="primary"]:not(dialog:not([open]) *)');
+    await root.page.wait(`!document.querySelector('dialog[open]')`);
+    const {lead} = await openTeamOf(office, ['lead']);
+    await lead.open('home');
+    await lead.signIn('lead', password);
+    await lead.shown('home');
+    await lead.visit('report/segment.income');
+    await lead.shot('6-lead-of-none');
+    assert.match(await lead.text('body'), /책임자인 부문이 없습니다/);
+
+    await account.visit('report/segment.income');
+    await account.fill({segment: '사무용품사업부', compare: 'months'});
+    const wanted = await figures();
+    await admin.visit('list/segment.segment');
+    await admin.openRow('사무용품사업부');
+    await admin.press('edit');
+    await admin.fill({user_id: '부문장'});
+    await admin.save();
+    await lead.visit('home');
+    await lead.visit('report/segment.income');
+    await lead.shot('6-lead');
+    const own = await figures(lead);
+    assert.deepEqual([...own], [...wanted]);
+    const quiet = async () => assert.doesNotMatch(await lead.text('body'), /700,000|부문 없는 급여|지정 안 됨|부문이 빠진 줄 \d/);
+    await quiet();
+    await lead.openRow('판매비와관리비');
+    await lead.shown('list/account.move.line');
+    await lead.shot('6-lead-lines');
+    assert.match(await lead.text('body'), /300,000/);
+    await quiet();
+    await lead.openRow('300,000');
+    await lead.page.wait(`document.getElementById('main')?.dataset.location.startsWith('form/account.move.line/')`);
+    await lead.shot('6-lead-line');
+    await quiet();
+    for (const place of ['list/account.move.line', 'list/account.move.line?facets=no_segment', `form/account.move/${made.entry}`, 'report/account.income']) {
+      await lead.visit(place);
+      await quiet();
+    }
+    await lead.shot('6-lead-refused');
+    lead.quiet();
   },
 
   async 'the accountant moves it, and both lines say so'() {

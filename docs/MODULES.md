@@ -25,11 +25,11 @@ app_base ← app_hr, app_crm, app_stock, app_account ← app_sale, app_purchase,
 | app_account | `account.reader` 장부 조회 ⊂ `account.user` 회계 ⊂ `account.manager` 회계 관리 |
 | app_purchase | `purchase.user` 구매 ⊂ `purchase.manager` 구매 관리 |
 | app_job | `job.user` 수주 프로젝트 ⊂ `job.owner` 수주 프로젝트 책임 ⊂ `job.manager` 수주 프로젝트 관리 |
-| app_segment | 없음. 부문과 그 규칙은 `account.manager`가 정하고, 부문의 이름은 모두가 본다 |
+| app_segment | `base.cost` ⊂ `segment.owner` 부문 책임: 맡은 부문과 그 아래의 손익과 그 줄. 부문과 그 규칙은 `account.manager`가 정하고, 부문의 이름은 모두가 본다 |
 
 `sales.own`은 담당자가 자신이거나 비어 있는 문서만 본다. 다른 모듈의 문서를 만들어야 하는 행동(주문 확정 → 출고, 주문 → 송장)은 그 행동 안에서만 `sudo`로 하고, 만들어진 문서를 볼 권리는 따로 따진다.
 
-- **원가와 매입 단가는 `base.cost`가 있는 사람만 본다**: `product.product.cost`와 공급처 가격. 구매, 상품 관리, 장부 조회, 영업 관리에 들어 있고(창고 관리와 구매 관리는 상품 관리를 거쳐) 본인 영업, 전체 영업, 창고에는 없다. 원가로 계산한 값은 더 좁다: 주문의 원가와 매출총이익은 `sales.manager`만, 입출고 품목의 원가는 `stock.manager`만, 재고 금액 내역(`stock.value`)은 `stock.manager`와 `account.reader`만 본다. 새 화면이 원가로 계산한 값을 보이면 그 값에도 그룹을 붙인다.
+- **원가와 매입 단가는 `base.cost`가 있는 사람만 본다**: `product.product.cost`와 공급처 가격. 구매, 상품 관리, 장부 조회, 영업 관리, 부문 책임에 들어 있고(창고 관리와 구매 관리는 상품 관리를 거쳐) 본인 영업, 전체 영업, 창고에는 없다. 원가로 계산한 값은 더 좁다: 주문의 원가와 매출총이익은 `sales.manager`만, 입출고 품목의 원가는 `stock.manager`만, 재고 금액 내역(`stock.value`)은 `stock.manager`와 `account.reader`만 본다. 새 화면이 원가로 계산한 값을 보이면 그 값에도 그룹을 붙인다.
 - **회사의 경계는 언제나 `restrict`이고 `permit`이 아니다**: `.restrict("crud", in_my_companies())`, 회사가 비면 모두의 것인 모델은 `in_my_companies_or_shared()`. `permit`은 서로 더해지므로, 회사 조건을 `permit`에 적으면 다른 그룹의 더 넓은 허가가 경계를 지운다.
 - 이름도 감출 모델은 `private_names()`이다. 지금은 `crm.lead`와 `app_job`의 모델(비목 `job.kind`만 빼고)이고, 남의 기회는 문서에서 "비공개"로 보인다. 코드에서 이름이 필요하면 `tx.name_of(..)`를 쓴다.
 

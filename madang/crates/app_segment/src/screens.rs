@@ -1,8 +1,9 @@
 //! The segments and what gives them, and the segment on the lines of the other documents.
 
+use crate::OWNER;
 use crate::axis::OF;
 use crate::{first, missing, report, segment, settings, shift};
-use app_account::{entry, settings::MODEL as SETTINGS};
+use app_account::{READER, entry, settings::MODEL as SETTINGS};
 use app_job::job;
 use app_purchase::order;
 use app_stock::transfer;
@@ -29,7 +30,7 @@ fn segments(s: &mut Screens) {
     s.list(
         ListView::new(segment::MODEL, "부문")
             .stage(SETUP)
-            .groups(&[app_account::READER])
+            .groups(&[READER])
             .columns(&["full_name", "user_id"])
             .column(Column::new("company_id").hide_narrow())
             .facet(Facet::new("archived", "보관됨", field("active").eq(false)))
@@ -64,7 +65,7 @@ fn firsts(s: &mut Screens) {
     s.list(
         ListView::new(first::MODEL, "처음 부문")
             .stage(SETUP)
-            .groups(&[app_account::READER])
+            .groups(&[READER])
             .columns(&["by", "label", OF])
             .column(Column::new("company_id").hide_narrow())
             .facet_each("by")
@@ -114,7 +115,8 @@ fn documents(s: &mut Screens) {
 
 fn ledger(s: &mut Screens) {
     s.change_list(entry::LINE, |list| {
-        list.column(Column::new(OF).hide_narrow())
+        list.groups(&[READER, OWNER])
+            .column(Column::new(OF).hide_narrow())
             .group_by(&[OF])
             .facet(Facet::computed(missing::FACET, missing::TITLE, missing::all).group("segment"))
             .bulk(shift::ACTION)

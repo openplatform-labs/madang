@@ -9,6 +9,8 @@ mod example;
 #[cfg(test)]
 mod income;
 #[cfg(test)]
+mod owner;
+#[cfg(test)]
 mod rights;
 #[cfg(test)]
 mod rules;

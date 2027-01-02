@@ -7,6 +7,7 @@ mod axis;
 mod find;
 pub mod first;
 mod missing;
+mod owner;
 mod project;
 mod report;
 mod screens;
@@ -20,6 +21,7 @@ use mui::Module;
 
 pub use axis::OF;
 pub use find::RESULT;
+pub use owner::OWNER;
 
 pub const MODULE: Module = Module {
     models: register,
@@ -33,7 +35,8 @@ pub fn register(b: &mut Builder) -> Res<()> {
     settings::register(b)?;
     project::register(b)?;
     shift::register(b)?;
-    axis::register(b)
+    axis::register(b)?;
+    owner::register(b)
 }
 
 fn refuse(text: &str) -> Error {
